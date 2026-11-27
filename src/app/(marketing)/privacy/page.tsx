@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Privacy · De`System",
-  description: "What De`System collects, why, and how to get it back or deleted.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Privacy",
+  description: `What ${SITE.name} collects, why it is collected, who else sees it, and how to ask for a copy of your data or for your account to be deleted.`,
+  path: "/privacy",
+});
 
 const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Who we are",
     body: [
-      "De`System is a project of C. Levi Company. This policy explains what we collect when you use the service, why we collect it, and the choices you have.",
+      `${SITE.name} is a project of ${SITE.legalName}. This policy explains what we collect when you use the service, why we collect it, and the choices you have.`,
     ],
   },
   {
@@ -64,7 +68,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     heading: "Changes and contact",
     body: [
       "We will update this page when the policy changes and revise the date below.",
-      "Questions, requests or complaints: support@001system.dev",
+      `Questions, requests or complaints: ${SITE.email}`,
     ],
   },
 ];
@@ -72,6 +76,13 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 export default function Privacy() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
+      <Breadcrumbs
+        path="/privacy"
+        items={[
+          { name: "Home", href: "/" },
+          { name: "Privacy", href: "/privacy" },
+        ]}
+      />
       <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">Legal</p>
       <h1 className="mt-3 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Privacy</h1>
       <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
@@ -94,7 +105,7 @@ export default function Privacy() {
       </div>
 
       <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
-        De`System · From C. Levi Company
+        {SITE.name} · From {SITE.legalName}
       </p>
     </div>
   );

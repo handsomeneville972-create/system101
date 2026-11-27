@@ -1,6 +1,12 @@
 import { CourseUploadForm } from "@/components/courses/CourseUploadForm";
+import type { Metadata } from "next";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Upload course",
+  robots: { index: false, follow: false },
+};
 
 export default function UploadCourse() {
   return (

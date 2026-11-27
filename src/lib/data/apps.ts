@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
@@ -112,7 +113,7 @@ export async function appsByUploader(
   return withIcons((data ?? []) as Record<string, unknown>[]);
 }
 
-export async function appDetail(id: string): Promise<AppDetail | null> {
+export const appDetail = cache(async (id: string): Promise<AppDetail | null> => {
   const sb = await supabaseServer();
   const { data } = await sb
     .from("apps")
@@ -155,4 +156,4 @@ export async function appDetail(id: string): Promise<AppDetail | null> {
     status: (row.status as string | null) ?? null,
     is_uploader: isUploader,
   };
-}
+});

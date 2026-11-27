@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { SITE } from "@/lib/site";
 import {
   EMAIL_PATTERN,
   friendlyAuthError,
@@ -605,7 +606,7 @@ export function AuthExperience({
             <div className="auth-switch">
               {mode === "signin" ? (
                 <>
-                  New to De`System?{" "}
+                  New to {SITE.name}?{" "}
                   <button type="button" onClick={() => switchMode("signup")}>
                     Create an account
                   </button>

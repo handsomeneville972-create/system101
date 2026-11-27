@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { ArrowUpRight, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { NAV_LINKS, SITE, WORK_NAV, type NavItem } from "@/lib/nav";
+import { NAV_LINKS, WORK_NAV, type NavItem } from "@/lib/nav";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { useSidebar } from "@/components/shell/sidebar-context";
 
@@ -242,8 +243,8 @@ export function AppSidebar({
             )}
           >
             <Image
-              src="/logo.png"
-              alt=""
+              src={SITE.logo}
+              alt={SITE.name}
               width={406}
               height={396}
               className="h-7 w-7 shrink-0"

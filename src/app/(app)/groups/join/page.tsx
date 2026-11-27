@@ -1,10 +1,16 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { supabasePublic } from "@/lib/supabase-public";
 import { acceptInvite } from "@/lib/actions/groups";
 import { getUser } from "@/lib/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Join a group",
+  robots: { index: false, follow: false },
+};
 
 type InviteInfo = {
   group_name: string;
@@ -67,7 +73,7 @@ export default async function JoinPage({
         </form>
       ) : (
         <Link
-          href={`/?mode=signin&next=${encodeURIComponent(`/groups/join?token=${token}`)}`}
+          href={`/auth/sign-in?next=${encodeURIComponent(`/groups/join?token=${token}`)}`}
           className="btn-pill mt-6 block w-full bg-white py-2.5 text-center text-sm font-medium text-black"
         >
           Sign in to accept

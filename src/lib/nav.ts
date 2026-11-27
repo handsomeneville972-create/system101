@@ -36,15 +36,9 @@ export const WORK_NAV: NavItem[] = [
   { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
 ];
 
-export const SITE = {
-  name: "De`System",
-  tagline: "For those who aspire. Build something great. Find your people.",
-  email: "support@001system.dev",
-  company: "C. Levi Company",
-} as const;
-
 export const COMPANY_LINKS: TextLink[] = [
-  { href: `mailto:${SITE.email}`, label: "Contact" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
 ];

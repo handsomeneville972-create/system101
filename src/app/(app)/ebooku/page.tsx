@@ -1,11 +1,21 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { EbookCard } from "@/components/ebooku/EbookCard";
 import { LoadingRegion } from "@/components/ui/skeleton";
 import { EbookCardSkeleton } from "@/components/ui/skeletons";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { listEbooks, type EbookListItem, type PriceFilter } from "@/lib/data/ebooks";
+import { pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+export const metadata: Metadata = pageMetadata({
+  title: "Ebooku library",
+  description: `Read free and paid ebooks written by ${SITE.name} members. Paid books start at $2.99, authors keep 90%, and readers can leave a review.`,
+  path: "/ebooku",
+});
 
 const TABS: { key: PriceFilter; label: string; href: string }[] = [
   { key: "all", label: "All", href: "/ebooku" },
@@ -51,6 +61,13 @@ export default async function Ebooku({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <Breadcrumbs
+        path="/ebooku"
+        items={[
+          { name: "Home", href: "/" },
+          { name: "Ebooku", href: "/ebooku" },
+        ]}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Ebooku</h1>

@@ -1,8 +1,14 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Listing status",
+  robots: { index: false, follow: false },
+};
 
 type Params = { reference?: string; trxref?: string; app_id?: string };
 

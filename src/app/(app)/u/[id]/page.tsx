@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,8 +8,36 @@ import { Avatar } from "@/components/ui/avatar";
 import { getUser } from "@/lib/auth";
 import { analyticsFor, ctr } from "@/lib/data/analytics";
 import { profileById } from "@/lib/data/profiles";
+import { clampDescription, pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+function displayNameOf(profile: {
+  display_name: string | null;
+  username: string;
+}) {
+  return profile.display_name ?? (profile.username ? `@${profile.username}` : "Member");
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const profile = await profileById(id);
+  if (!profile) return {};
+
+  return pageMetadata({
+    title: displayNameOf(profile),
+    description: clampDescription(
+      profile.bio ?? profile.goals,
+      `See their groups, ebooks and apps on ${SITE.name}.`,
+    ),
+    path: `/u/${profile.id}`,
+  });
+}
 
 function joined(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
@@ -21,6 +50,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
 
   const isOwn = user?.id === profile.id;
   const analytics = isOwn ? await analyticsFor(null, 30) : null;
+  const name = displayNameOf(profile);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -28,12 +58,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
         <Avatar
           name={profile.display_name}
           src={profile.avatar_url}
-          alt={profile.display_name ?? "Member"}
+          alt={name}
           loading="eager"
           size="xl"
         />
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold">{profile.display_name ?? "Member"}</h1>
+          <h1 className="text-2xl font-semibold">{name}</h1>
           {profile.username && (
             <p className="mt-0.5 text-sm text-zinc-500">@{profile.username}</p>
           )}

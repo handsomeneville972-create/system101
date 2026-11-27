@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { MessageSquare } from "lucide-react";
 import { groupBySlug } from "@/lib/data/groups";
 import { groupSignals, type GroupSignal } from "@/lib/data/suggy";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { getUser } from "@/lib/auth";
 import { interestLabel } from "@/lib/domain";
+import { clampDescription, pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 import { JoinRequestForm } from "@/components/groups/JoinRequestForm";
 import { VotePanel } from "@/components/groups/VotePanel";
 import { InviteLinks } from "@/components/groups/InviteLinks";
@@ -20,6 +23,26 @@ import { CreateSuggyForm } from "@/components/suggy/CreateSuggyForm";
 import { SuggyVotePanel } from "@/components/suggy/SuggyVotePanel";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const group = await groupBySlug(slug);
+  if (!group) return {};
+
+  const interest = interestLabel(group.interest) ?? "interest";
+  return pageMetadata({
+    title: group.name,
+    description: clampDescription(
+      group.rules,
+      `A member-run ${interest} room on ${SITE.name}. Request entry with a reason; members decide at 80% in 48 hours.`,
+    ),
+    path: `/groups/${group.slug}`,
+  });
+}
 
 async function SignalsList({
   slug,
@@ -217,7 +240,7 @@ export default async function GroupPage({
         <div className="card mt-6 p-6">
           <p className="text-sm text-zinc-400">Sign in to request to join.</p>
           <Link
-            href={`/?mode=signin&next=/groups/${group.slug}`}
+            href={`/auth/sign-in?next=/groups/${group.slug}`}
             className="btn-pill mt-4 inline-block bg-white px-5 py-2.5 text-sm font-medium text-black"
           >
             Sign in

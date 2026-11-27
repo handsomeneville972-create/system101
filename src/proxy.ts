@@ -34,22 +34,25 @@ function hasAuthCookie(request: NextRequest) {
 function signInRedirect(request: NextRequest) {
   const url = request.nextUrl.clone();
   const path = request.nextUrl.pathname;
-  url.pathname = "/";
+  url.pathname = "/auth/sign-in";
   url.search = "";
-  url.searchParams.set("mode", "signin");
   url.searchParams.set("next", `${path}${request.nextUrl.search}`);
   return NextResponse.redirect(url);
 }
 
-/** Legacy auth URLs live at the root now. Redirect before rendering. */
+/**
+ * Old `/?mode=signin` and `/?mode=signup` links predate the landing split.
+ * Send them to the real auth routes so the landing page stays a landing page.
+ */
 function legacyAuthRedirect(request: NextRequest) {
-  const path = request.nextUrl.pathname;
-  if (path !== "/auth/sign-in" && path !== "/auth/sign-up") return null;
+  if (request.nextUrl.pathname !== "/") return null;
+
+  const mode = request.nextUrl.searchParams.get("mode");
+  if (mode !== "signin" && mode !== "signup") return null;
 
   const url = request.nextUrl.clone();
-  url.pathname = "/";
+  url.pathname = mode === "signup" ? "/auth/sign-up" : "/auth/sign-in";
   url.search = "";
-  url.searchParams.set("mode", path === "/auth/sign-up" ? "signup" : "signin");
 
   const next = request.nextUrl.searchParams.get("next");
   const error = request.nextUrl.searchParams.get("error");
@@ -63,9 +66,8 @@ function legacyAuthRedirect(request: NextRequest) {
 function recoveryRedirect(request: NextRequest) {
   if (request.nextUrl.pathname !== "/auth/reset-password") return null;
   const url = request.nextUrl.clone();
-  url.pathname = "/";
+  url.pathname = "/auth/sign-in";
   url.search = "";
-  url.searchParams.set("mode", "signin");
   url.searchParams.set("error", "auth");
   return NextResponse.redirect(url);
 }

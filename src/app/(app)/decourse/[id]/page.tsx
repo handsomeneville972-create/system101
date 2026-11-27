@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, FileText } from "lucide-react";
@@ -6,8 +7,29 @@ import { embedUrl, providerLabel } from "@/lib/video";
 import { removeCourse } from "@/lib/actions/courses";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DownloadButton } from "@/components/ui/download-button";
+import { clampDescription, pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const course = await courseDetail(id);
+  if (!course) return {};
+
+  return pageMetadata({
+    title: course.title,
+    description: clampDescription(
+      course.description,
+      `A free ${course.level} course by ${course.creator ?? `a ${SITE.name} member`} on De-Course.`,
+    ),
+    path: `/decourse/${course.id}`,
+  });
+}
 
 const LEVEL_LABEL: Record<string, string> = {
   beginner: "Beginner",

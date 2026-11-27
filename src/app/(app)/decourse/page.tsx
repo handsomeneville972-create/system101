@@ -1,14 +1,31 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseCard } from "@/components/courses/CourseCard";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { listCourses } from "@/lib/data/courses";
+import { pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+export const metadata: Metadata = pageMetadata({
+  title: "De-Course catalogue",
+  description: `Watch free courses taught by ${SITE.name} members, played from YouTube or Vimeo with optional notes. Teach free, learn free, no subscription.`,
+  path: "/decourse",
+});
 
 export default async function DeCourse() {
   const courses = await listCourses();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <Breadcrumbs
+        path="/decourse"
+        items={[
+          { name: "Home", href: "/" },
+          { name: "De-Course", href: "/decourse" },
+        ]}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">De-Course</h1>

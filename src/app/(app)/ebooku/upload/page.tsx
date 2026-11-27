@@ -1,6 +1,12 @@
 import { UploadForm } from "@/components/ebooku/UploadForm";
+import type { Metadata } from "next";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Upload book",
+  robots: { index: false, follow: false },
+};
 
 export default function UploadEbook() {
   return (

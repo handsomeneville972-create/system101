@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,8 +11,29 @@ import { ebookDetail } from "@/lib/data/ebooks";
 import { getProfile } from "@/lib/auth";
 import { removeEbook } from "@/lib/actions/ebooks";
 import { usd } from "@/lib/money";
+import { clampDescription, pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const ebook = await ebookDetail(id);
+  if (!ebook) return {};
+
+  return pageMetadata({
+    title: ebook.title,
+    description: clampDescription(
+      ebook.description,
+      `A ${ebook.price_cents === 0 ? "free" : "paid"} ebook by ${ebook.author ?? `a ${SITE.name} member`} on the ${SITE.name} member library.`,
+    ),
+    path: `/ebooku/${ebook.id}`,
+  });
+}
 
 export default async function EbookPage({
   params,

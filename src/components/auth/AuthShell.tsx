@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SITE } from "@/lib/site";
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
@@ -15,25 +16,33 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="auth-scrim" aria-hidden="true" />
 
       <header className="auth-topbar">
-        <Link href="/" className="auth-brand" aria-label="De`System home">
+        <Link
+          href="/"
+          className="auth-brand"
+          aria-label={`${SITE.name} home`}
+        >
           <Image
-            src="/logo.png"
-            alt=""
+            src={SITE.logo}
+            alt={SITE.name}
             width={406}
             height={396}
             className="auth-logo"
             priority
           />
-          <span className="auth-wordmark">De`System</span>
+          <span aria-hidden="true" className="auth-wordmark">
+            {SITE.name}
+          </span>
         </Link>
       </header>
 
       <main className="auth-main">{children}</main>
 
       <footer className="auth-footer">
-        <span>De`System · From C. Levi Company</span>
+        <span>
+          {SITE.name} · From {SITE.legalName}
+        </span>
         <span className="auth-footer-links">
-          <a href="mailto:support@001system.dev">Support</a>
+          <a href={`mailto:${SITE.email}`}>Support</a>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </span>

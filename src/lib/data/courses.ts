@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { supabasePublic } from "@/lib/supabase-public";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -59,7 +60,7 @@ export async function listCourses(limit = 60): Promise<CourseListItem[]> {
   }));
 }
 
-export async function courseDetail(id: string): Promise<CourseDetail | null> {
+export const courseDetail = cache(async (id: string): Promise<CourseDetail | null> => {
   const sb = await supabaseServer();
   const { data } = await sb
     .from("courses")
@@ -90,4 +91,4 @@ export async function courseDetail(id: string): Promise<CourseDetail | null> {
     video_url: data.video_url as string,
     is_creator: isCreator,
   };
-}
+});

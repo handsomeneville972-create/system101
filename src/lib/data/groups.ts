@@ -101,7 +101,7 @@ export type GroupDetail = {
   }[];
 };
 
-export async function groupBySlug(slug: string): Promise<GroupDetail | null> {
+export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | null> => {
   const sb = await supabaseServer();
 
   // The user lookup and group lookup are independent. Run them together.
@@ -306,7 +306,7 @@ export async function groupBySlug(slug: string): Promise<GroupDetail | null> {
     lastDenied: ownRequests.lastDenied,
     openRequests,
   };
-}
+});
 
 export type MyGroup = {
   role: string;

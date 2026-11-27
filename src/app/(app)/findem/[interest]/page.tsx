@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,8 +6,26 @@ import { INTERESTS } from "@/lib/domain";
 import { groupsByInterest, type GroupRow } from "@/lib/data/groups";
 import { LoadingRegion } from "@/components/ui/skeleton";
 import { GroupCardSkeleton } from "@/components/ui/skeletons";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ interest: string }>;
+}): Promise<Metadata> {
+  const { interest } = await params;
+  const meta = INTERESTS.find((item) => item.slug === interest);
+  if (!meta) return {};
+
+  return pageMetadata({
+    title: `${meta.label} groups`,
+    description: `${meta.blurb} Join a member-run ${meta.label} room, request entry with a reason, and vote on what the room does next. 80% yes in 48 hours.`,
+    path: `/findem/${meta.slug}`,
+  });
+}
 
 async function GroupGrid({ groups }: { groups: Promise<GroupRow[]> }) {
   const list = await groups;
@@ -61,6 +80,14 @@ export default async function InterestPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <Breadcrumbs
+        path={`/findem/${interest}`}
+        items={[
+          { name: "Home", href: "/" },
+          { name: "Find'em", href: "/findem" },
+          { name: meta.label, href: `/findem/${interest}` },
+        ]}
+      />
       <h1 className="text-2xl font-semibold">{meta.label}</h1>
       <p className="mt-1 text-sm text-zinc-400">
         Groups · Enter with reason + vote · Or create (needs 2 members).

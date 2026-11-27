@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
@@ -112,7 +113,7 @@ export async function listEbooks(
   });
 }
 
-export async function ebookDetail(id: string): Promise<EbookDetail | null> {
+export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null> => {
   const sb = await supabaseServer();
   const { data } = await sb
     .from("ebooks")
@@ -175,7 +176,7 @@ export async function ebookDetail(id: string): Promise<EbookDetail | null> {
     reviews,
     my_review: user ? reviews.find((r) => r.user_id === user.id) ?? null : null,
   };
-}
+});
 
 export async function recentEbooks(limit = 3): Promise<EbookListItem[]> {
   const list = await listEbooks("all", limit);

@@ -1,10 +1,16 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase-server";
 import { PublishPayButton } from "@/components/apps/PublishPayButton";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Publish your app",
+  robots: { index: false, follow: false },
+};
 
 export default async function CheckoutPage({
   params,
@@ -20,7 +26,7 @@ export default async function CheckoutPage({
         <p className="text-sm text-zinc-400">
           Please{" "}
           <Link
-            href={`/?mode=signin&next=${encodeURIComponent(`/apps/publish/checkout/${id}`)}`}
+            href={`/auth/sign-in?next=${encodeURIComponent(`/apps/publish/checkout/${id}`)}`}
             className="underline"
           >
             sign in

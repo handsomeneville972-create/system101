@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
+import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Terms · De`System",
-  description: "The rules for using De`System: accounts, community voting, uploads, payments.",
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Terms",
+  description: `The rules for using ${SITE.name}: accounts, member-run rooms, the 80% voting rule, uploads, paid ebooks, app listings and Paystack payments.`,
+  path: "/terms",
+});
 
 const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Acceptance",
     body: [
-      "By using De`System you agree to these terms. If you do not agree, do not use the service. We may update these terms; continuing to use the service after a change means you accept the revised version.",
+      `By using ${SITE.name} you agree to these terms. If you do not agree, do not use the service. We may update these terms; continuing to use the service after a change means you accept the revised version.`,
     ],
   },
   {
@@ -74,7 +78,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     heading: "Changes and contact",
     body: [
       "We will update this page when these terms change and revise the date below.",
-      "Questions: support@001system.dev",
+      `Questions: ${SITE.email}`,
     ],
   },
 ];
@@ -82,6 +86,13 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 export default function Terms() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
+      <Breadcrumbs
+        path="/terms"
+        items={[
+          { name: "Home", href: "/" },
+          { name: "Terms", href: "/terms" },
+        ]}
+      />
       <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">Legal</p>
       <h1 className="mt-3 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Terms</h1>
       <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
@@ -104,7 +115,7 @@ export default function Terms() {
       </div>
 
       <p className="mt-8 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
-        De`System · From C. Levi Company
+        {SITE.name} · From {SITE.legalName}
       </p>
     </div>
   );

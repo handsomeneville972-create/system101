@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { interestLabel } from "@/lib/domain";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -44,7 +45,7 @@ export async function signedAvatar(path: string | null): Promise<string | null> 
   return data?.signedUrl ?? null;
 }
 
-export async function profileById(id: string): Promise<PublicProfile | null> {
+export const profileById = cache(async (id: string): Promise<PublicProfile | null> => {
   const sb = await supabaseServer();
   const { data } = await sb
     .from("profiles")
@@ -85,4 +86,4 @@ export async function profileById(id: string): Promise<PublicProfile | null> {
     apps,
     ebooks,
   };
-}
+});

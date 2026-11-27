@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,8 +7,32 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getUser } from "@/lib/auth";
 import { appDetail } from "@/lib/data/apps";
 import { removeApp } from "@/lib/actions/apps";
+import { clampDescription, pageMetadata } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const app = await appDetail(id);
+  if (!app) return {};
+  if (app.status !== "published") {
+    return { title: app.title, robots: { index: false, follow: false } };
+  }
+
+  return pageMetadata({
+    title: app.title,
+    description: clampDescription(
+      app.tagline ?? app.description,
+      `Built by ${app.author ?? "a member"} and listed in the ${SITE.name} app directory.`,
+    ),
+    path: `/apps/${app.id}`,
+  });
+}
 
 export default async function AppPage({
   params,

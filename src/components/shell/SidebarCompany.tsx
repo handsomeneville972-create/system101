@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { COMPANY_LINKS, SITE } from "@/lib/nav";
+import { cacheLife } from "next/cache";
+import { COMPANY_LINKS } from "@/lib/nav";
+import { SITE } from "@/lib/site";
 
 async function getYear() {
   "use cache";
+  cacheLife("max");
   return new Date().getFullYear();
 }
 
@@ -36,7 +39,7 @@ export async function SidebarCompany() {
         ))}
       </ul>
       <p className="mt-1.5 px-2.5 text-xs leading-5 text-zinc-400">
-        © {year} {SITE.name} · From {SITE.company}
+        © {year} {SITE.name} · From {SITE.legalName}
       </p>
     </nav>
   );
