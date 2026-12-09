@@ -32,7 +32,7 @@ export default async function MessagesPage({
   searchParams: Promise<{ filter?: string }>;
 }) {
   const user = await getUser();
-  if (!user) redirect("/?mode=signin&next=/messages");
+  if (!user) redirect("/auth/sign-in?next=/messages");
 
   const params = await searchParams;
   const filter = params.filter === "unread" ? "unread" : "all";
@@ -132,7 +132,7 @@ export default async function MessagesPage({
                   unread && "bg-white/[0.015]"
                 )}
               >
-                <Avatar name={conversation.name} size="md" />
+                <Avatar name={conversation.name} size={48} />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">

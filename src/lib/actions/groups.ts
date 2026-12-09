@@ -143,7 +143,7 @@ export async function voteOnJoinRequest(_prev: FormState, formData: FormData): P
 export async function acceptInvite(formData: FormData) {
   const user = await getUser();
   const token = String(formData.get("token") ?? "");
-  if (!user) redirect(`/?mode=signin&next=${encodeURIComponent(`/groups/join?token=${token}`)}`);
+  if (!user) redirect(`/auth/sign-in?next=${encodeURIComponent(`/groups/join?token=${token}`)}`);
 
   const sb = await supabaseServer();
   const { data: info } = await sb.rpc("join_invite_info", { p_token: token });

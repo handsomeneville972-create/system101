@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Check, UserRound } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { chatInitials } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 
-export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
+export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 export type AvatarStatus = "online" | "offline" | "away" | "busy";
 
 type AvatarProps = {
@@ -47,6 +47,7 @@ const SIZES: Record<AvatarSize, string> = {
   md: "h-10 w-10 text-xs",
   lg: "h-16 w-16 text-lg",
   xl: "h-24 w-24 text-2xl",
+  "2xl": "h-[116px] w-[116px] text-[31px]",
 };
 
 const SIZE_PX: Record<AvatarSize, number> = {
@@ -55,22 +56,25 @@ const SIZE_PX: Record<AvatarSize, number> = {
   md: 40,
   lg: 64,
   xl: 96,
+  "2xl": 116,
 };
 
 const STATUS_DOT: Record<AvatarSize, string> = {
-  xs: "h-2 w-2",
+  xs: "h-1.5 w-1.5",
   sm: "h-2 w-2",
   md: "h-2.5 w-2.5",
   lg: "h-3 w-3",
   xl: "h-3.5 w-3.5",
+  "2xl": "h-4 w-4",
 };
 
 const VERIFIED_BADGE: Record<AvatarSize, string> = {
-  xs: "h-3 w-3",
-  sm: "h-3.5 w-3.5",
-  md: "h-4 w-4",
-  lg: "h-[18px] w-[18px]",
+  xs: "h-2.5 w-2.5",
+  sm: "h-3 w-3",
+  md: "h-3.5 w-3.5",
+  lg: "h-4 w-4",
   xl: "h-5 w-5",
+  "2xl": "h-6 w-6",
 };
 
 const STATUS_COLOR: Record<AvatarStatus, string> = {
@@ -215,7 +219,11 @@ export function Avatar({
             VERIFIED_BADGE[sizeKey]
           )}
         >
-          <BadgeCheck className="h-[72%] w-[72%]" strokeWidth={2.2} aria-hidden="true" />
+          {sizeKey === "xs" || sizeKey === "sm" ? (
+            <Check className="h-[70%] w-[70%]" strokeWidth={3.5} aria-hidden="true" />
+          ) : (
+            <BadgeCheck className="h-[80%] w-[80%]" strokeWidth={2.4} aria-hidden="true" />
+          )}
           <span className="sr-only">Verified</span>
         </span>
       )}

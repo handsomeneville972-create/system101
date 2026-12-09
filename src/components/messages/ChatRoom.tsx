@@ -1,44 +1,48 @@
 "use client";
 
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
+  type DragEvent,
 } from "react";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ImagePlus,
-  Loader2,
-  Send,
-  Trash2,
-  Users,
-  X,
-} from "lucide-react";
-import { cn } from "@/lib/cn";
+import { ArrowDown, ImagePlus } from "lucide-react";
 import {
   CHAT_MAX_BODY,
   CHAT_MAX_IMAGE_BYTES,
-  chatDayLabel,
-  chatFullTime,
   chatImageExtension,
-  chatMessageTime,
   isChatImageMime,
   type ChatImageMime,
 } from "@/lib/chat";
-import type { ChatMember, ChatMessage } from "@/lib/data/messages";
+import type {
+  ChatMember,
+  ChatMessage,
+  ChatReaction,
+  ChatRead,
+  ChatReplyPreview,
+  PinnedMessage,
+} from "@/lib/data/messages";
 import {
-  deleteChatMessage,
+  editChatMessage,
   markConversationRead as markReadAction,
+  pinChatMessage,
   sendChatMessage,
   syncChatMessages,
+  toggleChatReaction,
 } from "@/lib/actions/messages";
 import { supabaseBrowser } from "@/lib/supabase-browser";
-import { Avatar } from "@/components/ui/avatar";
+import { ChatHeader } from "./chat/ChatHeader";
+import { ChatSearch } from "./chat/ChatSearch";
+import { DayDivider, UnreadDivider } from "./chat/ChatDividers";
+import { GroupInfoDrawer } from "./chat/GroupInfoDrawer";
+import { ImageLightbox } from "./chat/ImageLightbox";
+import { MessageComposer } from "./chat/MessageComposer";
+import { MessageGroup } from "./chat/MessageGroup";
+import { PendingBubble } from "./chat/PendingBubble";
+import { PinnedPanel } from "./chat/PinnedPanel";
+import { buildTimeline, imageSize, newId, type PendingSend } from "./chat/chat-ui";
 
 type MessageRow = {
   id: string;
@@ -51,13 +55,21 @@ type MessageRow = {
   attachment_height: number | null;
   deleted_at: string | null;
   created_at: string;
+  reply_to_id: string | null;
+  edited_at: string | null;
+  pinned_at: string | null;
+  pinned_by: string | null;
 };
 
-type PendingSend = {
-  id: string;
-  body: string;
-  previewUrl: string | null;
-  createdAt: string;
+type ReactionRow = {
+  message_id: string;
+  user_id: string;
+  emoji: string;
+};
+
+type ReadRow = {
+  user_id: string;
+  last_read_at: string;
 };
 
 type ChatRoomProps = {
@@ -67,7 +79,10 @@ type ChatRoomProps = {
   me: { id: string; name: string; avatarUrl: string | null };
   members: ChatMember[];
   initialMessages: ChatMessage[];
+  initialReads: ChatRead[];
+  initialPinned: PinnedMessage[];
   isLeader: boolean;
+  lastReadAt: string | null;
 };
 
 function fromRow(
@@ -93,17 +108,15 @@ function fromRow(
     attachmentHeight: deleted ? null : row.attachment_height,
     createdAt: row.created_at,
     deletedAt: row.deleted_at,
+    editedAt: deleted ? null : row.edited_at,
+    pinnedAt: deleted ? null : row.pinned_at,
+    pinnedBy: deleted ? null : row.pinned_by,
+    replyToId: deleted ? null : row.reply_to_id,
+    replyTo: null,
+    reactions: [],
+    canEdit: !deleted && row.sender_id === meId,
     canDelete: !deleted && (row.sender_id === meId || isLeader),
   };
-}
-
-function fittedImageSize(
-  width: number | null,
-  height: number | null
-): { width: number; height: number } | null {
-  if (!width || !height || width <= 0 || height <= 0) return null;
-  const scale = Math.min(1, 280 / width, 320 / height);
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
 function asDeleted(message: ChatMessage): ChatMessage {
@@ -116,40 +129,82 @@ function asDeleted(message: ChatMessage): ChatMessage {
     attachmentWidth: null,
     attachmentHeight: null,
     deletedAt: message.deletedAt ?? new Date().toISOString(),
+    editedAt: null,
+    pinnedAt: null,
+    pinnedBy: null,
+    replyToId: null,
+    replyTo: null,
+    reactions: [],
+    canEdit: false,
     canDelete: false,
   };
 }
 
-function newId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+function toPinned(message: ChatMessage): PinnedMessage {
+  return {
+    id: message.id,
+    senderId: message.senderId,
+    senderName: message.senderName,
+    body: message.body,
+    hasImage: !!message.attachmentUrl,
+    createdAt: message.createdAt,
+    deletedAt: message.deletedAt,
+  };
 }
 
-async function imageSize(
-  file: File
-): Promise<{ width: number | null; height: number | null }> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const size = { width: bitmap.width, height: bitmap.height };
-    bitmap.close();
-    return size;
-  } catch {
-    return new Promise<{ width: number | null; height: number | null }>((resolve) => {
-      const url = URL.createObjectURL(file);
-      const image = new Image();
-      image.onload = () => {
-        resolve({ width: image.naturalWidth, height: image.naturalHeight });
-        URL.revokeObjectURL(url);
-      };
-      image.onerror = () => {
-        resolve({ width: null, height: null });
-        URL.revokeObjectURL(url);
-      };
-      image.src = url;
-    });
+function toPinnedFromRow(
+  row: MessageRow,
+  memberById: Map<string, ChatMember>
+): PinnedMessage {
+  const member = memberById.get(row.sender_id);
+  return {
+    id: row.id,
+    senderId: row.sender_id,
+    senderName: member?.name ?? "Member",
+    body: row.deleted_at ? "" : row.body,
+    hasImage: !row.deleted_at && !!row.attachment_path,
+    createdAt: row.created_at,
+    deletedAt: row.deleted_at,
+  };
+}
+
+function applyReaction(
+  message: ChatMessage,
+  userId: string,
+  userName: string,
+  emoji: string,
+  add: boolean,
+  meId: string
+): ChatMessage {
+  const groups: ChatReaction[] = message.reactions.map((group) => ({
+    ...group,
+    users: [...group.users],
+  }));
+
+  let group = groups.find((item) => item.emoji === emoji);
+  if (add) {
+    if (!group) {
+      group = { emoji, count: 0, mine: false, users: [] };
+      groups.push(group);
+    }
+    if (!group.users.some((user) => user.id === userId)) {
+      group.users.push({ id: userId, name: userName });
+      group.count = group.users.length;
+    }
+  } else if (group) {
+    group.users = group.users.filter((user) => user.id !== userId);
+    group.count = group.users.length;
   }
+
+  const reactions = groups
+    .filter((item) => item.count > 0)
+    .map((item) => ({
+      ...item,
+      mine: item.users.some((user) => user.id === meId),
+    }))
+    .sort((a, b) => b.count - a.count || a.emoji.localeCompare(b.emoji));
+
+  return { ...message, reactions };
 }
 
 export function ChatRoom({
@@ -159,19 +214,36 @@ export function ChatRoom({
   me,
   members,
   initialMessages,
+  initialReads,
+  initialPinned,
   isLeader,
+  lastReadAt,
 }: ChatRoomProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [pending, setPending] = useState<PendingSend[]>([]);
+  const [reads, setReads] = useState<ChatRead[]>(initialReads);
+  const [pinned, setPinned] = useState<PinnedMessage[]>(initialPinned);
   const [text, setText] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [atBottom, setAtBottom] = useState(true);
   const [newCount, setNewCount] = useState(0);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [scrollDistance, setScrollDistance] = useState(0);
+  const [lightbox, setLightbox] = useState<ChatMessage | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchActive, setSearchActive] = useState(0);
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(() => new Set());
+  const [typingUsers, setTypingUsers] = useState<
+    Map<string, { name: string; at: number }>
+  >(() => new Map());
 
   const memberById = useMemo(
     () => new Map(members.map((member) => [member.id, member])),
@@ -183,24 +255,84 @@ export function ChatRoom({
   const totalRef = useRef(initialMessages.length);
   const readTimerRef = useRef<number | null>(null);
   const previewRef = useRef<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const latestIsoRef = useRef(initialMessages.at(-1)?.createdAt ?? null);
+  const messagesRef = useRef(initialMessages);
   const syncingRef = useRef(false);
   const sendingRef = useRef(false);
+  const channelRef = useRef<ReturnType<ReturnType<typeof supabaseBrowser>["channel"]> | null>(
+    null
+  );
+  const subscribedRef = useRef(false);
+  const typingSentAtRef = useRef(0);
+  const dragDepthRef = useRef(0);
+
+  const myLastReadAt = useMemo(
+    () => reads.find((entry) => entry.userId === me.id)?.lastReadAt ?? lastReadAt,
+    [lastReadAt, me.id, reads]
+  );
+
+  const timeline = useMemo(
+    () => buildTimeline(messages, me.id, myLastReadAt),
+    [messages, me.id, myLastReadAt]
+  );
+
+  const searchMatches = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return [] as string[];
+    return messages
+      .filter((message) => !message.deletedAt && message.body.toLowerCase().includes(query))
+      .map((message) => message.id);
+  }, [messages, searchQuery]);
+
+  const typingNames = useMemo(
+    () => Array.from(typingUsers.values()).map((entry) => entry.name).filter(Boolean),
+    [typingUsers]
+  );
+
+  const lastOwnId = useMemo(
+    () =>
+      [...messages]
+        .reverse()
+        .find((message) => message.senderId === me.id && !message.deletedAt)?.id ?? null,
+    [me.id, messages]
+  );
+
+  const seenLabel = useMemo(() => {
+    const lastOwn = messages.find((message) => message.id === lastOwnId);
+    if (!lastOwn) return null;
+    const others = members.filter((member) => member.id !== me.id);
+    if (others.length === 0) return null;
+
+    const seen = others.filter((member) => {
+      const read = reads.find((entry) => entry.userId === member.id);
+      return read ? Date.parse(read.lastReadAt) >= Date.parse(lastOwn.createdAt) : false;
+    }).length;
+
+    if (seen === 0) return null;
+    return seen >= others.length ? "Seen by all" : `Seen by ${seen}`;
+  }, [lastOwnId, me.id, members, messages, reads]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const element = scrollRef.current;
     if (!element) return;
     element.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" });
     nearBottomRef.current = true;
-    setAtBottom(true);
+    setScrollDistance(0);
     setNewCount(0);
   }, []);
 
   const attachScroller = useCallback((node: HTMLDivElement | null) => {
     scrollRef.current = node;
     if (node) node.scrollTop = node.scrollHeight;
+  }, []);
+
+  const closeLightbox = useCallback(() => setLightbox(null), []);
+  const closeInfo = useCallback(() => setInfoOpen(false), []);
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSearchActive(0);
   }, []);
 
   const scheduleRead = useCallback(() => {
@@ -210,15 +342,56 @@ export function ChatRoom({
       if (document.visibilityState !== "visible") return;
       void markReadAction(slug)
         .then(() => {
+          const now = new Date().toISOString();
+          setReads((prev) => [
+            ...prev.filter((entry) => entry.userId !== me.id),
+            { userId: me.id, lastReadAt: now },
+          ]);
           window.dispatchEvent(new Event("ds:messages-read"));
         })
         .catch(() => {});
     }, 400);
-  }, [slug]);
+  }, [me.id, slug]);
 
   const receive = useCallback(
     async (row: MessageRow) => {
-      const message = fromRow(row, memberById, me.id, isLeader);
+      let replyTo: ChatReplyPreview | null = null;
+
+      if (row.reply_to_id) {
+        const local = messagesRef.current.find((item) => item.id === row.reply_to_id);
+        if (local) {
+          replyTo = {
+            id: local.id,
+            senderName: local.senderName,
+            body: local.body,
+            hasImage: !!local.attachmentUrl,
+            deleted: !!local.deletedAt,
+          };
+        } else {
+          const sb = supabaseBrowser();
+          const { data } = await sb
+            .from("messages")
+            .select("id, sender_id, body, attachment_path, deleted_at")
+            .eq("id", row.reply_to_id)
+            .maybeSingle();
+          if (data) {
+            const member = memberById.get(data.sender_id);
+            replyTo = {
+              id: data.id,
+              senderName: member?.name ?? "Member",
+              body: data.deleted_at ? "" : data.body,
+              hasImage: !data.deleted_at && !!data.attachment_path,
+              deleted: !!data.deleted_at,
+            };
+          }
+        }
+      }
+
+      const message: ChatMessage = {
+        ...fromRow(row, memberById, me.id, isLeader),
+        replyTo,
+      };
+
       setMessages((prev) =>
         prev.some((item) => item.id === message.id) ? prev : [...prev, message]
       );
@@ -268,12 +441,37 @@ export function ChatRoom({
     }
   }, [me.id, scheduleRead, slug]);
 
-  // Realtime subscription. The select policy on messages filters events for
-  // non-members, and the channel reconnects on its own after network changes.
+  const broadcastTyping = useCallback(() => {
+    const channel = channelRef.current;
+    if (!channel || !subscribedRef.current) return;
+    const now = Date.now();
+    if (now - typingSentAtRef.current < 1_800) return;
+    typingSentAtRef.current = now;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: me.id, name: me.name, typing: true },
+    });
+  }, [me.id, me.name]);
+
+  const stopTyping = useCallback(() => {
+    typingSentAtRef.current = 0;
+    const channel = channelRef.current;
+    if (!channel || !subscribedRef.current) return;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: me.id, name: me.name, typing: false },
+    });
+  }, [me.id, me.name]);
+
+  // Realtime subscription: messages, reactions, read markers, presence, typing.
   useEffect(() => {
     const sb = supabaseBrowser();
     const channel = sb
-      .channel(`chat:${conversationId}`)
+      .channel(`chat:${conversationId}`, {
+        config: { presence: { key: me.id } },
+      })
       .on(
         "postgres_changes",
         {
@@ -296,22 +494,187 @@ export function ChatRoom({
         },
         (payload) => {
           const row = payload.new as MessageRow;
-          if (!row.deleted_at) return;
+          const member = memberById.get(row.sender_id);
+
           setMessages((prev) =>
-            prev.map((item) => (item.id === row.id ? asDeleted(item) : item))
+            prev.map((item) => {
+              if (item.id === row.id) {
+                if (row.deleted_at) return asDeleted(item);
+                return {
+                  ...item,
+                  body: row.body,
+                  attachmentPath: row.attachment_path,
+                  attachmentMime: row.attachment_mime,
+                  attachmentWidth: row.attachment_width,
+                  attachmentHeight: row.attachment_height,
+                  editedAt: row.edited_at,
+                  pinnedAt: row.pinned_at,
+                  pinnedBy: row.pinned_by,
+                  replyToId: row.reply_to_id,
+                };
+              }
+              if (item.replyToId === row.id && item.replyTo) {
+                return {
+                  ...item,
+                  replyTo: row.deleted_at
+                    ? { ...item.replyTo, body: "", hasImage: false, deleted: true }
+                    : {
+                        ...item.replyTo,
+                        senderName: member?.name ?? item.replyTo.senderName,
+                        body: row.body,
+                        hasImage: !!row.attachment_path,
+                        deleted: false,
+                      },
+                };
+              }
+              return item;
+            })
+          );
+
+          setPinned((prev) => {
+            if (row.deleted_at || !row.pinned_at) {
+              return prev.filter((item) => item.id !== row.id);
+            }
+            const next = toPinnedFromRow(row, memberById);
+            return prev.some((item) => item.id === row.id)
+              ? prev.map((item) => (item.id === row.id ? next : item))
+              : [next, ...prev];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "message_reactions",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as ReactionRow;
+          const member = memberById.get(row.user_id);
+          setMessages((prev) =>
+            prev.map((item) =>
+              item.id === row.message_id
+                ? applyReaction(
+                    item,
+                    row.user_id,
+                    member?.name ?? "Member",
+                    row.emoji,
+                    true,
+                    me.id
+                  )
+                : item
+            )
           );
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "message_reactions",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.old as ReactionRow;
+          const member = memberById.get(row.user_id);
+          setMessages((prev) =>
+            prev.map((item) =>
+              item.id === row.message_id
+                ? applyReaction(
+                    item,
+                    row.user_id,
+                    member?.name ?? "Member",
+                    row.emoji,
+                    false,
+                    me.id
+                  )
+                : item
+            )
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversation_reads",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as ReadRow;
+          if (!row?.user_id || !row.last_read_at) return;
+          setReads((prev) => [
+            ...prev.filter((entry) => entry.userId !== row.user_id),
+            { userId: row.user_id, lastReadAt: row.last_read_at },
+          ]);
+        }
+      )
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState() as Record<
+          string,
+          Array<{ user_id?: string; name?: string }>
+        >;
+        const ids = new Set<string>();
+        for (const entries of Object.values(state)) {
+          for (const entry of entries) {
+            if (entry.user_id) ids.add(entry.user_id);
+          }
+        }
+        setOnlineIds(ids);
+        setTypingUsers((prev) => {
+          if (prev.size === 0) return prev;
+          let changed = false;
+          const next = new Map(prev);
+          for (const id of next.keys()) {
+            if (!ids.has(id)) {
+              next.delete(id);
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      })
+      .on("broadcast", { event: "typing" }, (event) => {
+        const payload = event.payload as {
+          userId?: string;
+          name?: string;
+          typing?: boolean;
+        };
+        if (!payload.userId || payload.userId === me.id) return;
+        setTypingUsers((prev) => {
+          const next = new Map(prev);
+          if (payload.typing) {
+            next.set(payload.userId as string, {
+              name: payload.name || "Someone",
+              at: Date.now(),
+            });
+          } else {
+            next.delete(payload.userId as string);
+          }
+          return next;
+        });
+      })
       .subscribe((status) => {
         const live = status === "SUBSCRIBED";
         setConnected(live);
-        if (live) void syncNow();
+        subscribedRef.current = live;
+        channelRef.current = live ? channel : null;
+        if (live) {
+          void channel.track({ user_id: me.id, name: me.name });
+          void syncNow();
+        }
       });
 
     return () => {
+      subscribedRef.current = false;
+      channelRef.current = null;
       void sb.removeChannel(channel);
     };
-  }, [conversationId, receive, syncNow]);
+  }, [conversationId, me.id, me.name, memberById, receive, syncNow]);
 
   // Polling fallback only while the socket is down.
   useEffect(() => {
@@ -350,9 +713,30 @@ export function ChatRoom({
   }, [scheduleRead, syncNow]);
 
   useEffect(() => {
+    messagesRef.current = messages;
     const last = messages.at(-1);
     if (last) latestIsoRef.current = last.createdAt;
   }, [messages]);
+
+  // Expire typing indicators if a stop event never arrives.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setTypingUsers((prev) => {
+        if (prev.size === 0) return prev;
+        const now = Date.now();
+        let changed = false;
+        const next = new Map(prev);
+        for (const [userId, entry] of next) {
+          if (now - entry.at > 3_000) {
+            next.delete(userId);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const total = messages.length + pending.length;
@@ -371,25 +755,15 @@ export function ChatRoom({
   }, [me.id, messages, pending, scrollToBottom]);
 
   useEffect(() => {
-    const element = textareaRef.current;
-    if (!element) return;
-    element.style.height = "0px";
-    element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
-  }, [text]);
-
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLightbox(null);
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [lightbox]);
+    if (!searchOpen || searchMatches.length === 0) return;
+    const id = searchMatches[Math.min(searchActive, searchMatches.length - 1)];
+    if (!id) return;
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`message-${id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [searchActive, searchMatches, searchOpen]);
 
   useEffect(() => {
     return () => {
@@ -400,10 +774,10 @@ export function ChatRoom({
   const handleScroll = () => {
     const element = scrollRef.current;
     if (!element) return;
-    const near =
-      element.scrollHeight - element.scrollTop - element.clientHeight < 100;
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+    setScrollDistance(distance);
+    const near = distance < 100;
     nearBottomRef.current = near;
-    setAtBottom(near);
     if (near) setNewCount(0);
   };
 
@@ -429,20 +803,190 @@ export function ChatRoom({
     previewRef.current = null;
     setImageFile(null);
     setImagePreview(null);
-    if (fileRef.current) fileRef.current.value = "";
   }, []);
 
   const handleDeleted = useCallback((id: string) => {
-    setMessages((prev) => prev.map((item) => (item.id === id ? asDeleted(item) : item)));
+    setMessages((prev) =>
+      prev.map((item) => {
+        if (item.id === id) return asDeleted(item);
+        if (item.replyToId === id && item.replyTo) {
+          return {
+            ...item,
+            replyTo: { ...item.replyTo, body: "", hasImage: false, deleted: true },
+          };
+        }
+        return item;
+      })
+    );
+    setPinned((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const startReply = useCallback((message: ChatMessage) => {
+    if (message.deletedAt) return;
+    setReplyingTo(message);
+    setEditing(null);
+    setError(null);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
+
+  const cancelReply = useCallback(() => setReplyingTo(null), []);
+
+  const startEdit = useCallback(
+    (message: ChatMessage) => {
+      if (!message.canEdit || message.deletedAt) return;
+      setEditing(message);
+      setReplyingTo(null);
+      setError(null);
+      setText(message.body);
+      clearImage();
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    [clearImage]
+  );
+
+  const cancelEdit = useCallback(() => {
+    setEditing(null);
+    setText("");
+  }, []);
+
+  const handleEditLast = useCallback(() => {
+    const last = [...messages]
+      .reverse()
+      .find(
+        (message) =>
+          message.canEdit && !message.deletedAt && message.body.trim().length > 0
+      );
+    if (last) startEdit(last);
+  }, [messages, startEdit]);
+
+  const handleReact = useCallback(
+    async (message: ChatMessage, emoji: string) => {
+      const mine = message.reactions.some(
+        (group) => group.emoji === emoji && group.users.some((user) => user.id === me.id)
+      );
+      const add = !mine;
+
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === message.id
+            ? applyReaction(item, me.id, me.name, emoji, add, me.id)
+            : item
+        )
+      );
+
+      const result = await toggleChatReaction(message.id, emoji);
+      if (!result.ok) {
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === message.id
+              ? applyReaction(item, me.id, me.name, emoji, !add, me.id)
+              : item
+          )
+        );
+        setError(result.error);
+      }
+    },
+    [me.id, me.name]
+  );
+
+  const handlePin = useCallback(
+    async (message: ChatMessage) => {
+      if (!isLeader) return;
+      const wasPinned = !!message.pinnedAt;
+      const optimisticAt = wasPinned ? null : new Date().toISOString();
+
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === message.id ? { ...item, pinnedAt: optimisticAt } : item
+        )
+      );
+      setPinned((prev) =>
+        wasPinned
+          ? prev.filter((item) => item.id !== message.id)
+          : [toPinned({ ...message, pinnedAt: optimisticAt }), ...prev.filter((item) => item.id !== message.id)]
+      );
+
+      const result = await pinChatMessage(message.id, !wasPinned);
+      if (!result.ok) {
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === message.id ? { ...item, pinnedAt: message.pinnedAt } : item
+          )
+        );
+        setPinned((prev) =>
+          wasPinned
+            ? [toPinned(message), ...prev.filter((item) => item.id !== message.id)]
+            : prev.filter((item) => item.id !== message.id)
+        );
+        setError(result.error);
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === message.id ? { ...item, pinnedAt: result.pinnedAt } : item
+        )
+      );
+    },
+    [isLeader]
+  );
+
+  const handleJumpTo = useCallback((id: string) => {
+    setPinnedOpen(false);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`message-${id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   }, []);
 
   const handleSend = useCallback(async () => {
     const body = text.trim();
-    if ((!body && !imageFile) || sendingRef.current || body.length > CHAT_MAX_BODY) return;
+    if (sendingRef.current) return;
 
+    if (editing) {
+      if (!body || body.length > CHAT_MAX_BODY) return;
+      stopTyping();
+      sendingRef.current = true;
+      setSending(true);
+      setError(null);
+
+      const result = await editChatMessage(editing.id, body);
+      sendingRef.current = false;
+      setSending(false);
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((item) => {
+          if (item.id === editing.id) {
+            return { ...item, body, editedAt: result.editedAt };
+          }
+          if (item.replyToId === editing.id && item.replyTo) {
+            return { ...item, replyTo: { ...item.replyTo, body } };
+          }
+          return item;
+        })
+      );
+      setPinned((prev) =>
+        prev.map((item) => (item.id === editing.id ? { ...item, body } : item))
+      );
+      setEditing(null);
+      setText("");
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+      return;
+    }
+
+    if ((!body && !imageFile) || body.length > CHAT_MAX_BODY) return;
+
+    stopTyping();
     sendingRef.current = true;
     const file = imageFile;
     const preview = imagePreview;
+    const replyToId = replyingTo?.id ?? null;
     const tempId = `pending-${newId()}`;
 
     setError(null);
@@ -493,16 +1037,30 @@ export function ChatRoom({
         };
       }
 
-      const result = await sendChatMessage({ slug, body, attachment });
+      const result = await sendChatMessage({ slug, body, replyToId, attachment });
       if (!result.ok) throw new Error(result.error);
 
       if (preview) URL.revokeObjectURL(preview);
       setPending((prev) => prev.filter((item) => item.id !== tempId));
-      setMessages((prev) =>
-        prev.some((item) => item.id === result.message.id)
-          ? prev
-          : [...prev, result.message]
-      );
+      setMessages((prev) => {
+        const existing = prev.find((item) => item.id === result.message.id);
+        if (existing) {
+          // Realtime can insert our own row before the action resolves. Keep
+          // reactions that arrived already, but take the signed attachment URL
+          // and reply preview from the canonical action result.
+          return prev.map((item) =>
+            item.id === result.message.id
+              ? {
+                  ...result.message,
+                  reactions: item.reactions,
+                  replyTo: item.replyTo ?? result.message.replyTo,
+                }
+              : item
+          );
+        }
+        return [...prev, result.message];
+      });
+      setReplyingTo(null);
     } catch (cause) {
       if (uploadedPath) {
         void supabaseBrowser().storage.from("chat").remove([uploadedPath]);
@@ -522,51 +1080,170 @@ export function ChatRoom({
       setSending(false);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     }
-  }, [conversationId, imageFile, imagePreview, me.id, slug, text]);
+  }, [conversationId, editing, imageFile, imagePreview, me.id, replyingTo, slug, stopTyping, text]);
 
-  const canSend =
-    (text.trim().length > 0 || !!imageFile) &&
-    !sending &&
-    text.length <= CHAT_MAX_BODY;
+  const handleTextChange = useCallback(
+    (value: string) => {
+      setText(value);
+      if (error) setError(null);
+      if (value.trim()) broadcastTyping();
+      else stopTyping();
+    },
+    [broadcastTyping, error, stopTyping]
+  );
+
+  const canSend = editing
+    ? text.trim().length > 0 && !sending && text.length <= CHAT_MAX_BODY
+    : (text.trim().length > 0 || !!imageFile) &&
+      !sending &&
+      text.length <= CHAT_MAX_BODY;
+
+  const hasFiles = (event: DragEvent<HTMLDivElement>) =>
+    event.dataTransfer.types.includes("Files");
+
+  const onDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setDragging(true);
+  };
+
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const onDragLeave = () => {
+    if (dragDepthRef.current === 0) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDragging(false);
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event) && event.dataTransfer.files.length === 0) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) pickImage(file);
+  };
+
+  const toggleSearch = () => {
+    if (searchOpen) {
+      closeSearch();
+      return;
+    }
+    setInfoOpen(false);
+    setPinnedOpen(false);
+    setSearchOpen(true);
+  };
+
+  const toggleInfo = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setPinnedOpen(false);
+    setInfoOpen((open) => !open);
+  };
+
+  const togglePinned = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setInfoOpen(false);
+    setPinnedOpen((open) => !open);
+  };
+
+  const handleEscape = useCallback(() => {
+    if (lightbox) setLightbox(null);
+    else if (editing) cancelEdit();
+    else if (replyingTo) cancelReply();
+    else if (infoOpen) setInfoOpen(false);
+    else if (pinnedOpen) setPinnedOpen(false);
+    else if (searchOpen) {
+      setSearchOpen(false);
+      setSearchQuery("");
+      setSearchActive(0);
+    }
+  }, [cancelEdit, cancelReply, editing, infoOpen, lightbox, pinnedOpen, replyingTo, searchOpen]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") handleEscape();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleEscape]);
+
+  const showFab = scrollDistance > 200 || newCount > 0;
+  const highlight = searchOpen ? searchQuery : "";
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col bg-black md:h-dvh">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b hairline bg-black/80 px-2 backdrop-blur sm:px-4">
-        <Link
-          href="/messages"
-          aria-label="Back to messages"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-        >
-          <ArrowLeft className="h-5 w-5" aria-hidden />
-        </Link>
-        <Avatar name={group.name} size="sm" />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-medium">{group.name}</h1>
-          <p className="truncate text-[11px] text-zinc-500">
-            {members.length} {members.length === 1 ? "member" : "members"}
-            {group.active ? "" : " · forming"}
-          </p>
-        </div>
-        <Link
-          href={`/groups/${slug}`}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-        >
-          <Users className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Group</span>
-        </Link>
-      </header>
+    <div
+      className="relative flex h-[calc(100dvh-3.5rem)] flex-col bg-[#0F0F0F] md:h-dvh"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <ChatHeader
+        group={group}
+        memberCount={members.length}
+        searchOpen={searchOpen}
+        onToggleSearch={toggleSearch}
+        infoOpen={infoOpen}
+        onToggleInfo={toggleInfo}
+        pinnedCount={pinned.length}
+        pinnedOpen={pinnedOpen}
+        onTogglePinned={togglePinned}
+      />
+
+      {searchOpen && (
+        <ChatSearch
+          query={searchQuery}
+          onQueryChange={(value) => {
+            setSearchQuery(value);
+            setSearchActive(0);
+          }}
+          count={searchMatches.length}
+          activeIndex={Math.min(
+            searchActive,
+            Math.max(0, searchMatches.length - 1)
+          )}
+          onNext={() =>
+            setSearchActive((index) =>
+              searchMatches.length > 0 ? (index + 1) % searchMatches.length : 0
+            )
+          }
+          onPrev={() =>
+            setSearchActive((index) =>
+              searchMatches.length > 0
+                ? (index - 1 + searchMatches.length) % searchMatches.length
+                : 0
+            )
+          }
+          onClose={closeSearch}
+        />
+      )}
+
+      {pinnedOpen && (
+        <PinnedPanel
+          pinned={pinned}
+          onClose={() => setPinnedOpen(false)}
+          onJump={handleJumpTo}
+        />
+      )}
 
       <div className="relative min-h-0 flex-1">
         <div
           ref={attachScroller}
           onScroll={handleScroll}
-          className="h-full overflow-y-auto overscroll-contain px-3 py-4 sm:px-6"
+          className="h-full overflow-y-auto overscroll-contain px-3 pb-4 pt-6 sm:px-6"
         >
           <div className="mx-auto w-full max-w-3xl">
             {messages.length === 0 && pending.length === 0 ? (
               <div className="flex h-full min-h-[50dvh] flex-col items-center justify-center px-6 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border hairline bg-white/[0.04]">
-                  <Users className="h-5 w-5 text-zinc-500" aria-hidden />
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#262626] bg-[#181818]">
+                  <ImagePlus className="h-5 w-5 text-zinc-500" aria-hidden />
                 </div>
                 <p className="mt-3 text-sm text-zinc-300">This is the start of {group.name}.</p>
                 <p className="mt-1 max-w-xs text-xs text-zinc-500">
@@ -574,51 +1251,31 @@ export function ChatRoom({
                 </p>
               </div>
             ) : (
-              (() => {
-                const nodes: ReactNode[] = [];
-                let previous: ChatMessage | null = null;
-
-                for (const message of messages) {
-                  const previousDay = previous ? chatDayLabel(previous.createdAt) : null;
-                  const thisDay = chatDayLabel(message.createdAt);
-                  if (previousDay !== thisDay) {
-                    nodes.push(
-                      <div key={`day-${thisDay}-${message.id}`} className="my-5 flex items-center gap-3 px-2">
-                        <span className="h-px flex-1 bg-white/[0.06]" />
-                        <span
-                          suppressHydrationWarning
-                          className="text-[10px] uppercase tracking-widest text-zinc-500"
-                        >
-                          {thisDay}
-                        </span>
-                        <span className="h-px flex-1 bg-white/[0.06]" />
-                      </div>
-                    );
-                  }
-
-                  const showMeta =
-                    !previous ||
-                    previousDay !== thisDay ||
-                    previous.senderId !== message.senderId ||
-                    new Date(message.createdAt).getTime() -
-                      new Date(previous.createdAt).getTime() >
-                      5 * 60_000;
-
-                  nodes.push(
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      mine={message.senderId === me.id}
-                      showMeta={showMeta}
-                      onImage={setLightbox}
-                      onDeleted={handleDeleted}
-                    />
-                  );
-                  previous = message;
+              timeline.map((entry) => {
+                if (entry.kind === "day") {
+                  return <DayDivider key={entry.key} label={entry.label} />;
                 }
-
-                return nodes;
-              })()
+                if (entry.kind === "unread") {
+                  return <UnreadDivider key={entry.key} />;
+                }
+                return (
+                  <MessageGroup
+                    key={entry.key}
+                    cluster={entry.cluster}
+                    highlight={highlight}
+                    onOpenImage={setLightbox}
+                    onDeleted={handleDeleted}
+                    onReply={startReply}
+                    onEdit={startEdit}
+                    onReact={(message, emoji) => void handleReact(message, emoji)}
+                    onPin={(message) => void handlePin(message)}
+                    onJumpTo={handleJumpTo}
+                    isLeader={isLeader}
+                    lastOwnId={lastOwnId}
+                    seenLabel={seenLabel}
+                  />
+                );
+              })
             )}
 
             {pending.map((item) => (
@@ -627,347 +1284,93 @@ export function ChatRoom({
           </div>
         </div>
 
-        {!atBottom && newCount > 0 && (
+        {showFab && (
           <button
             type="button"
             onClick={() => scrollToBottom(true)}
-            className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border hairline bg-[#111] px-3 py-1.5 text-xs text-zinc-200 shadow-lg transition-colors hover:bg-[#181818] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            aria-label={
+              newCount > 0
+                ? `Scroll to ${newCount} new ${newCount === 1 ? "message" : "messages"}`
+                : "Scroll to latest messages"
+            }
+            title="Scroll to latest"
+            className="absolute bottom-4 right-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#333] bg-[#1C1C1C]/95 text-zinc-200 shadow-lg backdrop-blur transition-colors hover:bg-[#262626] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-            {newCount} new {newCount === 1 ? "message" : "messages"}
+            <ArrowDown className="h-4 w-4" aria-hidden />
+            {newCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold tabular-nums text-black">
+                {newCount > 9 ? "9+" : newCount}
+              </span>
+            )}
           </button>
         )}
       </div>
 
-      <div className="shrink-0 border-t hairline bg-[#0a0a0a] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
-        <div className="mx-auto w-full max-w-3xl">
-          {error && (
-            <p role="alert" className="mb-2 text-xs text-red-400">
-              {error}
-            </p>
-          )}
+      <MessageComposer
+        groupName={group.name}
+        text={text}
+        onTextChange={handleTextChange}
+        textareaRef={textareaRef}
+        onSend={() => void handleSend()}
+        sending={sending}
+        canSend={canSend}
+        imageFile={imageFile}
+        imagePreview={imagePreview}
+        onPickFile={pickImage}
+        onClearImage={clearImage}
+        error={error}
+        typingNames={typingNames}
+        onStopTyping={stopTyping}
+        onEscape={handleEscape}
+        editing={!!editing}
+        onCancelEdit={cancelEdit}
+        replyingTo={
+          replyingTo
+            ? {
+                name: replyingTo.senderName,
+                body: replyingTo.body,
+                hasImage: !!replyingTo.attachmentUrl,
+              }
+            : null
+        }
+        onCancelReply={cancelReply}
+        onEditLast={handleEditLast}
+      />
 
-          {imagePreview && (
-            <div className="mb-2 inline-flex items-start gap-2 rounded-xl border hairline bg-black/40 p-1.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={imagePreview}
-                alt="Selected image"
-                className="h-16 w-16 rounded-lg object-cover"
-              />
-              <button
-                type="button"
-                onClick={clearImage}
-                aria-label="Remove image"
-                className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-end gap-1.5 rounded-2xl border hairline bg-black/60 p-1.5">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) pickImage(file);
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={sending}
-              aria-label="Attach an image"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-40"
-            >
-              <ImagePlus className="h-[18px] w-[18px]" aria-hidden />
-            </button>
-
-            <textarea
-              ref={textareaRef}
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                if (error) setError(null);
-              }}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  void handleSend();
-                }
-              }}
-              onPaste={(event) => {
-                const file = Array.from(event.clipboardData.files).find((item) =>
-                  item.type.startsWith("image/")
-                );
-                if (file) {
-                  event.preventDefault();
-                  pickImage(file);
-                }
-              }}
-              rows={1}
-              maxLength={CHAT_MAX_BODY}
-              placeholder={`Message ${group.name}`}
-              aria-label={`Message ${group.name}`}
-              className="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-2 text-sm leading-5 text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
-            />
-
-            <button
-              type="button"
-              onClick={() => void handleSend()}
-              disabled={!canSend}
-              aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-            >
-              {sending ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : (
-                <Send className="h-4 w-4" aria-hidden />
-              )}
-            </button>
-          </div>
-
-          <p className="mt-1.5 hidden text-[10px] text-zinc-600 sm:block">
-            Enter to send · Shift+Enter for a new line · JPEG, PNG, WebP or GIF up to 5 MB
-          </p>
-        </div>
-      </div>
+      <GroupInfoDrawer
+        open={infoOpen}
+        onClose={closeInfo}
+        group={group}
+        slug={slug}
+        members={members}
+        meId={me.id}
+        onlineIds={onlineIds}
+        messages={messages}
+        onOpenImage={setLightbox}
+      />
 
       {lightbox && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Image preview"
-          onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
-        >
-          <button
-            type="button"
-            onClick={() => setLightbox(null)}
-            aria-label="Close image"
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightbox}
-            alt="Full size image"
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85dvh] max-w-[92vw] rounded-lg object-contain"
-          />
-        </div>
+        <ImageLightbox
+          key={lightbox.id}
+          message={lightbox}
+          onClose={closeLightbox}
+        />
       )}
-    </div>
-  );
-}
 
-function MessageBubble({
-  message,
-  mine,
-  showMeta,
-  onImage,
-  onDeleted,
-}: {
-  message: ChatMessage;
-  mine: boolean;
-  showMeta: boolean;
-  onImage: (url: string) => void;
-  onDeleted: (id: string) => void;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const remove = async () => {
-    setDeleting(true);
-    setError(null);
-    const result = await deleteChatMessage(message.id);
-    setDeleting(false);
-    if (result.ok) {
-      setConfirming(false);
-      onDeleted(message.id);
-    } else {
-      setError(result.error);
-      setConfirming(false);
-    }
-  };
-
-  const deleted = !!message.deletedAt;
-  const hasBody = message.body.trim().length > 0;
-  const hasImage = !!message.attachmentUrl;
-  const displaySize = fittedImageSize(
-    message.attachmentWidth,
-    message.attachmentHeight
-  );
-
-  return (
-    <div className="group/msg">
-      {!mine && showMeta && (
-        <p className="mb-1 pl-9 text-[11px] text-zinc-500">{message.senderName}</p>
-      )}
-      <div className={cn("flex gap-2", mine ? "justify-end" : "justify-start")}>
-        {!mine &&
-          (showMeta ? (
-            <Avatar
-              name={message.senderName}
-              src={message.senderAvatarUrl}
-              size="xs"
-              className="mt-0.5"
-            />
-          ) : (
-            <span className="w-7 shrink-0" aria-hidden />
-          ))}
-
-        <div
-          className={cn(
-            "flex max-w-[85%] flex-col sm:max-w-[75%]",
-            mine ? "items-end" : "items-start"
-          )}
-        >
-          <div
-            className={cn(
-              "overflow-hidden",
-              deleted
-                ? "rounded-2xl border border-dashed border-white/10 px-3 py-2"
-                : mine
-                  ? "rounded-2xl rounded-br-md bg-white text-black"
-                  : "rounded-2xl rounded-bl-md border hairline bg-white/[0.07] text-zinc-100",
-              !deleted && (hasBody ? "px-3 py-2" : "p-1")
-            )}
-          >
-            {deleted ? (
-              <p className="text-xs italic text-zinc-500">Message removed</p>
-            ) : (
-              <>
-                {hasImage && (
-                  <button
-                    type="button"
-                    onClick={() => onImage(message.attachmentUrl as string)}
-                    aria-label="Open image"
-                    className={cn(
-                      "block max-w-full overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50",
-                      hasBody && "mb-2"
-                    )}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={message.attachmentUrl as string}
-                      alt=""
-                      width={message.attachmentWidth ?? undefined}
-                      height={message.attachmentHeight ?? undefined}
-                      loading={displaySize ? "lazy" : "eager"}
-                      decoding="async"
-                      style={
-                        displaySize ?? { maxWidth: 280, maxHeight: 320 }
-                      }
-                      className="block h-auto w-auto max-w-full rounded-xl object-contain"
-                    />
-                  </button>
-                )}
-                {hasBody && (
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {message.body}
-                  </p>
-                )}
-                {!hasImage && !hasBody && (
-                  <p className="px-1 text-xs italic text-zinc-500">
-                    {message.attachmentPath ? "Loading image…" : "Image unavailable"}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-
-          <div
-            className={cn(
-              "mt-1 flex items-center gap-2 px-1 text-[10px] text-zinc-600",
-              mine && "flex-row-reverse"
-            )}
-          >
-            <time
-              dateTime={message.createdAt}
-              title={chatFullTime(message.createdAt)}
-              suppressHydrationWarning
-            >
-              {chatMessageTime(message.createdAt)}
-            </time>
-            {message.canDelete && (
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                aria-label="Delete message"
-                className="opacity-40 transition-opacity hover:text-red-400 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none sm:opacity-0 sm:group-hover/msg:opacity-100"
-              >
-                <Trash2 className="h-3 w-3" aria-hidden />
-              </button>
-            )}
-          </div>
-
-          {confirming && (
-            <div
-              className={cn(
-                "mt-1 flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/[0.06] px-2 py-1 text-[11px]",
-                mine ? "self-end" : "self-start"
-              )}
-            >
-              <span className="text-zinc-300">Delete?</span>
-              <button
-                type="button"
-                onClick={() => void remove()}
-                disabled={deleting}
-                className="font-medium text-red-300 hover:text-red-200 disabled:opacity-50"
-              >
-                {deleting ? "Deleting…" : "Delete"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="text-zinc-500 hover:text-zinc-300"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-
-          {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PendingBubble({ item }: { item: PendingSend }) {
-  return (
-    <div className="mt-2 flex justify-end">
-      <div className="flex max-w-[85%] flex-col items-end sm:max-w-[75%]">
-        <div className="overflow-hidden rounded-2xl rounded-br-md bg-white text-black opacity-70">
-          {item.previewUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={item.previewUrl}
-              alt=""
-              style={{ maxWidth: 280, maxHeight: 320 }}
-              className="block h-auto w-auto max-w-full object-contain"
-            />
-          )}
-          {item.body && (
-            <p className="whitespace-pre-wrap break-words px-3 py-2 text-sm leading-relaxed">
-              {item.body}
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#0F0F0F]/90 p-6 backdrop-blur-sm">
+          <div className="flex w-full max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-[#52525B] bg-[#0F0F0F]/80 px-6 py-10 text-center">
+            <ImagePlus className="h-7 w-7 text-zinc-400" aria-hidden />
+            <p className="mt-3 text-sm font-medium text-zinc-200">
+              Drop image to send to {group.name}
             </p>
-          )}
+            <p className="mt-1 text-xs text-zinc-500">
+              JPEG, PNG, WebP or GIF up to 5 MB
+            </p>
+          </div>
         </div>
-        <p className="mt-1 px-1 text-[10px] text-zinc-600">Sending…</p>
-      </div>
+      )}
+
     </div>
   );
 }

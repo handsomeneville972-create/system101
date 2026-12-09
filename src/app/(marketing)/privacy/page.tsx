@@ -19,7 +19,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "What we collect",
     body: [
-      "Account and sign-in: your email address and, if you set one, a password stored in hashed form by our auth provider. You can also request a one-time email link instead of a password.",
+      "Account and sign-in: your email address and, if you set one, a password stored in hashed form by our auth provider. You can also request a one-time email link instead of a password, or continue with Google.",
+      "Google sign-in: if you choose Continue with Google, Google shares your name, email address and profile picture with us. We use them to create or match your account and to fill your profile. Google never shares your Google password with us. You can remove or replace the picture at any time in Settings.",
       "Profile: the display name, interest, bio and goals you enter, plus an avatar image if you upload one.",
       "Community activity: the groups you join, join requests you send or receive, votes you cast (including any reason you leave for a no vote), signal up and down votes, and the invite links created inside your groups.",
       "Content: books you upload or buy, the descriptions and prices you set, reviews and ratings you write, and courses you upload or watch.",
@@ -43,7 +44,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Who else sees it",
     body: [
-      "Supabase provides sign-in, the database and file storage. Files are private and served through signed links.",
+      "Supabase provides sign-in, including Google sign-in, the database and file storage. Files are private and served through signed links.",
       "Paystack processes payments. Card details never touch our servers.",
       "Our hosting provider serves the site and its static assets.",
       "YouTube and Vimeo host course videos. Loading a course or notes page contacts them, so they see your request like any other site you visit.",
@@ -86,7 +87,7 @@ export default function Privacy() {
       <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">Legal</p>
       <h1 className="mt-3 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Privacy</h1>
       <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
-        Last updated: 23 October 2026
+        Last updated: 17 November 2026
       </p>
 
       <div className="mt-10 space-y-3">

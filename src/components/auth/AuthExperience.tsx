@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { SITE } from "@/lib/site";
 import {
   EMAIL_PATTERN,
@@ -69,6 +70,21 @@ const COPY: Record<
 
 function initialAuthMessage(authError?: string) {
   if (!authError) return null;
+  if (authError === "cancelled") {
+    return "Google sign-in was cancelled. Try again, or use your email below.";
+  }
+  if (authError === "expired") {
+    return "That link has expired or was already used. Sign in again or request a new one.";
+  }
+  if (authError === "exists") {
+    return "An account with that email already exists. Sign in with your email and password instead.";
+  }
+  if (authError === "unconfirmed") {
+    return "Confirm your email first. Check your inbox for the confirmation link.";
+  }
+  if (authError === "oauth") {
+    return "Google sign-in couldn't be completed. Try again, or use your email and password.";
+  }
   if (authError === "auth") {
     return "That link is no longer valid. Sign in again or request a new one.";
   }
@@ -105,6 +121,7 @@ export function AuthExperience({
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
   const termsRef = useRef<HTMLInputElement>(null);
+  const googlePending = useRef(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -134,6 +151,20 @@ export function AuthExperience({
     if (!sent) return;
     window.requestAnimationFrame(() => successRef.current?.focus());
   }, [sent]);
+
+  // Returning from Google's consent screen via the back button restores the
+  // page from the back-forward cache. Clear the pending state so the button is
+  // usable again instead of staying stuck on "Connecting…".
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      googlePending.current = false;
+      setBusy(false);
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
   const copy = COPY[mode];
 
@@ -333,6 +364,60 @@ export function AuthExperience({
     }
   }
 
+  async function handleGoogle() {
+    if (busy || googlePending.current) return;
+
+    setFormError(null);
+    setFieldErrors({});
+
+    if (mode === "signup" && !terms) {
+      setFieldErrors({ terms: "Agree to the terms to continue." });
+      termsRef.current?.focus();
+      return;
+    }
+
+    googlePending.current = true;
+    setBusy(true);
+
+    try {
+      const sb = supabaseBrowser();
+      const callback = new URL("/auth/callback", window.location.origin);
+      const target = safeNext(next);
+      if (target) callback.searchParams.set("next", target);
+      callback.searchParams.set("from", mode);
+
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: callback.toString(),
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+
+      if (error || !data.url) {
+        setFormError(
+          error
+            ? friendlyAuthError(error.message)
+            : "Google sign-in couldn't start. Try again, or use your email and password.",
+        );
+        googlePending.current = false;
+        setBusy(false);
+        return;
+      }
+
+      // Full-page navigation, not router.push: the consent screen is external
+      // and the PKCE cookie must be sent with the callback.
+      window.location.assign(data.url);
+    } catch {
+      setFormError(
+        "Couldn't reach Google. Check your connection and try again.",
+      );
+      googlePending.current = false;
+      setBusy(false);
+    }
+  }
+
   function handleBackToSignIn() {
     setSent(null);
     setMode("signin");
@@ -380,6 +465,17 @@ export function AuthExperience({
                   <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{formError}</span>
                 </div>
+              ) : null}
+
+              {mode !== "forgot" ? (
+                <>
+                  <GoogleButton
+                    busy={busy}
+                    disabled={busy}
+                    onClick={handleGoogle}
+                  />
+                  <div className="auth-divider">or use email</div>
+                </>
               ) : null}
 
               {mode === "signup" ? (

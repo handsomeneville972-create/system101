@@ -73,7 +73,7 @@ export function ReviewsSection({
         ) : (
           <p className="text-sm text-zinc-500">
             <Link
-              href={`/?mode=signin&next=/ebooku/${ebookId}`}
+              href={`/auth/sign-in?next=/ebooku/${ebookId}`}
               className="text-zinc-300 underline"
             >
               Sign in

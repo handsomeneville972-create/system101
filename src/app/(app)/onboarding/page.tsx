@@ -7,7 +7,7 @@ export const instant = false;
 
 export default async function Onboarding() {
   const user = await getUser();
-  if (!user) redirect("/?mode=signin&next=/onboarding");
+  if (!user) redirect("/auth/sign-in?next=/onboarding");
 
   const sb = await supabaseServer();
   const { data: profile } = await sb

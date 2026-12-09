@@ -119,7 +119,7 @@ export async function createCourse(formData: FormData): Promise<FormState> {
 
 export async function removeCourse(formData: FormData) {
   const user = await getUser();
-  if (!user) redirect("/?mode=signin");
+  if (!user) redirect("/auth/sign-in");
   const id = String(formData.get("course_id") ?? "");
   if (!id) return;
 

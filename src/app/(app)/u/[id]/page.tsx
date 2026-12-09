@@ -60,7 +60,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
           src={profile.avatar_url}
           alt={name}
           loading="eager"
-          size="xl"
+          size="2xl"
         />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold">{name}</h1>

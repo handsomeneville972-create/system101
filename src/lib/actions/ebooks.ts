@@ -226,7 +226,7 @@ export async function deleteReview(_prev: FormState, formData: FormData): Promis
 
 export async function removeEbook(formData: FormData) {
   const user = await getUser();
-  if (!user) redirect("/?mode=signin");
+  if (!user) redirect("/auth/sign-in");
   const id = String(formData.get("ebook_id") ?? "");
   if (!id) return;
 

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { interestLabel } from "@/lib/domain";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -40,6 +41,7 @@ function groupOf(g: GroupJoin): ProfileGroup | null {
 
 export async function signedAvatar(path: string | null): Promise<string | null> {
   if (!path) return null;
+  if (isExternalAvatarUrl(path)) return path;
   const admin = supabaseAdmin();
   const { data } = await admin.storage.from("avatars").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;

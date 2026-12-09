@@ -14,7 +14,7 @@ type ChatPageProps = {
 export default async function ChatPage({ params }: ChatPageProps) {
   const { slug } = await params;
   const user = await getUser();
-  if (!user) redirect(`/?mode=signin&next=/messages/${encodeURIComponent(slug)}`);
+  if (!user) redirect(`/auth/sign-in?next=/messages/${encodeURIComponent(slug)}`);
 
   const room = await chatRoom(slug);
   if (room.status === "not_found") notFound();
@@ -57,7 +57,10 @@ export default async function ChatPage({ params }: ChatPageProps) {
       me={room.me}
       members={room.members}
       initialMessages={room.messages}
+      initialReads={room.reads}
+      initialPinned={room.pinned}
       isLeader={room.isLeader}
+      lastReadAt={room.lastReadAt}
     />
   );
 }

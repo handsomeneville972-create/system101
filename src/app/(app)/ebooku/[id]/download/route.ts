@@ -62,7 +62,7 @@ export async function GET(
         );
       }
       const url = new URL(
-        `/?mode=signin&next=/ebooku/${id}`,
+        `/auth/sign-in?next=/ebooku/${id}`,
         process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
       );
       return NextResponse.redirect(url, { headers: NO_STORE });

@@ -50,6 +50,7 @@ export default function OctagonPreview() {
                 src={square}
                 alt="Ada Lovelace"
                 size={item.size}
+                loading="eager"
               />
               <span className="text-[10px] text-zinc-500">{item.label}</span>
             </div>
@@ -71,6 +72,7 @@ export default function OctagonPreview() {
                 src={item.src}
                 alt={item.label}
                 size="xl"
+                loading="eager"
               />
               <span className="text-[10px] text-zinc-500">{item.label}</span>
             </div>
@@ -93,13 +95,22 @@ export default function OctagonPreview() {
               </span>
             }
           />
+          <Avatar
+            name="Broken image"
+            src="/no-such-avatar.jpg"
+            size="lg"
+            loading="eager"
+          />
+          <Avatar size="lg" />
           <Avatar name="Unknown member" size="lg" outline={false} />
+          <Avatar name="Small badge" size="xs" status="online" verified />
           <Avatar
             name="Margaret Hamilton"
             src={square}
             size="lg"
             status="online"
             verified
+            loading="eager"
           />
           <Avatar
             name="Dorothy Vaughan"

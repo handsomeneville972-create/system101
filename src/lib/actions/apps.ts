@@ -185,7 +185,7 @@ export async function createApp(formData: FormData): Promise<FormState> {
 
 export async function removeApp(formData: FormData) {
   const user = await getUser();
-  if (!user) redirect("/?mode=signin");
+  if (!user) redirect("/auth/sign-in");
   const id = String(formData.get("app_id") ?? "");
   if (!id) return;
 
