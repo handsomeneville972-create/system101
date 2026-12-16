@@ -7,6 +7,7 @@ import { RATE_LIMITS, rateLimit, requestIp } from "@/lib/rate-limit";
 export const maxDuration = 15;
 
 const NO_STORE = { "Cache-Control": "no-store" };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function redirect(url: URL) {
   return NextResponse.redirect(url, { status: 302, headers: NO_STORE });
@@ -14,7 +15,7 @@ function redirect(url: URL) {
 
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
   const limited = rateLimit(`click:${requestIp(req.headers)}`, RATE_LIMITS.click);
   if (!limited.ok) {
@@ -30,20 +31,32 @@ export async function GET(
     );
   }
 
-  const { id } = await params;
+  const { slug } = await params;
   const url = new URL(req.url);
   const admin = supabaseAdmin();
 
-  const { data: app } = await admin
+  const fields = "id,slug,status,website_url,repo_url,uploader_id";
+  const { data: bySlug } = await admin
     .from("apps")
-    .select("id,status,website_url,repo_url,uploader_id")
-    .eq("id", id)
+    .select(fields)
+    .eq("slug", slug)
     .maybeSingle();
+
+  let app = bySlug;
+  if (!app && UUID_RE.test(slug)) {
+    const { data: byId } = await admin
+      .from("apps")
+      .select(fields)
+      .eq("id", slug)
+      .maybeSingle();
+    app = byId;
+  }
 
   if (!app || app.status !== "published") {
     return redirect(new URL("/apps", url));
   }
 
+  const canonical = (app.slug as string | null) || (app.id as string);
   const wantRepo = url.searchParams.get("target") === "repo";
   let target: "website" | "repo" = "website";
   let raw = (app.website_url as string | null) ?? null;
@@ -59,7 +72,7 @@ export async function GET(
   const utm = utmFrom(url.search);
   const destination = trackedDestination(raw, utm.utm_campaign);
   if (!destination) {
-    return redirect(new URL(`/apps/${id}`, url));
+    return redirect(new URL(`/apps/${canonical}`, url));
   }
 
   const user = await getUser();
@@ -70,7 +83,7 @@ export async function GET(
     const headers = new Headers(req.headers);
     after(() =>
       recordAppEvent({
-        appId: id,
+        appId: app.id as string,
         kind: "click",
         target,
         ip: clientIp(headers),

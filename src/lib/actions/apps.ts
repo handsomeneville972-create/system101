@@ -8,6 +8,17 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { TAGS } from "@/lib/cache";
 import { actionRateLimit } from "@/lib/action-limit";
+import { fetchRepoStats } from "@/lib/github";
+import {
+  APP_LIMITS,
+  UPLOAD_LIMITS,
+} from "@/lib/app-fields";
+import {
+  readAppForm,
+  slugifyTitle,
+  validateAppValues,
+  type AppFormData,
+} from "@/lib/app-validation";
 
 export type FormState = { error?: string; ok?: boolean };
 
@@ -27,65 +38,187 @@ const SCREENSHOT_EXT: Record<string, string> = {
   webp: "image/webp",
 };
 
-const MAX_ICON_BYTES = 2 * 1024 * 1024;
-const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
-const MAX_SCREENSHOTS = 3;
-
 function extOf(name: string) {
   return name.split(".").pop()?.toLowerCase() ?? "";
 }
 
+function isUniqueViolation(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "23505" || /duplicate key|unique/i.test(error.message ?? "");
+}
+
 async function objectMeta(bucket: string, path: string) {
   const parts = path.split("/");
-  const name = parts.pop()!;
+  const name = parts.pop();
   const folder = parts.join("/");
+  if (!name) return null;
   const admin = supabaseAdmin();
   const { data } = await admin.storage.from(bucket).list(folder, { search: name, limit: 100 });
-  return (data ?? []).find((f) => f.name === name) ?? null;
+  return (data ?? []).find((file) => file.name === name) ?? null;
+}
+
+async function removeObjects(bucket: string, paths: string[]) {
+  const uniq = Array.from(new Set(paths.filter(Boolean)));
+  if (uniq.length === 0) return;
+  const admin = supabaseAdmin();
+  await admin.storage.from(bucket).remove(uniq);
+}
+
+/** Claim a free slug. Drafts from other users are invisible under RLS, so the
+ * insert itself is still guarded with a unique-violation retry. */
+async function availableSlug(title: string): Promise<string> {
+  const sb = await supabaseServer();
+  const base = slugifyTitle(title);
+  for (let suffix = 1; suffix <= 40; suffix++) {
+    const candidate = suffix === 1 ? base : `${base}-${suffix}`;
+    const { data } = await sb.from("apps").select("id").eq("slug", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${base}-${randomUUID().slice(0, 6)}`;
 }
 
 export async function prepareUpload(input: {
-  iconExt: string;
+  iconExt?: string;
   screenshotExts: string[];
-}): Promise<{ error: string } | { icon: UploadTarget; screenshots: UploadTarget[] }> {
+}): Promise<
+  | { error: string }
+  | { icon?: UploadTarget; screenshots: UploadTarget[] }
+> {
   const user = await getUser();
   if (!user) return { error: "Please sign in first." };
   const limited = await actionRateLimit("apps.upload.prepare", user.id, {
-    limit: 30,
+    limit: 60,
     windowMs: 60 * 60_000,
   });
   if (limited) return { error: limited };
 
-  const iconExt = input.iconExt.toLowerCase().replace(/^\./, "");
-  if (!ICON_EXT[iconExt]) return { error: "Icon must be JPG, PNG or WebP." };
+  const iconExt = input.iconExt?.toLowerCase().replace(/^\./, "") ?? "";
+  if (iconExt && !ICON_EXT[iconExt]) {
+    return { error: "Icon must be JPG, PNG or WebP." };
+  }
 
   for (const ext of input.screenshotExts) {
     const e = ext.toLowerCase().replace(/^\./, "");
     if (!SCREENSHOT_EXT[e]) return { error: "Screenshots must be JPG, PNG or WebP." };
   }
 
-  if (input.screenshotExts.length > MAX_SCREENSHOTS) {
-    return { error: `Maximum ${MAX_SCREENSHOTS} screenshots.` };
+  if (input.screenshotExts.length > APP_LIMITS.screenshotsMax) {
+    return { error: `Maximum ${APP_LIMITS.screenshotsMax} screenshots.` };
   }
 
   const admin = supabaseAdmin();
-  const iconPath = `${user.id}/${randomUUID()}.${iconExt}`;
+  let icon: UploadTarget | undefined;
 
-  const i = await admin.storage.from("app-icons").createSignedUploadUrl(iconPath);
-  if (i.error || !i.data) return { error: i.error?.message ?? "Could not prepare icon upload." };
-
-  const screenshots: UploadTarget[] = [];
-  for (let i2 = 0; i2 < input.screenshotExts.length; i2++) {
-    const ext = input.screenshotExts[i2].toLowerCase().replace(/^\./, "");
-    const path = `${user.id}/${randomUUID()}.${ext}`;
-    const s = await admin.storage.from("app-screenshots").createSignedUploadUrl(path);
-    if (s.error || !s.data) return { error: s.error?.message ?? "Could not prepare screenshot upload." };
-    screenshots.push({ path: s.data.path, token: s.data.token });
+  if (iconExt) {
+    const iconPath = `${user.id}/${randomUUID()}.${iconExt}`;
+    const signed = await admin.storage.from("app-icons").createSignedUploadUrl(iconPath);
+    if (signed.error || !signed.data) {
+      return { error: signed.error?.message ?? "Could not prepare icon upload." };
+    }
+    icon = { path: signed.data.path, token: signed.data.token };
   }
 
+  const screenshots: UploadTarget[] = [];
+  for (const rawExt of input.screenshotExts) {
+    const ext = rawExt.toLowerCase().replace(/^\./, "");
+    const path = `${user.id}/${randomUUID()}.${ext}`;
+    const signed = await admin.storage.from("app-screenshots").createSignedUploadUrl(path);
+    if (signed.error || !signed.data) {
+      return { error: signed.error?.message ?? "Could not prepare screenshot upload." };
+    }
+    screenshots.push({ path: signed.data.path, token: signed.data.token });
+  }
+
+  return { icon, screenshots };
+}
+
+async function validateMedia(input: {
+  userId: string;
+  iconPath: string;
+  screenshotPaths: string[];
+}): Promise<{ error?: string; iconSize?: number }> {
+  if (!input.iconPath) return { error: "App icon is required." };
+  if (!input.iconPath.startsWith(`${input.userId}/`)) return { error: "Invalid icon path." };
+  const iconExt = extOf(input.iconPath);
+  if (!ICON_EXT[iconExt]) return { error: "Icon must be JPG, PNG or WebP." };
+
+  if (input.screenshotPaths.length < APP_LIMITS.screenshotsMin) {
+    return { error: "Add at least one screenshot." };
+  }
+  if (input.screenshotPaths.length > APP_LIMITS.screenshotsMax) {
+    return { error: `Maximum ${APP_LIMITS.screenshotsMax} screenshots.` };
+  }
+
+  for (const path of input.screenshotPaths) {
+    if (!path.startsWith(`${input.userId}/`)) return { error: "Invalid screenshot path." };
+    if (!SCREENSHOT_EXT[extOf(path)]) {
+      return { error: "Screenshots must be JPG, PNG or WebP." };
+    }
+  }
+
+  const iconMeta = await objectMeta("app-icons", input.iconPath);
+  if (!iconMeta) return { error: "App icon was not uploaded." };
+  const iconSize = Number((iconMeta.metadata as { size?: number } | null)?.size ?? 0);
+  const iconType = String((iconMeta.metadata as { mimetype?: string } | null)?.mimetype ?? "");
+  if (iconSize <= 0 || iconSize > UPLOAD_LIMITS.iconBytes) {
+    return { error: "Icon must be 1 byte–2MB." };
+  }
+  if (!Object.values(ICON_EXT).includes(iconType)) {
+    return { error: "Unexpected icon file type." };
+  }
+
+  for (const path of input.screenshotPaths) {
+    const meta = await objectMeta("app-screenshots", path);
+    if (!meta) return { error: "A screenshot was not uploaded." };
+    const size = Number((meta.metadata as { size?: number } | null)?.size ?? 0);
+    const type = String((meta.metadata as { mimetype?: string } | null)?.mimetype ?? "");
+    if (size <= 0 || size > UPLOAD_LIMITS.screenshotBytes) {
+      return { error: "Screenshot must be 1 byte–5MB." };
+    }
+    if (!Object.values(SCREENSHOT_EXT).includes(type)) {
+      return { error: "Unexpected screenshot file type." };
+    }
+  }
+
+  return { iconSize };
+}
+
+function repoColumns(stats: Awaited<ReturnType<typeof fetchRepoStats>>) {
+  if (!stats) {
+    return {
+      repo_stars: null,
+      repo_language: null,
+      repo_pushed_at: null,
+      repo_synced_at: null,
+    };
+  }
   return {
-    icon: { path: i.data.path, token: i.data.token },
-    screenshots,
+    repo_stars: stats.stars,
+    repo_language: stats.language,
+    repo_pushed_at: stats.pushedAt,
+    repo_synced_at: stats.syncedAt,
+  };
+}
+
+function listingPayload(data: AppFormData) {
+  return {
+    title: data.title,
+    tagline: data.tagline,
+    description: data.description,
+    developer_bio: data.developerBio,
+    category: data.category,
+    tags: data.tags,
+    pricing: data.pricing,
+    platforms: data.platforms,
+    key_features: data.keyFeatures,
+    built_for: data.builtFor,
+    alternatives: data.alternatives,
+    alternative_to: data.alternatives[0] ?? null,
+    license: data.license,
+    website_url: data.websiteUrl,
+    repo_url: data.repoUrl,
+    docs_url: data.docsUrl,
+    contact_email: data.contactEmail,
   };
 }
 
@@ -98,89 +231,158 @@ export async function createApp(formData: FormData): Promise<FormState> {
   });
   if (limited) return { error: limited };
 
-  const title = String(formData.get("title") ?? "").trim();
-  const tagline = String(formData.get("tagline") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const developerBio = String(formData.get("developer_bio") ?? "").trim();
-  const iconPath = String(formData.get("icon_path") ?? "");
-  const screenshotPathsRaw = String(formData.get("screenshot_paths") ?? "");
-  const repoUrl = String(formData.get("repo_url") ?? "").trim();
-  const license = String(formData.get("license") ?? "").trim();
-  const category = String(formData.get("category") ?? "").trim();
-  const tagsRaw = String(formData.get("tags") ?? "");
-  const alternativeTo = String(formData.get("alternative_to") ?? "").trim();
-  const websiteUrl = String(formData.get("website_url") ?? "").trim();
-  const contactEmail = String(formData.get("contact_email") ?? "").trim();
   const rights = formData.get("rights") === "on";
-
-  if (!title) return { error: "Title is required." };
-  if (!description) return { error: "Description is required." };
-  if (!iconPath) return { error: "App icon is required." };
   if (!rights) return { error: "You must confirm you own the rights." };
-  if (!iconPath.startsWith(`${user.id}/`)) return { error: "Invalid upload path." };
 
-  const iconExt = extOf(iconPath);
-  if (!ICON_EXT[iconExt]) return { error: "Icon must be JPG, PNG or WebP." };
+  const parsed = validateAppValues(readAppForm(formData));
+  if (!parsed.data) return { error: parsed.errors[0] ?? "Check the listing details." };
+  const data = parsed.data;
 
-  const screenshotPaths = screenshotPathsRaw
+  const iconPath = String(formData.get("icon_path") ?? "");
+  const screenshotPaths = String(formData.get("screenshot_paths") ?? "")
     .split(",")
-    .map((p) => p.trim())
+    .map((path) => path.trim())
     .filter(Boolean);
-  for (const p of screenshotPaths) {
-    if (!p.startsWith(`${user.id}/`)) return { error: "Invalid screenshot path." };
-    const ext = extOf(p);
-    if (!SCREENSHOT_EXT[ext]) return { error: "Screenshots must be JPG, PNG or WebP." };
+
+  const media = await validateMedia({ userId: user.id, iconPath, screenshotPaths });
+  if (media.error) return { error: media.error };
+
+  const stats = await fetchRepoStats(data.repoUrl);
+  const sb = await supabaseServer();
+
+  let slug = await availableSlug(data.title);
+  let created: { id: string; slug: string | null } | null = null;
+  let lastError: string | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data: row, error } = await sb
+      .from("apps")
+      .insert({
+        ...listingPayload(data),
+        ...repoColumns(stats),
+        slug,
+        icon_path: iconPath,
+        screenshot_paths: screenshotPaths,
+        status: "draft",
+        uploader_id: user.id,
+      })
+      .select("id,slug")
+      .single();
+
+    if (!error && row) {
+      created = row as { id: string; slug: string | null };
+      break;
+    }
+    lastError = error?.message ?? "Could not create listing.";
+    if (!isUniqueViolation(error)) break;
+    slug = `${slugifyTitle(data.title)}-${randomUUID().slice(0, 6)}`;
   }
 
-  const iconMeta = await objectMeta("app-icons", iconPath);
-  if (!iconMeta) return { error: "App icon was not uploaded." };
-  const iconSize = Number((iconMeta.metadata as { size?: number } | null)?.size ?? 0);
-  const iconType = String((iconMeta.metadata as { mimetype?: string } | null)?.mimetype ?? "");
-  if (iconSize <= 0 || iconSize > MAX_ICON_BYTES) return { error: "Icon must be 1 byte–2MB." };
-  if (!Object.values(ICON_EXT).includes(iconType)) return { error: "Unexpected icon file type." };
-
-  for (const p of screenshotPaths) {
-    const meta = await objectMeta("app-screenshots", p);
-    if (!meta) return { error: "A screenshot was not uploaded." };
-    const size = Number((meta.metadata as { size?: number } | null)?.size ?? 0);
-    const type = String((meta.metadata as { mimetype?: string } | null)?.mimetype ?? "");
-    if (size <= 0 || size > MAX_SCREENSHOT_BYTES) return { error: "Screenshot must be 1 byte–5MB." };
-    if (!Object.values(SCREENSHOT_EXT).includes(type)) return { error: "Unexpected screenshot file type." };
+  if (!created) {
+    await removeObjects("app-icons", [iconPath]);
+    await removeObjects("app-screenshots", screenshotPaths);
+    return { error: lastError ?? "Could not create listing." };
   }
 
-  const tags = tagsRaw
-    .split(/[\s,]+/)
-    .map((t) => t.trim().replace(/^#/, ""))
-    .filter(Boolean)
-    .slice(0, 8);
+  updateTag(TAGS.apps);
+  revalidatePath("/apps");
+  revalidatePath("/dashboard/apps");
+  redirect(`/apps/${created.slug ?? slug}?preview=1`);
+}
+
+export async function updateApp(formData: FormData): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in first." };
+  const limited = await actionRateLimit("apps.update", user.id, {
+    limit: 40,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { error: limited };
+
+  const id = String(formData.get("app_id") ?? "");
+  if (!id) return { error: "Missing listing." };
+  if (formData.get("rights") !== "on") {
+    return { error: "You must confirm you own the rights." };
+  }
+
+  const parsed = validateAppValues(readAppForm(formData));
+  if (!parsed.data) return { error: parsed.errors[0] ?? "Check the listing details." };
+  const data = parsed.data;
 
   const sb = await supabaseServer();
-  const { data, error } = await sb
+  const { data: existing } = await sb
     .from("apps")
-    .insert({
-      title,
-      tagline: tagline || null,
-      description,
-      developer_bio: developerBio || null,
+    .select(
+      "id,slug,status,icon_path,screenshot_paths,uploader_id,repo_url,repo_stars,repo_language,repo_pushed_at,repo_synced_at"
+    )
+    .eq("id", id)
+    .eq("uploader_id", user.id)
+    .maybeSingle();
+  if (!existing) return { error: "Listing not found." };
+  if (existing.status === "removed") return { error: "This listing was removed." };
+
+  const iconPath = String(formData.get("icon_path") ?? existing.icon_path ?? "");
+  const screenshotPaths = String(formData.get("screenshot_paths") ?? "")
+    .split(",")
+    .map((path) => path.trim())
+    .filter(Boolean);
+
+  const media = await validateMedia({ userId: user.id, iconPath, screenshotPaths });
+  if (media.error) return { error: media.error };
+
+  const stats = await fetchRepoStats(data.repoUrl);
+  const sameRepo = ((existing.repo_url as string | null) ?? null) === data.repoUrl;
+  const repoUpdate = stats
+    ? repoColumns(stats)
+    : sameRepo
+      ? {}
+      : repoColumns(null);
+
+  const { error } = await sb
+    .from("apps")
+    .update({
+      ...listingPayload(data),
+      ...repoUpdate,
       icon_path: iconPath,
-      screenshot_paths: screenshotPaths.length ? screenshotPaths : null,
-      repo_url: repoUrl || null,
-      license: license || null,
-      category: category || null,
-      tags: tags.length ? tags : null,
-      alternative_to: alternativeTo || null,
-      website_url: websiteUrl || null,
-      contact_email: contactEmail || null,
-      status: "draft",
-      uploader_id: user.id,
+      screenshot_paths: screenshotPaths,
     })
-    .select("id")
-    .single();
+    .eq("id", id)
+    .eq("uploader_id", user.id);
 
-  if (error || !data) return { error: error?.message ?? "Could not create listing." };
+  if (error) return { error: error.message };
 
+  const oldScreenshots = ((existing.screenshot_paths as string[] | null) ?? []).filter(
+    (path) => !screenshotPaths.includes(path)
+  );
+  const oldIcon =
+    existing.icon_path && existing.icon_path !== iconPath ? [existing.icon_path as string] : [];
+  await removeObjects("app-screenshots", oldScreenshots);
+  await removeObjects("app-icons", oldIcon);
+
+  updateTag(TAGS.apps);
+  revalidatePath("/");
   revalidatePath("/apps");
-  redirect(`/apps/publish/checkout/${data.id}`);
+  revalidatePath(`/apps/${existing.slug ?? id}`);
+  revalidatePath("/dashboard/apps");
+  // Editing a live listing returns to the live page; drafts return to preview.
+  redirect(
+    `/apps/${existing.slug ?? id}${existing.status === "published" ? "" : "?preview=1"}`
+  );
+}
+
+/** Best-effort cleanup for uploads that never became a listing. */
+export async function discardUploads(input: {
+  iconPath?: string;
+  screenshotPaths?: string[];
+}): Promise<void> {
+  const user = await getUser();
+  if (!user) return;
+  const icon = input.iconPath && input.iconPath.startsWith(`${user.id}/`) ? [input.iconPath] : [];
+  const shots = (input.screenshotPaths ?? []).filter((path) =>
+    path.startsWith(`${user.id}/`)
+  );
+  await removeObjects("app-icons", icon);
+  await removeObjects("app-screenshots", shots);
 }
 
 export async function removeApp(formData: FormData) {
@@ -190,9 +392,18 @@ export async function removeApp(formData: FormData) {
   if (!id) return;
 
   const sb = await supabaseServer();
-  await sb.from("apps").update({ status: "removed" }).eq("id", id).eq("uploader_id", user.id);
+  const { data } = await sb
+    .from("apps")
+    .update({ status: "removed" })
+    .eq("id", id)
+    .eq("uploader_id", user.id)
+    .select("slug")
+    .maybeSingle();
 
   updateTag(TAGS.apps);
+  revalidatePath("/");
   revalidatePath("/apps");
-  redirect("/apps");
+  if (data?.slug) revalidatePath(`/apps/${data.slug}`);
+  revalidatePath("/dashboard/apps");
+  redirect("/dashboard/apps");
 }

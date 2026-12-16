@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
-export function TrackedLinkBuilder({ appId }: { appId: string }) {
+export function TrackedLinkBuilder({
+  appId,
+  appSlug,
+}: {
+  appId: string;
+  appSlug?: string | null;
+}) {
   const [source, setSource] = useState("community");
   const [medium, setMedium] = useState("directory");
   const [campaign, setCampaign] = useState("");
@@ -14,7 +20,7 @@ export function TrackedLinkBuilder({ appId }: { appId: string }) {
   if (medium.trim()) params.set("utm_medium", medium.trim().slice(0, 80));
   if (campaign.trim()) params.set("utm_campaign", campaign.trim().slice(0, 80));
   const query = params.toString();
-  const path = `/apps/${appId}${query ? `?${query}` : ""}`;
+  const path = `/apps/${appSlug || appId}${query ? `?${query}` : ""}`;
 
   async function copy() {
     try {

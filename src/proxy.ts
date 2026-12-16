@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseFetch } from "@/lib/supabase-fetch";
 
 const PROTECTED = [
@@ -13,6 +14,7 @@ const PROTECTED = [
   "/ebooku/upload",
   "/decourse/upload",
   "/dashboard",
+  "/apps/publish",
 ];
 
 const INTERNAL_USER_ID = "x-ds-user-id";
@@ -72,6 +74,71 @@ function recoveryRedirect(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
+const UUID_APP_PATH =
+  /^\/apps\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+
+const APP_DETAIL_PATH = /^\/apps\/([^/]+)\/?$/;
+
+/** `/apps/publish` is a product route, not a listing slug. */
+const APP_STATIC_SLUGS = new Set(["publish"]);
+
+/**
+ * Listings are canonical at their slug. Old shared links use the app UUID,
+ * so resolve those to a real 308 at the proxy instead of a page-level redirect
+ * (which cacheComponents streams as a 200 with a meta refresh).
+ *
+ * Only published rows redirect: draft UUIDs stay owner-only on the detail page.
+ */
+async function appUuidRedirect(request: NextRequest) {
+  const matched = request.nextUrl.pathname.match(UUID_APP_PATH);
+  if (!matched) return null;
+
+  const { data } = await supabaseAdmin()
+    .from("apps")
+    .select("slug")
+    .eq("id", matched[1])
+    .eq("status", "published")
+    .maybeSingle();
+
+  if (!data?.slug) return null;
+
+  const url = request.nextUrl.clone();
+  url.pathname = `/apps/${data.slug}`;
+  return NextResponse.redirect(url, 308);
+}
+
+/**
+ * Unknown and removed listings must answer with a real 404. With
+ * cacheComponents, `notFound()` in the dynamic segment streams a 200 shell and
+ * only marks the page noindex. Resolve existence before rendering instead.
+ *
+ * Draft rows pass through on purpose: the page still hides them from everyone
+ * but the owner, and owner previews use the draft slug.
+ */
+async function appMissing(request: NextRequest) {
+  const matched = request.nextUrl.pathname.match(APP_DETAIL_PATH);
+  if (!matched) return null;
+
+  const slug = matched[1];
+  if (APP_STATIC_SLUGS.has(slug)) return null;
+  // UUID links get their own lookup above; drafts keep the page-level fallback.
+  if (UUID_APP_PATH.test(request.nextUrl.pathname)) return null;
+
+  const { data, error } = await supabaseAdmin()
+    .from("apps")
+    .select("id")
+    .eq("slug", slug)
+    .neq("status", "removed")
+    .maybeSingle();
+
+  // Never 404 a real listing because Supabase hiccuped; the page still guards it.
+  if (error || data) return null;
+
+  // The target matches no route, so the router answers with its prerendered
+  // not-found page and a real 404 status. The URL bar keeps the listing URL.
+  return NextResponse.rewrite(new URL("/apps/404/not-found", request.url));
+}
+
 function withCookies(response: NextResponse, cookies: CookieToSet[]) {
   cookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
   return response;
@@ -81,6 +148,12 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const legacyRedirect = legacyAuthRedirect(request);
   if (legacyRedirect) return legacyRedirect;
+
+  const uuidRedirect = await appUuidRedirect(request);
+  if (uuidRedirect) return uuidRedirect;
+
+  const missingApp = await appMissing(request);
+  if (missingApp) return missingApp;
 
   const protectedRoute = isProtected(path);
 

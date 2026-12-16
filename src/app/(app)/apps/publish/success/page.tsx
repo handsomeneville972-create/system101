@@ -39,16 +39,18 @@ export default async function PublishSuccessPage({
 
   let appStatus: string | null = null;
   let appTitle: string | null = null;
+  let appHref: string | null = null;
   if (user && appId) {
     const admin = supabaseAdmin();
     const { data: app } = await admin
       .from("apps")
-      .select("title,status,uploader_id")
+      .select("title,slug,status,uploader_id")
       .eq("id", appId)
       .maybeSingle();
     if (app && app.uploader_id === user.id) {
       appStatus = app.status;
       appTitle = app.title;
+      appHref = `/apps/${app.slug ?? appId}`;
     }
   }
 
@@ -76,10 +78,10 @@ export default async function PublishSuccessPage({
               : "We couldn’t confirm a payment for this listing. Open My apps to check its status."}
       </p>
 
-      {live && appId && (
+      {live && appHref && (
         <div className="mt-6">
           <Link
-            href={`/apps/${appId}`}
+            href={appHref}
             className="btn-pill bg-white px-6 py-2.5 text-sm font-medium text-black"
           >
             View your app
@@ -127,14 +129,14 @@ export default async function PublishSuccessPage({
       )}
 
       {live && appTitle && (
-        <p className="mt-4 text-xs text-zinc-500">{appTitle}</p>
+        <p className="mt-4 text-xs text-zinc-400">{appTitle}</p>
       )}
 
       <Link
         href="/apps"
         className="mt-4 inline-block text-xs text-zinc-400 hover:text-zinc-300"
       >
-        ← Back to Community Apps
+        ← Back to the app directory
       </Link>
     </div>
   );

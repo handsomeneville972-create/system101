@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { verifyWebhookSignature } from "@/lib/paystack";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { TAGS } from "@/lib/cache";
@@ -78,9 +78,11 @@ export async function POST(req: Request) {
         );
       }
 
-      // Unknown or already-settled references are acknowledged so Paystack
-      // stops retrying; only a pending row can transition.
-      if (!payment || payment.status !== "pending") break;
+      // Unknown, failed or refunded references are acknowledged so Paystack
+      // stops retrying. A settled payment may still be missing its publish
+      // side effect, so duplicate charge.success deliveries are allowed
+      // through to repair it.
+      if (!payment || (payment.status !== "pending" && payment.status !== "success")) break;
       if (
         currency !== "USD" ||
         currency !== payment.currency ||
@@ -100,37 +102,51 @@ export async function POST(req: Request) {
         break;
       }
 
-      // Atomic compare-and-set: concurrent duplicate webhooks cannot both win.
-      const { data: updated, error } = await admin
-        .from("payments")
-        .update({ status: "success" })
-        .eq("id", payment.id)
-        .eq("status", "pending")
-        .select("id")
-        .maybeSingle();
-      if (error) {
-        console.error("paystack webhook payment update failed:", error.message);
-        return NextResponse.json(
-          { error: "Database error" },
-          { status: 500, headers: NO_STORE }
-        );
+      if (payment.status === "pending") {
+        // Atomic compare-and-set: concurrent duplicate webhooks cannot both win.
+        const { data: updated, error } = await admin
+          .from("payments")
+          .update({ status: "success" })
+          .eq("id", payment.id)
+          .eq("status", "pending")
+          .select("id")
+          .maybeSingle();
+        if (error) {
+          console.error("paystack webhook payment update failed:", error.message);
+          return NextResponse.json(
+            { error: "Database error" },
+            { status: 500, headers: NO_STORE }
+          );
+        }
+        if (!updated) break;
       }
-      if (!updated) break;
 
       // Flip app listing from draft to published on successful payment.
+      // Idempotent, so a retry can finish a publish that failed the first time.
       const meta = d.metadata ?? {};
       if (String(meta.kind ?? "") === "app_listing") {
         const appId = String(meta.app_id ?? "");
         if (appId) {
-          const { error: publishError } = await admin
+          const { data: publishedRow, error: publishError } = await admin
             .from("apps")
             .update({ status: "published" })
             .eq("id", appId)
-            .eq("status", "draft");
+            .eq("status", "draft")
+            .select("slug")
+            .maybeSingle();
           if (publishError) {
             console.error("paystack webhook publish failed:", publishError.message);
-          } else {
+            return NextResponse.json(
+              { error: "Publish failed" },
+              { status: 500, headers: NO_STORE }
+            );
+          }
+          if (publishedRow) {
             revalidateTag(TAGS.apps, "max");
+            revalidatePath("/apps");
+            revalidatePath("/");
+            if (publishedRow.slug) revalidatePath(`/apps/${publishedRow.slug}`);
+            revalidatePath("/dashboard/apps");
           }
         }
       }

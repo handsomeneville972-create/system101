@@ -152,6 +152,7 @@ export default async function DashboardApps({
   const currentCtr = ctr(data.totals.clicks, data.totals.views);
   const previousCtr = ctr(data.previous.clicks, data.previous.views);
   const lastDay = data.daily[data.daily.length - 1];
+  const trackedApp = data.apps[0];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -292,7 +293,9 @@ export default async function DashboardApps({
       </div>
 
       <div className="mt-4">
-        <TrackedLinkBuilder appId={selectedId ?? all.apps[0].id} />
+        {trackedApp ? (
+          <TrackedLinkBuilder appId={trackedApp.id} appSlug={trackedApp.slug} />
+        ) : null}
       </div>
 
       <p className="mt-4 text-[11px] text-zinc-600">

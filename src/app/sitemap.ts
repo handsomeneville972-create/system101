@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { appsForSitemap } from "@/lib/data/apps";
 import { INTERESTS } from "@/lib/domain";
 import { absoluteUrl } from "@/lib/site";
 
@@ -16,9 +17,17 @@ const PAGES: { path: string; priority: number; changeFrequency: MetadataRoute.Si
   { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const interestPages = INTERESTS.map((interest) => ({
     url: absoluteUrl(`/findem/${interest.slug}`),
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
+
+  const apps = await appsForSitemap();
+  const appPages = apps.map((app) => ({
+    url: absoluteUrl(`/apps/${app.slug ?? app.id}`),
+    lastModified: new Date(app.updated_at),
     changeFrequency: "weekly" as const,
     priority: 0.6,
   }));
@@ -30,5 +39,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: page.priority,
     })),
     ...interestPages,
+    ...appPages,
   ];
 }

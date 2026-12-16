@@ -60,7 +60,7 @@ export function AppsTable({
               <tr key={app.id} className="hover:bg-white/[0.02]">
                 <td className="px-4 py-2.5">
                   <Link
-                    href={`/apps/${app.id}`}
+                    href={`/apps/${app.slug ?? app.id}`}
                     className="flex items-center gap-2.5"
                   >
                     <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md border hairline bg-white/5">

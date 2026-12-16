@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { FeatureGrid } from "@/components/marketing/landing/FeatureGrid";
+import { AppShowcase } from "@/components/marketing/landing/AppShowcase";
 import { FinalCta } from "@/components/marketing/landing/FinalCta";
 import { Hero } from "@/components/marketing/landing/Hero";
 import { HowItWorks } from "@/components/marketing/landing/HowItWorks";
-import { LibraryGrid } from "@/components/marketing/landing/LibraryGrid";
+import { Pillars } from "@/components/marketing/landing/Pillars";
 import { TrustPanel } from "@/components/marketing/landing/TrustPanel";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { listApps } from "@/lib/data/apps";
 import { homeGraph } from "@/lib/structured-data";
 import { SITE } from "@/lib/site";
 
@@ -39,14 +40,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const apps = await listApps(6);
+
   return (
     <>
       <JsonLd data={homeGraph()} />
-      <Hero />
-      <FeatureGrid />
+      <Hero apps={apps} />
+      <Pillars />
       <HowItWorks />
-      <LibraryGrid />
+      <AppShowcase apps={apps} />
       <TrustPanel />
       <FinalCta />
     </>

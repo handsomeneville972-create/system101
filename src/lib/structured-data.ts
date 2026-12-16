@@ -96,3 +96,65 @@ export function breadcrumbList(path: string, items: BreadcrumbItem[]) {
     })),
   };
 }
+
+const SCHEMA_CATEGORY: Record<string, string> = {
+  business: "BusinessApplication",
+  trading: "FinanceApplication",
+  marketing: "BusinessApplication",
+  tech: "DeveloperApplication",
+  design: "DesignApplication",
+  books: "EducationalApplication",
+  gaming: "GameApplication",
+  fitness: "HealthApplication",
+  music: "MultimediaApplication",
+  content: "MultimediaApplication",
+  mindset: "LifestyleApplication",
+  faith: "LifestyleApplication",
+};
+
+/**
+ * SoftwareApplication JSON-LD for a published listing. Only facts present in
+ * the listing are emitted: no ratings, review counts or invented prices.
+ */
+export function softwareApplicationGraph(app: {
+  id: string;
+  slug?: string | null;
+  title: string;
+  tagline: string | null;
+  description: string | null;
+  category: string | null;
+  platforms: string[] | null;
+  pricing: string | null;
+  website_url: string | null;
+  repo_url: string | null;
+  author: string | null;
+  created_at: string;
+  updated_at: string;
+}) {
+  const path = `/apps/${app.slug ?? app.id}`;
+  const url = absoluteUrl(path);
+  const sameAs = [app.website_url, app.repo_url].filter(
+    (entry): entry is string => !!entry
+  );
+  const description = (app.description ?? app.tagline ?? "").replace(/\s+/g, " ").slice(0, 500);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "@id": `${url}#app`,
+    name: app.title,
+    description: description || undefined,
+    url,
+    applicationCategory: SCHEMA_CATEGORY[app.category ?? ""] ?? "WebApplication",
+    operatingSystem:
+      app.platforms && app.platforms.length > 0 ? app.platforms.join(", ") : "Web",
+    isAccessibleForFree: app.pricing === "free" || app.pricing === "freemium",
+    ...(app.pricing === "free"
+      ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
+      : {}),
+    ...(app.author ? { author: { "@type": "Person", name: app.author } } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+    datePublished: app.created_at,
+    dateModified: app.updated_at,
+  };
+}

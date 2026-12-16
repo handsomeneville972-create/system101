@@ -144,7 +144,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
             {profile.apps.map((app) => (
               <li key={app.id}>
                 <Link
-                  href={`/apps/${app.id}`}
+                  href={`/apps/${app.slug ?? app.id}`}
                   className="-mx-2 flex items-center gap-3 rounded-md p-2 hover:bg-white/[0.03]"
                 >
                   <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border hairline bg-white/5">

@@ -26,6 +26,7 @@ export type AnalyticsDaily = {
 
 export type AnalyticsApp = {
   id: string;
+  slug: string | null;
   title: string;
   status: string | null;
   icon_path: string | null;
@@ -116,10 +117,20 @@ export async function analyticsFor(
     result.apps.map((app) => app.icon_path ?? "").filter(Boolean)
   );
 
+  const admin = supabaseAdmin();
+  const ids = result.apps.map((app) => app.id);
+  const { data: slugRows } = ids.length
+    ? await admin.from("apps").select("id,slug").in("id", ids)
+    : { data: [] as { id: string; slug: string | null }[] };
+  const slugs = new Map(
+    (slugRows ?? []).map((row) => [row.id as string, row.slug as string | null])
+  );
+
   return {
     ...result,
     apps: result.apps.map((app) => ({
       ...app,
+      slug: slugs.get(app.id) ?? null,
       icon_url: app.icon_path ? icons[app.icon_path] ?? null : null,
     })),
   };
