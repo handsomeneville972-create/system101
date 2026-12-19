@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BuyButton } from "@/components/ebooku/BuyButton";
 import { ReviewsSection } from "@/components/ebooku/ReviewsSection";
 import { DownloadButton } from "@/components/ui/download-button";
+import { ShareButton } from "@/components/ui/share-button";
 import { Stars } from "@/components/ui/stars";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ebookDetail } from "@/lib/data/ebooks";
@@ -13,6 +14,7 @@ import { removeEbook } from "@/lib/actions/ebooks";
 import { usd } from "@/lib/money";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { ebookPath, profileHref } from "@/lib/urls";
 
 export const instant = false;
 
@@ -52,7 +54,8 @@ export default async function EbookPage({
   const price = ebook.price_cents === 0 ? "Free" : usd(ebook.price_cents);
   const canDownload = ebook.owned || ebook.is_uploader;
   const format = ebook.file_path?.split(".").pop()?.toUpperCase() ?? null;
-  const authorHref = ebook.uploader_id ? `/u/${ebook.uploader_id}` : null;
+  const authorHref = profileHref(ebook.author_username, ebook.uploader_id);
+  const sharePath = ebookPath(ebook.id);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
@@ -102,9 +105,18 @@ export default async function EbookPage({
                   )}
                 </p>
               </div>
-              <span className="btn-pill shrink-0 border hairline bg-white/[0.04] px-3 py-1 text-xs text-zinc-200">
-                {price}
-              </span>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <span className="btn-pill border hairline bg-white/[0.04] px-3 py-1 text-xs text-zinc-200">
+                  {price}
+                </span>
+                <ShareButton
+                  path={sharePath}
+                  title={ebook.title}
+                  text={ebook.author ?? null}
+                  label="Share book"
+                  className="min-h-0 px-3 py-1 text-xs"
+                />
+              </div>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-500">

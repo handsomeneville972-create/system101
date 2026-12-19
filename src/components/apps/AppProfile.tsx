@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppGallery } from "@/components/apps/AppGallery";
+import { ShareButton } from "@/components/ui/share-button";
 import {
   appPath,
   categoryLabel,
@@ -27,6 +28,7 @@ import {
   platformLabel,
   pricingLabel,
 } from "@/lib/app-fields";
+import { profileHref } from "@/lib/urls";
 
 export type AppProfileData = {
   id: string;
@@ -76,6 +78,7 @@ export function AppProfile({
   docsHref,
   related = [],
   preview = false,
+  sharePath,
 }: {
   app: AppProfileData;
   websiteHref?: string | null;
@@ -83,6 +86,7 @@ export function AppProfile({
   docsHref?: string | null;
   related?: AppRelatedItem[];
   preview?: boolean;
+  sharePath?: string;
 }) {
   const visitHref = websiteHref ?? app.website_url;
   const sourceHref = repoHref ?? app.repo_url;
@@ -97,7 +101,7 @@ export function AppProfile({
   const updated = formatDate(app.updated_at);
   const repoDate = formatDate(app.repo_pushed_at);
   const synced = formatDate(app.repo_synced_at);
-  const makerHref = app.uploader_id ? `/u/${app.uploader_id}` : null;
+  const makerHref = profileHref(app.author_username, app.uploader_id);
   const makerInitial = (app.author ?? app.author_username ?? "M").charAt(0).toUpperCase();
 
   return (
@@ -190,6 +194,9 @@ export function AppProfile({
                 <BookOpen className="h-4 w-4" aria-hidden />
                 Docs
               </a>
+            ) : null}
+            {sharePath && !preview ? (
+              <ShareButton path={sharePath} title={app.title} text={app.tagline} />
             ) : null}
           </div>
         </div>

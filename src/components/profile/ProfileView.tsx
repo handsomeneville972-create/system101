@@ -1,56 +1,34 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, LayoutGrid, Users } from "lucide-react";
 import { EbookCard } from "@/components/ebooku/EbookCard";
 import { Avatar } from "@/components/ui/avatar";
-import { getUser } from "@/lib/auth";
-import { analyticsFor, ctr } from "@/lib/data/analytics";
-import { profileById } from "@/lib/data/profiles";
-import { clampDescription, pageMetadata } from "@/lib/seo";
-import { SITE } from "@/lib/site";
+import { ShareButton } from "@/components/ui/share-button";
+import { ctr, type analyticsFor } from "@/lib/data/analytics";
+import type { PublicProfile } from "@/lib/data/profiles";
+import { profilePath } from "@/lib/urls";
 
-export const instant = false;
+type Analytics = Awaited<ReturnType<typeof analyticsFor>> | null;
 
-function displayNameOf(profile: {
-  display_name: string | null;
-  username: string;
-}) {
+export function profileName(profile: { display_name: string | null; username: string }) {
   return profile.display_name ?? (profile.username ? `@${profile.username}` : "Member");
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}): Promise<Metadata> {
-  const { id } = await params;
-  const profile = await profileById(id);
-  if (!profile) return {};
-
-  return pageMetadata({
-    title: displayNameOf(profile),
-    description: clampDescription(
-      profile.bio ?? profile.goals,
-      `See their groups, ebooks and apps on ${SITE.name}.`,
-    ),
-    path: `/u/${profile.id}`,
-  });
 }
 
 function joined(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 }
 
-export default async function ProfilePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const [profile, user] = await Promise.all([profileById(id), getUser()]);
-  if (!profile) notFound();
-
-  const isOwn = user?.id === profile.id;
-  const analytics = isOwn ? await analyticsFor(null, 30) : null;
-  const name = displayNameOf(profile);
+export function ProfileView({
+  profile,
+  isOwn,
+  analytics,
+}: {
+  profile: PublicProfile;
+  isOwn: boolean;
+  analytics: Analytics;
+}) {
+  const name = profileName(profile);
+  const path = profilePath(profile.username);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -71,14 +49,17 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
             {profile.interest_label ?? "No interest set"}
           </p>
           <p className="mt-1 text-xs text-zinc-500">Member since {joined(profile.created_at)}</p>
-          {isOwn && (
-            <Link
-              href="/settings"
-              className="btn-pill mt-3 inline-block border hairline px-4 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
-            >
-              Edit profile
-            </Link>
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {isOwn && (
+              <Link
+                href="/settings"
+                className="btn-pill inline-block border hairline px-4 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+              >
+                Edit profile
+              </Link>
+            )}
+            {path ? <ShareButton path={path} title={name} label="Share profile" /> : null}
+          </div>
         </div>
       </div>
 

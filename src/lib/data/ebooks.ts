@@ -18,6 +18,7 @@ export type EbookListItem = {
   cover_url: string | null;
   created_at: string;
   author: string | null;
+  author_username: string | null;
   rating_avg: number | null;
   rating_count: number;
 };
@@ -30,6 +31,7 @@ export type EbookReview = {
   created_at: string;
   user_id: string;
   author: string | null;
+  username: string | null;
 };
 
 export type EbookDetail = EbookListItem & {
@@ -42,11 +44,19 @@ export type EbookDetail = EbookListItem & {
   my_review: EbookReview | null;
 };
 
-type ProfileJoin = { display_name: string | null } | { display_name: string | null }[] | null;
+type ProfileRow = { display_name: string | null; username?: string | null };
+type ProfileJoin = ProfileRow | ProfileRow[] | null;
+
+function rowOf(p: ProfileJoin): ProfileRow | null {
+  return Array.isArray(p) ? p[0] ?? null : p;
+}
 
 function nameOf(p: ProfileJoin): string | null {
-  const v = Array.isArray(p) ? p[0] : p;
-  return v?.display_name ?? null;
+  return rowOf(p)?.display_name ?? null;
+}
+
+function usernameOf(p: ProfileJoin): string | null {
+  return rowOf(p)?.username ?? null;
 }
 
 async function signCovers(paths: (string | null)[]): Promise<Record<string, string>> {
@@ -81,7 +91,7 @@ export async function listEbooks(
   let q = sb
     .from("ebooks")
     .select(
-      "id,title,description,price_cents,currency,tags,cover_path,created_at,uploader_id,profiles(display_name),reviews(rating)"
+      "id,title,description,price_cents,currency,tags,cover_path,created_at,uploader_id,profiles(display_name,username),reviews(rating)"
     )
     .eq("status", "published")
     .order("created_at", { ascending: false })
@@ -107,6 +117,7 @@ export async function listEbooks(
       cover_url: coverPath ? covers[coverPath] ?? null : null,
       created_at: r.created_at as string,
       author: nameOf(r.profiles as ProfileJoin),
+      author_username: usernameOf(r.profiles as ProfileJoin),
       rating_avg: avg,
       rating_count: count,
     };
@@ -118,7 +129,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
   const { data } = await sb
     .from("ebooks")
     .select(
-      "id,title,description,author_bio,price_cents,currency,tags,cover_path,file_path,uploader_id,status,created_at,profiles(display_name),reviews(id,rating,body,verified_purchase,created_at,user_id,profiles(display_name))"
+      "id,title,description,author_bio,price_cents,currency,tags,cover_path,file_path,uploader_id,status,created_at,profiles(display_name,username),reviews(id,rating,body,verified_purchase,created_at,user_id,profiles(display_name,username))"
     )
     .eq("id", id)
     .maybeSingle();
@@ -153,6 +164,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
       created_at: rv.created_at as string,
       user_id: rv.user_id as string,
       author: nameOf(rv.profiles as ProfileJoin),
+      username: usernameOf(rv.profiles as ProfileJoin),
     }))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
@@ -167,6 +179,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
     cover_url: coverPath ? covers[coverPath] ?? null : null,
     created_at: row.created_at as string,
     author: nameOf(row.profiles as ProfileJoin),
+    author_username: usernameOf(row.profiles as ProfileJoin),
     rating_avg: avg,
     rating_count: count,
     uploader_id: (row.uploader_id as string | null) ?? null,

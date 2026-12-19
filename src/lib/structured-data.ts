@@ -55,7 +55,7 @@ export function homeGraph() {
         ],
       },
       {
-        "@type": "WebApplication",
+        "@type": ["WebApplication", "SoftwareApplication"],
         "@id": IDS.webApp,
         name: SITE.name,
         url: SITE.url,
@@ -94,6 +94,40 @@ export function breadcrumbList(path: string, items: BreadcrumbItem[]) {
       name: item.name,
       item: absoluteUrl(item.href),
     })),
+  };
+}
+
+/**
+ * Person JSON-LD for a public profile. Only the display name, handle, bio and
+ * join date are emitted. No email, phone, ratings or counts.
+ */
+export function profileGraph(profile: {
+  username: string;
+  display_name: string | null;
+  bio: string | null;
+  goals: string | null;
+  created_at: string;
+}) {
+  const path = `/@${profile.username.toLowerCase()}`;
+  const url = absoluteUrl(path);
+  const description = (profile.bio ?? profile.goals ?? "")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    "@id": `${url}#profile`,
+    url,
+    name: profile.display_name ?? `@${profile.username}`,
+    mainEntity: {
+      "@type": "Person",
+      name: profile.display_name ?? `@${profile.username}`,
+      alternateName: `@${profile.username}`,
+      url,
+      description: description || undefined,
+      dateCreated: profile.created_at,
+    },
   };
 }
 

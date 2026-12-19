@@ -17,6 +17,11 @@ A fresh apply defines 18 tables and 30 functions. Existing projects may still sh
 
 ## 2. Supabase — Authentication URLs & SMTP
 
+Google sign-in branding (consent screen, custom auth domain, email templates)
+is a separate checklist: see `docs/setup/auth-branding.md`. Google's redirect
+URI is `https://geqyrbpdxlqhicoytgrq.supabase.co/auth/v1/callback`; the app
+callback stays `https://system101.network/auth/callback`.
+
 Dashboard → Authentication → URL Configuration:
 
 | Field | Value |
@@ -88,7 +93,7 @@ Rules:
 3. Join request → members vote yes → applicant becomes a member (80% + 48h + leader tie-break).
 4. Leader posts a signal; members vote → appears on `/suggy`.
 5. `/ebooku/upload` → signed uploads land in the private buckets → book appears on `/ebooku`; free download works; paid book shows Buy (checkout only once Paystack keys/USD are live).
-6. `/u/<id>` shows a public profile; settings avatar upload/save/remove works; member names on a group page open profiles.
+6. `/@<username>` shows a public profile (`/u/<id>` redirects); settings avatar upload/save/remove works; member names on a group page open profiles.
 7. Leader can edit group name/rules, remove a member, and transfer leadership; non-leaders can leave. A denied applicant sees the reason + retry date and cannot re-request for 7 days.
 8. `/decourse/upload` → YouTube/Vimeo link + optional PDF notes → course appears on `/decourse`; the detail page embeds the player and the notes download redirects to a signed URL. Free course uploads work now; the $5 paid tier is not built.
 9. Trust flows: direct self-join is denied; join request appears only while pending and can be canceled; one vote of two stays pending; members can leave and the group shrinks; invites are single-use and the group activates only after 2 distinct members join; leader cannot consume an own invite; returning magic-link sign-in goes straight to `/home`; a paid buyer can still download a removed book.

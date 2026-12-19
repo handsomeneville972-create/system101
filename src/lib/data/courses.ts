@@ -16,6 +16,7 @@ export type CourseListItem = {
   created_at: string;
   creator_id: string | null;
   creator: string | null;
+  creator_username: string | null;
   has_pdf: boolean;
 };
 
@@ -27,11 +28,19 @@ export type CourseDetail = CourseListItem & {
   is_creator: boolean;
 };
 
-type ProfileJoin = { display_name: string | null } | { display_name: string | null }[] | null;
+type ProfileRow = { display_name: string | null; username?: string | null };
+type ProfileJoin = ProfileRow | ProfileRow[] | null;
+
+function rowOf(p: ProfileJoin): ProfileRow | null {
+  return Array.isArray(p) ? p[0] ?? null : p;
+}
 
 function nameOf(p: ProfileJoin): string | null {
-  const v = Array.isArray(p) ? p[0] : p;
-  return v?.display_name ?? null;
+  return rowOf(p)?.display_name ?? null;
+}
+
+function usernameOf(p: ProfileJoin): string | null {
+  return rowOf(p)?.username ?? null;
 }
 
 export async function listCourses(limit = 60): Promise<CourseListItem[]> {
@@ -42,7 +51,7 @@ export async function listCourses(limit = 60): Promise<CourseListItem[]> {
   const sb = supabasePublic();
   const { data } = await sb
     .from("courses")
-    .select("id,title,description,level,tags,created_at,creator_id,pdf_path,profiles(display_name)")
+    .select("id,title,description,level,tags,created_at,creator_id,pdf_path,profiles(display_name,username)")
     .eq("status", "published")
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -56,6 +65,7 @@ export async function listCourses(limit = 60): Promise<CourseListItem[]> {
     created_at: r.created_at as string,
     creator_id: (r.creator_id as string | null) ?? null,
     creator: nameOf(r.profiles as ProfileJoin),
+    creator_username: usernameOf(r.profiles as ProfileJoin),
     has_pdf: !!r.pdf_path,
   }));
 }
@@ -65,7 +75,7 @@ export const courseDetail = cache(async (id: string): Promise<CourseDetail | nul
   const { data } = await sb
     .from("courses")
     .select(
-      "id,title,description,level,tags,created_at,creator_id,status,pdf_path,video_provider,video_id,video_hash,video_url,profiles(display_name)"
+      "id,title,description,level,tags,created_at,creator_id,status,pdf_path,video_provider,video_id,video_hash,video_url,profiles(display_name,username)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -84,6 +94,7 @@ export const courseDetail = cache(async (id: string): Promise<CourseDetail | nul
     created_at: data.created_at as string,
     creator_id: (data.creator_id as string | null) ?? null,
     creator: nameOf(data.profiles as ProfileJoin),
+    creator_username: usernameOf(data.profiles as ProfileJoin),
     has_pdf: !!data.pdf_path,
     video_provider: data.video_provider as string,
     video_id: data.video_id as string,

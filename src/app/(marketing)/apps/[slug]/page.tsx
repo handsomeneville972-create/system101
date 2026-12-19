@@ -233,6 +233,7 @@ export default async function AppPage({
           pricing: item.pricing,
         }))}
         preview={preview}
+        sharePath={`/apps/${canonical}`}
       />
     </div>
   );

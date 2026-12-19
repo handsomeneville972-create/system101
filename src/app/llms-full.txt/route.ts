@@ -1,0 +1,111 @@
+import { INTERESTS } from "@/lib/domain";
+import { SITE } from "@/lib/site";
+
+
+/**
+ * `/llms-full.txt` — the longer version of `/llms.txt`. Facts come from the
+ * product code, README and `docs/features/`. No invented features.
+ */
+export function GET() {
+  const interests = INTERESTS.map(
+    (interest) => `- ${interest.label} (/findem/${interest.slug}) — ${interest.blurb}`,
+  ).join("\n");
+
+  const body = `# ${SITE.name} — full description
+
+Official name: ${SITE.name}
+Other spellings: ${SITE.alternateNames.join(", ")}
+Operated by: ${SITE.legalName}
+Website: ${SITE.url}
+Tagline: ${SITE.tagline}
+Founded: ${SITE.founded}
+Support: ${SITE.email}
+
+## Identity
+
+${SITE.name} is a members' network for builders. It is a project of ${SITE.legalName} and the domain is ${SITE.domain}. The product is a small set of member-run rooms, organised by interest, with a member ebook library, a free course catalogue and a directory of member-built apps beside them. It is a web application; the public marketing pages are indexable and the product areas need an account.
+
+## Purpose
+
+Give people who are building something a small, accountable group to build with, and a way to finish work and show it. The platform provides the structure (rooms, votes, publishing, payments) and stays out of the way. It deliberately avoids a public follower feed and does not measure members by audience size.
+
+## Who it serves
+
+Builders and learners across twelve interests:
+
+${interests}
+
+A person creates one account, picks an interest, and either asks to join an existing room or creates one. Membership is decided by the room, not by the platform.
+
+## Core functionality
+
+### Accounts and sign-in
+Email and password, a one-time email sign-in link, or Google sign-in. New accounts finish a short onboarding step, then land on the home area. Password recovery is available from the sign-in card.
+
+### Find'em — rooms
+A public list of the twelve interests and the rooms inside each one. A signed-in member opens a room and sends a join request with a written reason of at least 50 characters. The room's members vote: a request passes at 80% of the votes cast inside a 48 hour window, or early when every member has voted. The leader breaks an exact tie. A denial includes feedback and a 7 day cooldown before the person can ask again. A member can also send a single-use invite link; a new room becomes active only after two distinct members have joined. A room has a leader who can edit the room, remove a member and transfer leadership, and members can leave.
+
+### Suggy — signals
+A room leader posts a signal (title, description, hashtags). Members vote over 48 hours; a signal passes at 80% of cast votes. A down vote needs a reason. Passed signals appear in the public feed with the room name and a join call to action. The public feed accepts global up and down votes from signed-in members.
+
+### Ebooku — ebooks
+Members upload ebooks. Free books download at once. Paid books are priced in US dollars with a $2.99 minimum, the author sets the price, and the platform keeps 10% of each sale. Purchases run through Paystack; the payment webhook is verified by signature and duplicates are ignored. Private files are served through time-limited signed links. Readers can leave one review per book, and a purchase-verified badge marks buyers.
+
+### De-Course — courses
+Members publish free courses by pasting a YouTube or Vimeo link, including unlisted links, and may attach one PDF of notes (up to 20MB). The server re-validates the provider and video id, and rebuilds the embed URL itself. The notes file sits in a private bucket and is served through a 5 minute signed link. Courses are free to watch; uploading needs an account. A paid course tier is not built.
+
+### Apps — directory
+Members list software they built: icon, screenshots, description, category, platforms, pricing, links and a developer bio. Listings start as a draft and become public only after the one-time listing fee is paid through Paystack. Each public listing page records views and outbound clicks; owners see aggregate counts, click-through rate and a CSV export in their dashboard. Duplicate events inside 5 minutes, owner clicks and bots are excluded. Analytics are first-party and cookie-free.
+
+### Profiles and notifications
+Each member has a public profile at /@username showing the work they published. Old /u/<id> links redirect to the current handle; a changed username keeps its old handle working as a redirect. An in-app notification inbox records join requests and their outcomes, new members, signals opening and settling, leadership changes, purchases, reviews and published apps. Notifications are private to the recipient. There is no product email, no push and no digest at present.
+
+### Payments and payouts
+Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD with a $2.00 processing minimum and a $2.99 price floor. Authors keep 90%. Sellers request a payout from their dashboard once the balance clears the payout minimum (10.00 USD). The platform split and the listing fee are configuration values, not promises.
+
+## Important terminology
+
+- Room / group: a small member-run group inside one interest.
+- Interest: one of the twelve areas above.
+- Join request: an application to enter a room, with a written reason, decided by member vote.
+- Signal: a proposal posted by a room leader and voted on by the room.
+- Suggy: the public feed of settled signals.
+- Find'em: room and interest discovery.
+- Ebooku: the ebook library.
+- De-Course: the course catalogue.
+- Signed link: a time-limited URL for a private file.
+- 80% rule: a proposal passes with 80% yes among votes cast, checked after 48 hours, or early when all members have voted.
+
+## Public pages
+
+- / — sign-in and account creation, with a link to create an account.
+- /about — the network, its principles and how it is run.
+- /how-it-works — the exact steps and rules.
+- /findem and /findem/<interest> — interests and rooms.
+- /ebooku, /decourse, /apps, /suggy — public catalogues and feeds.
+- /@username — a member's public profile, for example /@ada_lovelace. Old /u/<id> links redirect here.
+- /contact, /privacy, /terms — support and policies.
+
+## Private areas
+
+Signed-in only and excluded from indexing: home, messages, notifications, onboarding, settings, payouts, dashboards, admin review, upload and publish pages, and authentication callbacks. Authentication routes are noindex. Member data is never published on the public pages beyond what a member chooses to list or share.
+
+## Documentation
+
+- Repository: https://github.com/handsomeneville972-create/system101
+- Setup and deploy: https://github.com/handsomeneville972-create/system101/blob/main/docs/setup/deploy.md
+- Feature briefs: https://github.com/handsomeneville972-create/system101/tree/main/docs/features
+- Database schema: https://github.com/handsomeneville972-create/system101/blob/main/supabase/schema.sql
+
+## Limits
+
+Accounts are free to create, but admission to a room is a decision of that room. There is no subscription. There is no public algorithmic feed, no follower graph, no advertising and no third-party tracking. Some features are intentionally not built yet: paid courses, product email and push notifications, and search across the catalogues.
+`;
+
+  return new Response(body, {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=3600, s-maxage=3600",
+    },
+  });
+}

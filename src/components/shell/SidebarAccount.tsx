@@ -4,6 +4,7 @@ import { getProfile, getUser } from "@/lib/auth";
 import { signedAvatar } from "@/lib/data/profiles";
 import { Avatar } from "@/components/ui/avatar";
 import { SignOutButton } from "@/components/SignOutButton";
+import { profileHref } from "@/lib/urls";
 
 const ROW =
   "sidebar-account-row flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
@@ -34,7 +35,11 @@ export async function SidebarAccount() {
 
   return (
     <div className="space-y-0.5">
-      <Link href={`/u/${user.id}`} className={ROW} title={name}>
+      <Link
+        href={profileHref(profile?.username, user.id) ?? "/settings"}
+        className={ROW}
+        title={name}
+      >
         <Avatar name={name} src={avatarUrl} alt="" size="xs" />
         <span className={LABEL}>{name}</span>
       </Link>

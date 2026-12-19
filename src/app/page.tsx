@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
-import { AppShowcase } from "@/components/marketing/landing/AppShowcase";
-import { FinalCta } from "@/components/marketing/landing/FinalCta";
-import { Hero } from "@/components/marketing/landing/Hero";
-import { HowItWorks } from "@/components/marketing/landing/HowItWorks";
-import { Pillars } from "@/components/marketing/landing/Pillars";
-import { TrustPanel } from "@/components/marketing/landing/TrustPanel";
+import { redirect } from "next/navigation";
+import { AuthExperience } from "@/components/auth/AuthExperience";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { listApps } from "@/lib/data/apps";
+import { getUser } from "@/lib/auth";
 import { homeGraph } from "@/lib/structured-data";
 import { SITE } from "@/lib/site";
 
@@ -40,18 +36,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function HomePage() {
-  const apps = await listApps(6);
+/**
+ * Login-first home. The existing auth card is the only content on the page.
+ * Signed-in members go straight to their rooms.
+ */
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}) {
+  const { error, next } = await searchParams;
+  const user = await getUser();
+  if (user) redirect("/home");
 
   return (
     <>
       <JsonLd data={homeGraph()} />
-      <Hero apps={apps} />
-      <Pillars />
-      <HowItWorks />
-      <AppShowcase apps={apps} />
-      <TrustPanel />
-      <FinalCta />
+      <AuthExperience initialMode="signin" authError={error} next={next} />
     </>
   );
 }

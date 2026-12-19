@@ -18,5 +18,6 @@ export const TAGS = {
   ebooks: "ebooks",
   courses: "courses",
   groups: "groups",
+  profiles: "profiles",
   suggy: "suggy",
 } as const;

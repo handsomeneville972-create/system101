@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { removeMember, transferLeader, type FormState } from "@/lib/actions/groups";
+import { profileHref } from "@/lib/urls";
 
 const initial: FormState = {};
 
@@ -135,7 +136,10 @@ export function GroupMembers({
         {members.map((m) => (
           <li key={m.user_id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">
-              <Link href={`/u/${m.user_id}`} className="min-w-0 hover:underline">
+              <Link
+                href={profileHref(m.username, m.user_id) ?? `/u/${m.user_id}`}
+                className="min-w-0 hover:underline"
+              >
                 <span className="block truncate">
                   {m.display_name ?? "Member"}
                   {m.user_id === currentUserId ? " (you)" : ""}

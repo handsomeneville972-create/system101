@@ -108,7 +108,8 @@ export function referrerInfo(referrer: string | null | undefined): {
 
   if (isInternalHost(url.hostname)) {
     if (url.pathname.startsWith("/apps")) return { source: "directory", host: null };
-    if (url.pathname.startsWith("/u/")) return { source: "profile", host: null };
+    if (url.pathname.startsWith("/@") || url.pathname.startsWith("/u/"))
+      return { source: "profile", host: null };
     return { source: "direct", host: null };
   }
 

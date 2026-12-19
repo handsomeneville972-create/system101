@@ -79,15 +79,20 @@ export async function saveUsername(
 
   switch (result.status) {
     case "ok":
-    case "unchanged":
+    case "unchanged": {
+      const canonical = result.username ?? check.username;
       revalidatePath("/settings");
       revalidatePath("/home");
-      revalidatePath(`/u/${user.id}`);
+      revalidatePath(`/@${canonical}`);
+      // The previous handle now redirects; refresh it too.
+      revalidatePath(`/@${check.username}`);
+      revalidatePath("/sitemap.xml");
       return {
         ok: true,
-        username: result.username ?? check.username,
+        username: canonical,
         nextChangeAt: result.next_change_at ?? null,
       };
+    }
     case "cooldown":
       return {
         error: `You can change your username again on ${

@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/ui/stars";
 import { shortDate } from "@/lib/money";
 import type { EbookReview } from "@/lib/data/ebooks";
+import { profileHref } from "@/lib/urls";
 
 export function ReviewsSection({
   ebookId,
@@ -93,7 +94,7 @@ export function ReviewsSection({
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href={`/u/${review.user_id}`}
+                      href={profileHref(review.username, review.user_id) ?? "#"}
                       className="text-sm text-zinc-200 hover:text-white"
                     >
                       {review.author ?? "Reader"}

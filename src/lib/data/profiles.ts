@@ -1,6 +1,9 @@
 import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
+import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
 import { interestLabel } from "@/lib/domain";
+import { handleOf, isUuid } from "@/lib/urls";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { appsByUploader, type AppListItem } from "@/lib/data/apps";
@@ -45,6 +48,55 @@ export async function signedAvatar(path: string | null): Promise<string | null> 
   const admin = supabaseAdmin();
   const { data } = await admin.storage.from("avatars").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
+}
+
+/**
+ * Resolve a public handle to its profile. Accepts a current username, a kept
+ * alias from an earlier username, or a legacy internal id. The id never
+ * changes; only the name in front of it does.
+ */
+export const profileFromHandle = cache(
+  async (handle: string): Promise<PublicProfile | null> => {
+    const name = handleOf(handle);
+    if (!name) return null;
+    if (isUuid(name)) return profileById(name);
+
+    const admin = supabaseAdmin();
+    const { data: direct } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("username", name)
+      .maybeSingle();
+    if (direct?.id) return profileById(direct.id as string);
+
+    // Alias lookup needs the public-identities migration; skip it on error.
+    const { data: alias } = await admin
+      .from("username_aliases")
+      .select("profile_id")
+      .eq("username", name)
+      .maybeSingle();
+    if (alias?.profile_id) return profileById(alias.profile_id as string);
+    return null;
+  },
+);
+
+/** Public profiles for the sitemap: current name only, no aliases. */
+export async function profilesForSitemap(
+  limit = 500,
+): Promise<{ username: string; created_at: string }[]> {
+  "use cache";
+  cacheLife(PUBLIC_FEED_CACHE);
+  cacheTag(TAGS.profiles);
+
+  const { data } = await supabaseAdmin()
+    .from("profiles")
+    .select("username,created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  return ((data ?? []) as { username: string | null; created_at: string }[])
+    .filter((row): row is { username: string; created_at: string } => !!row.username)
+    .map((row) => ({ username: row.username, created_at: row.created_at }));
 }
 
 export const profileById = cache(async (id: string): Promise<PublicProfile | null> => {

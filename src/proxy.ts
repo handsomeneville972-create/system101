@@ -139,6 +139,86 @@ async function appMissing(request: NextRequest) {
   return NextResponse.rewrite(new URL("/apps/404/not-found", request.url));
 }
 
+const PROFILE_HANDLE_PATH = /^\/@([^/]+)\/?$/;
+const LEGACY_PROFILE_PATH = /^\/u\/([^/]+)\/?$/;
+const UUID_PROFILE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function canonicalProfileRedirect(request: NextRequest, username: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = `/@${username.toLowerCase()}`;
+  return NextResponse.redirect(url, 308);
+}
+
+/**
+ * Canonical profile URLs are /@username. Old /u/<id> links and any profile
+ * reached through a kept alias get a real 308 here, before rendering, so a
+ * shared link never lands on a duplicate page.
+ */
+async function profileRedirect(request: NextRequest) {
+  const handlePath = request.nextUrl.pathname.match(PROFILE_HANDLE_PATH);
+  const legacyPath = handlePath
+    ? null
+    : request.nextUrl.pathname.match(LEGACY_PROFILE_PATH);
+  if (!handlePath && !legacyPath) return null;
+
+  let raw = handlePath?.[1] ?? legacyPath?.[1] ?? "";
+  try {
+    raw = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  const typed = raw.trim().replace(/^@+/, "");
+  const name = typed.toLowerCase();
+  if (!name) return null;
+
+  const admin = supabaseAdmin();
+
+  if (UUID_PROFILE.test(name)) {
+    const { data, error } = await admin
+      .from("profiles")
+      .select("username")
+      .eq("id", name)
+      .maybeSingle();
+    if (error) return null;
+    if (!data?.username) return null;
+    return canonicalProfileRedirect(request, data.username as string);
+  }
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("username")
+    .eq("username", name)
+    .maybeSingle();
+  if (profileError) return null;
+  if (profile?.username) {
+    const canonical = (profile.username as string).toLowerCase();
+    // Old /u/<name> links and any non-lowercase handle move to the canonical URL.
+    if (legacyPath || canonical !== name || typed !== name) {
+      return canonicalProfileRedirect(request, canonical);
+    }
+    return null;
+  }
+
+  // The name may belong to an earlier username that must keep working.
+  const { data: alias } = await admin
+    .from("username_aliases")
+    .select("profiles(username)")
+    .eq("username", name)
+    .maybeSingle();
+  const joined = (alias as { profiles?: unknown } | null)?.profiles;
+  const aliasName = Array.isArray(joined)
+    ? (joined[0] as { username?: string } | undefined)?.username
+    : (joined as { username?: string } | null | undefined)?.username;
+  if (aliasName) return canonicalProfileRedirect(request, aliasName);
+
+  // Unknown handle: let the router answer 404 instead of a soft 200 page.
+  if (handlePath) {
+    return NextResponse.rewrite(new URL("/apps/404/not-found", request.url));
+  }
+  return null;
+}
+
 function withCookies(response: NextResponse, cookies: CookieToSet[]) {
   cookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
   return response;
@@ -154,6 +234,9 @@ export async function proxy(request: NextRequest) {
 
   const missingApp = await appMissing(request);
   if (missingApp) return missingApp;
+
+  const profile = await profileRedirect(request);
+  if (profile) return profile;
 
   const protectedRoute = isProtected(path);
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { appPath, shareUrl } from "@/lib/urls";
 
 export function TrackedLinkBuilder({
   appId,
@@ -20,13 +21,11 @@ export function TrackedLinkBuilder({
   if (medium.trim()) params.set("utm_medium", medium.trim().slice(0, 80));
   if (campaign.trim()) params.set("utm_campaign", campaign.trim().slice(0, 80));
   const query = params.toString();
-  const path = `/apps/${appSlug || appId}${query ? `?${query}` : ""}`;
+  const path = `${appPath({ slug: appSlug, id: appId })}${query ? `?${query}` : ""}`;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(
-        new URL(path, window.location.origin).toString()
-      );
+      await navigator.clipboard.writeText(shareUrl(path));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {

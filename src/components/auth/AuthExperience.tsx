@@ -22,6 +22,7 @@ import {
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { authCallbackUrl, authEmailRedirectUrl } from "@/lib/auth-urls";
 import { SITE } from "@/lib/site";
 import {
   EMAIL_PATTERN,
@@ -274,7 +275,7 @@ export function AuthExperience({
               full_name: name.trim(),
               display_name: name.trim(),
             },
-            emailRedirectTo: `${origin}/auth/callback?next=/onboarding`,
+            emailRedirectTo: authEmailRedirectUrl(origin, "/onboarding"),
           },
         });
 
@@ -297,7 +298,7 @@ export function AuthExperience({
 
       if (mode === "forgot") {
         const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${origin}/auth/callback?next=/auth/reset-password`,
+          redirectTo: authEmailRedirectUrl(origin, "/auth/reset-password"),
         });
 
         if (error) {
@@ -337,15 +338,12 @@ export function AuthExperience({
       const sb = supabaseBrowser();
       const origin = window.location.origin;
       const target = safeNext(next);
-      const callback = `${origin}/auth/callback${
-        target ? `?next=${encodeURIComponent(target)}` : ""
-      }`;
 
       const { error } = await sb.auth.signInWithOtp({
         email: cleanEmail,
         options: {
           shouldCreateUser: false,
-          emailRedirectTo: callback,
+          emailRedirectTo: authEmailRedirectUrl(origin, target),
         },
       });
 
@@ -381,15 +379,16 @@ export function AuthExperience({
 
     try {
       const sb = supabaseBrowser();
-      const callback = new URL("/auth/callback", window.location.origin);
       const target = safeNext(next);
-      if (target) callback.searchParams.set("next", target);
-      callback.searchParams.set("from", mode);
+      const callback = authCallbackUrl(window.location.origin, {
+        next: target,
+        from: mode,
+      });
 
       const { data, error } = await sb.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: callback.toString(),
+          redirectTo: callback,
           skipBrowserRedirect: true,
           queryParams: { prompt: "select_account" },
         },

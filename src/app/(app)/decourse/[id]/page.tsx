@@ -7,8 +7,10 @@ import { embedUrl, providerLabel } from "@/lib/video";
 import { removeCourse } from "@/lib/actions/courses";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DownloadButton } from "@/components/ui/download-button";
+import { ShareButton } from "@/components/ui/share-button";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { coursePath, profileHref } from "@/lib/urls";
 
 export const instant = false;
 
@@ -43,6 +45,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   if (!course) notFound();
 
   const embed = embedUrl(course.video_provider, course.video_id, course.video_hash);
+  const creatorHref = profileHref(course.creator_username, course.creator_id);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -74,8 +77,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       <div className="mt-5">
         <h1 className="text-2xl font-semibold">{course.title}</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          {course.creator_id ? (
-            <Link href={`/u/${course.creator_id}`} className="hover:text-zinc-200">
+          {creatorHref ? (
+            <Link href={creatorHref} className="hover:text-zinc-200">
               {course.creator ?? "Member"}
             </Link>
           ) : (
@@ -97,6 +100,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
+          <ShareButton path={coursePath(course.id)} title={course.title} label="Share course" />
           {course.has_pdf && (
             <DownloadButton
               endpoint={`/decourse/${course.id}/download`}

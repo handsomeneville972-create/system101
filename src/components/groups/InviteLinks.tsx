@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { regenerateInvite, revokeInvite, type FormState } from "@/lib/actions/groups";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { shareUrl } from "@/lib/urls";
 
 const initial: FormState = {};
 
@@ -37,7 +38,7 @@ function InviteRow({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      await navigator.clipboard.writeText(shareUrl(path));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

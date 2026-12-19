@@ -101,9 +101,7 @@ export function categoryLabel(value: string | null | undefined): string | null {
 }
 
 /** Canonical listing URL. Falls back to the UUID for pre-slug rows. */
-export function appPath(app: { slug?: string | null; id: string }): string {
-  return `/apps/${app.slug || app.id}`;
-}
+export { appPath } from "@/lib/urls";
 
 export function formatCompactCount(value: number): string {
   if (value < 1000) return String(value);
