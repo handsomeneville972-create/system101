@@ -15,18 +15,11 @@ export default function AppsLoading() {
         </div>
         <Skeleton className="h-11 w-36 rounded-full" />
       </div>
-      <div className="grid gap-8 lg:grid-cols-[210px_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-7 w-full" />
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <AppCardSkeleton key={index} />
-          ))}
-        </div>
+      <Skeleton className="h-12 w-full rounded-none" />
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <AppCardSkeleton key={index} />
+        ))}
       </div>
     </LoadingRegion>
   );

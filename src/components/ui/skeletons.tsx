@@ -3,16 +3,25 @@ import { cn } from "@/lib/cn";
 
 export function AppCardSkeleton() {
   return (
-    <div className="card flex min-h-32 gap-4 p-4" aria-hidden="true">
-      <Skeleton className="h-24 w-24 shrink-0 rounded-lg" />
-      <div className="min-w-0 flex-1 space-y-2 py-1">
-        <div className="flex items-start justify-between gap-3">
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-3 w-8" />
+    <div
+      className="flex min-h-[218px] flex-col rounded-2xl border border-white/[0.08] bg-[#0a0a0a] p-5"
+      aria-hidden="true"
+    >
+      <div className="flex items-start gap-3.5">
+        <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-3 w-4/5" />
+          <Skeleton className="h-3 w-3/5" />
         </div>
-        <Skeleton className="h-3 w-4/5" />
-        <Skeleton className="h-3 w-1/3" />
-        <Skeleton className="h-3 w-1/2" />
+      </div>
+      <div className="mt-auto space-y-2 border-t border-white/[0.06] pt-4">
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-full" />
       </div>
     </div>
   );

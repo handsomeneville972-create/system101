@@ -1,4 +1,10 @@
 import Link from "next/link";
+import { ArrowUpRight, BookOpen, Lightbulb, UsersRound } from "lucide-react";
+import {
+  HomeCardHeader,
+  HomeEmpty,
+  HomeRow,
+} from "@/components/home/HomeChrome";
 import { NeedsYou } from "@/components/home/NeedsYou";
 import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { ListCardSkeleton } from "@/components/ui/skeletons";
@@ -28,7 +34,7 @@ export async function NeedsYouSection({ inbox }: { inbox: Promise<HomeInbox> }) 
 export function NeedsYouSkeleton({ label }: { label?: string }) {
   return (
     <section
-      className="card mt-6 min-h-[184px] p-6"
+      className="card mt-6 min-h-[168px] p-5 sm:p-6"
       aria-hidden={label ? undefined : true}
     >
       {label && <SkeletonStatus label={label} />}
@@ -36,12 +42,11 @@ export function NeedsYouSkeleton({ label }: { label?: string }) {
         <Skeleton className="h-4 w-20" />
         <Skeleton className="h-3 w-14" />
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="rounded-lg border hairline p-4">
+          <div key={index} className="rounded-xl border hairline bg-white/[0.02] p-4">
             <Skeleton className="h-3 w-20" />
-            <Skeleton className="mt-2 h-7 w-8" />
-            <Skeleton className="mt-2 h-3 w-24" />
+            <Skeleton className="mt-2 h-7 w-10" />
           </div>
         ))}
       </div>
@@ -51,37 +56,46 @@ export function NeedsYouSkeleton({ label }: { label?: string }) {
 
 export async function MyGroupsCard({ groups }: { groups: Promise<MyGroup[]> }) {
   const list = await settle(groups, [], "my-groups");
+  const rows = list.filter((group) => group.group);
 
   return (
-    <div className="card p-6 md:col-span-1">
-      <h2 className="text-sm font-medium">My groups</h2>
-      {list.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-400">
-          No groups yet.{" "}
-          <Link href="/findem" className="text-zinc-200 underline">
-            Find one
-          </Link>
-        </p>
+    <section className="card flex flex-col p-5 sm:p-6 lg:col-span-2">
+      <HomeCardHeader
+        icon={UsersRound}
+        title="My groups"
+        count={rows.length}
+        href="/findem"
+        linkLabel="Discover"
+      />
+      {rows.length === 0 ? (
+        <HomeEmpty
+          icon={UsersRound}
+          title="No rooms yet."
+          body="Join a room to vote on decisions and ship with people who share your interest."
+          href="/findem"
+          cta="Find a room"
+        />
       ) : (
-        <ul className="mt-3 space-y-2">
-          {list
-            .filter((group) => group.group)
-            .map((group) => (
-              <li key={group.group!.id}>
-                <Link
-                  href={`/groups/${group.group!.slug}`}
-                  className="flex items-center justify-between text-sm hover:text-white"
-                >
-                  <span>{group.group!.name}</span>
-                  <span className="text-xs text-zinc-500">
-                    {group.group!.active ? "active" : "forming"}
-                  </span>
-                </Link>
-              </li>
-            ))}
+        <ul className="mt-3 divide-y divide-white/[0.06]">
+          {rows.map(({ group, role }) => (
+            <HomeRow
+              key={group!.id}
+              href={`/groups/${group!.slug}`}
+              title={group!.name}
+              meta={`${group!.active ? "Active room" : "Forming"} · ${
+                role === "leader" ? "You lead" : "Member"
+              }`}
+              trailing={
+                <ArrowUpRight
+                  className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors group-hover:text-zinc-300"
+                  aria-hidden
+                />
+              }
+            />
+          ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -89,7 +103,7 @@ export function MyGroupsSkeleton() {
   return (
     <ListCardSkeleton
       rows={3}
-      className="md:col-span-1"
+      className="lg:col-span-2"
       label="Loading your groups…"
     />
   );
@@ -103,38 +117,44 @@ export async function TrendingCard({
   const list = await settle(signals, [], "trending");
 
   return (
-    <div className="card p-6">
-      <h2 className="text-sm font-medium">Trending suggies</h2>
+    <section className="card flex flex-col p-5 sm:p-6">
+      <HomeCardHeader
+        icon={Lightbulb}
+        title="Trending"
+        href="/suggy"
+        linkLabel="All signals"
+      />
       {list.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-400">
-          Nothing yet.{" "}
-          <Link href="/suggy" className="text-zinc-200 underline">
-            Browse
-          </Link>
-        </p>
+        <HomeEmpty
+          icon={Lightbulb}
+          title="Nothing trending yet."
+          body="Post a signal in a room and let the vote decide what ships."
+          href="/suggy"
+          cta="Browse signals"
+        />
       ) : (
-        <ul className="mt-3 space-y-2">
-          {list.map((signal) => (
-            <li key={signal.id}>
-              <Link
-                href="/suggy"
-                className="flex items-center justify-between text-sm hover:text-white"
-              >
-                <span className="truncate">{signal.title}</span>
-                <span className="ml-3 shrink-0 text-xs text-zinc-500">
+        <ol className="mt-3 space-y-0.5">
+          {list.slice(0, 5).map((signal, index) => (
+            <HomeRow
+              key={signal.id}
+              href="/suggy"
+              title={signal.title}
+              meta={`Signal ${String(index + 1).padStart(2, "0")}`}
+              trailing={
+                <span className="shrink-0 rounded-full border border-white/[0.1] px-2 py-0.5 text-[10px] tabular-nums text-zinc-400">
                   {signal.score}
                 </span>
-              </Link>
-            </li>
+              }
+            />
           ))}
-        </ul>
+        </ol>
       )}
-    </div>
+    </section>
   );
 }
 
 export function TrendingSkeleton() {
-  return <ListCardSkeleton rows={5} label="Loading trending signals…" />;
+  return <ListCardSkeleton rows={4} label="Loading trending signals…" />;
 }
 
 export async function NewEbooksCard({
@@ -145,44 +165,51 @@ export async function NewEbooksCard({
   const list = await settle(ebooks, [], "new-ebooks");
 
   return (
-    <div className="card p-6">
-      <h2 className="text-sm font-medium">New ebooks</h2>
+    <section className="card flex flex-col p-5 sm:p-6 lg:col-span-3">
+      <HomeCardHeader
+        icon={BookOpen}
+        title="New in the library"
+        count={list.length}
+        href="/ebooku"
+        linkLabel="All books"
+      />
       {list.length === 0 ? (
-        <p className="mt-3 text-sm text-zinc-400">
-          No books yet.{" "}
-          <Link href="/ebooku/upload" className="text-zinc-200 underline">
-            Upload one
-          </Link>
-        </p>
+        <HomeEmpty
+          icon={BookOpen}
+          title="The library is empty."
+          body="Share the first book and let the network read it."
+          href="/ebooku/upload"
+          cta="Upload a book"
+        />
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((book) => (
-            <li key={book.id}>
-              <Link
-                href={`/ebooku/${book.id}`}
-                className="flex items-center justify-between text-sm hover:text-white"
-              >
-                <span className="truncate">{book.title}</span>
-                <span className="ml-3 shrink-0 text-xs text-zinc-500">
-                  {book.price_cents === 0
-                    ? "Free"
-                    : `$${(book.price_cents / 100).toFixed(2)}`}
+            <HomeRow
+              key={book.id}
+              href={`/ebooku/${book.id}`}
+              title={book.title}
+              meta={book.price_cents === 0 ? "Free" : `$${(book.price_cents / 100).toFixed(2)}`}
+              trailing={
+                <span className="shrink-0 text-xs text-zinc-500 group-hover:text-zinc-300">
+                  Read
                 </span>
-              </Link>
-            </li>
+              }
+            />
           ))}
         </ul>
       )}
-      <Link
-        href="/ebooku"
-        className="mt-3 inline-block text-xs text-zinc-500 underline"
-      >
-        All books
-      </Link>
-    </div>
+      <div className="mt-4 border-t border-white/[0.06] pt-3">
+        <Link
+          href="/ebooku/upload"
+          className="text-xs text-zinc-400 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white"
+        >
+          Upload a book
+        </Link>
+      </div>
+    </section>
   );
 }
 
 export function NewEbooksSkeleton() {
-  return <ListCardSkeleton rows={3} label="Loading new ebooks…" />;
+  return <ListCardSkeleton rows={3} className="lg:col-span-3" label="Loading new ebooks…" />;
 }

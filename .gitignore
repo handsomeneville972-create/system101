@@ -47,6 +47,9 @@ next-env.d.ts
 # lint
 .eslintcache
 
+# local visual checks
+/.screenshots/
+
 # local agent scratch (logs, profiling dumps); keep shared memory
 /.opencode/*
 !/.opencode/memory/

@@ -5,6 +5,7 @@ import { myGroups } from "@/lib/data/groups";
 import { trendingSignals } from "@/lib/data/suggy";
 import { recentEbooks } from "@/lib/data/ebooks";
 import { homeInbox } from "@/lib/data/notifications";
+import { HomeHeader } from "@/components/home/HomeChrome";
 import {
   MyGroupsCard,
   MyGroupsSkeleton,
@@ -18,6 +19,14 @@ import {
 
 export const instant = false;
 
+function today() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export default async function HomePage() {
   // The profile gate must resolve before the page renders so onboarding
   // redirects are never streamed as a half page. Everything else can stream.
@@ -30,17 +39,14 @@ export default async function HomePage() {
   const ebooks = recentEbooks(3);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-2xl font-semibold">
-        {profile.display_name ? `Hey, ${profile.display_name}` : "Home"}
-      </h1>
-      <p className="mt-1 text-sm text-zinc-400">Your groups, trending signals, new books.</p>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+      <HomeHeader name={profile.display_name} date={today()} />
 
       <Suspense fallback={<NeedsYouSkeleton label="Loading what needs you…" />}>
         <NeedsYouSection inbox={inbox} />
       </Suspense>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Suspense fallback={<MyGroupsSkeleton />}>
           <MyGroupsCard groups={groups} />
         </Suspense>
