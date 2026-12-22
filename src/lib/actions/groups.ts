@@ -20,6 +20,63 @@ function slugify(s: string) {
     .slice(0, 60);
 }
 
+export type CreatedGroup = {
+  ok?: boolean;
+  error?: string;
+  group?: { id: string; slug: string; name: string; interest: string };
+};
+
+/**
+ * Create a group from the Find'em bottom sheet. Unlike createGroup this does
+ * not redirect: the sheet stays open state local and the page can update in
+ * place. The created row is returned so the UI changes from real data.
+ */
+export async function createGroupInline(input: {
+  name: string;
+  interest: string;
+}): Promise<CreatedGroup> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in first." };
+  const limited = await actionRateLimit("groups.create", user.id, {
+    limit: 5,
+    windowMs: 10 * 60_000,
+  });
+  if (limited) return { error: limited };
+
+  const name = String(input.name ?? "").trim();
+  const interest = String(input.interest ?? "").trim();
+  if (!name) return { error: "Name is required." };
+  if (name.length > 80) return { error: "Name is too long." };
+  if (!INTERESTS.some((p) => p.slug === interest)) return { error: "Pick a valid interest." };
+
+  const sb = await supabaseServer();
+  let slug = slugify(name) || `group-${Date.now().toString(36)}`;
+  const { data: existing } = await sb.from("groups").select("id").eq("slug", slug).maybeSingle();
+  if (existing) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const { data: group, error } = await sb
+    .from("groups")
+    .insert({ slug, name, interest, rules: null, leader_id: user.id, active: false })
+    .select("id, slug")
+    .single();
+  if (error) return { error: error.message };
+
+  const { error: memberError } = await sb
+    .from("group_members")
+    .insert({ group_id: group.id, user_id: user.id, role: "leader" });
+  if (memberError) return { error: memberError.message };
+
+  updateTag(TAGS.groups);
+  revalidatePath("/findem");
+  revalidatePath(`/findem/${interest}`);
+  revalidatePath("/home");
+
+  return {
+    ok: true,
+    group: { id: group.id as string, slug: group.slug as string, name, interest },
+  };
+}
+
 export async function createGroup(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await getUser();
   if (!user) return { error: "Please sign in first." };

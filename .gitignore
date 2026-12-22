@@ -54,3 +54,15 @@ next-env.d.ts
 /.opencode/*
 !/.opencode/memory/
 /build-output.log
+
+# android release signing (never commit)
+*.keystore
+*.jks
+keystore.properties
+
+# capacitor / gradle build output
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/capacitor-cordova-android-plugins/build/

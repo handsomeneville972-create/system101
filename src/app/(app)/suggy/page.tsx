@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SuggyCard } from "@/components/suggy/SuggyCard";
-import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
-import { publishedFeed } from "@/lib/data/suggy";
-import { getProfile } from "@/lib/auth";
+import { connection } from "next/server";
+import { SuggyFeed } from "@/components/suggy/suggy-feed";
+import { myGroups } from "@/lib/data/groups";
+import { listSuggyPage, suggyViewerProfile } from "@/lib/data/suggy";
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
@@ -11,50 +10,34 @@ export const instant = false;
 
 export const metadata: Metadata = pageMetadata({
   title: "Suggy signals",
-  description: `See the signals ${SITE.name} rooms have published: what members proposed, how the room voted, and what passed at 80% inside 48 hours.`,
+  description: `See the signals ${SITE.name} groups have passed at 80%: what members suggested, how the group voted, and the ideas that made it through.`,
   path: "/suggy",
 });
 
+async function loadSuggy() {
+  // Viewer votes, saves and the clock make this a per-request render.
+  await connection();
+  const [page, viewer, memberships] = await Promise.all([
+    listSuggyPage(),
+    suggyViewerProfile(),
+    myGroups(),
+  ]);
+  const groups = memberships.flatMap(({ group }) =>
+    group ? [{ id: group.id, name: group.name, slug: group.slug }] : []
+  );
+  return { page, viewer, groups, now: Date.now() };
+}
+
 export default async function Suggy() {
-  const [feed, profile] = await Promise.all([publishedFeed(), getProfile()]);
+  const { page, viewer, groups, now } = await loadSuggy();
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <Breadcrumbs
-        path="/suggy"
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Suggy", href: "/suggy" },
-        ]}
-      />
-      <h1 className="text-2xl font-semibold">Suggy</h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        Group signals. Up or down only. 80% to pass in-group.
-      </p>
-
-      {!profile && (
-        <div className="card mt-6 flex items-center justify-between p-4">
-          <p className="text-sm text-zinc-400">Sign in to up/down signals.</p>
-          <Link
-            href="/auth/sign-in?next=/suggy"
-            className="btn-pill bg-white px-4 py-2 text-sm font-medium text-black"
-          >
-            Sign in
-          </Link>
-        </div>
-      )}
-
-      <div className="mt-6 space-y-3">
-        {feed.length === 0 && (
-          <div className="card p-6 text-sm text-zinc-400">
-            No signals yet. Join a group to post one.
-          </div>
-        )}
-        {feed.map((s) => (
-          <SuggyCard key={s.id} signal={s} />
-        ))}
-      </div>
-
-    </div>
+    <SuggyFeed
+      initialItems={page.items}
+      initialCursor={page.nextCursor}
+      viewer={viewer}
+      groups={groups}
+      now={now}
+    />
   );
 }

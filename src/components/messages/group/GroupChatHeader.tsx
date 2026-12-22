@@ -1,0 +1,246 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import {
+  Bell,
+  BellOff,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  Info,
+  LogOut,
+  MessageCircle,
+  MoreVertical,
+  Pin,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  GROUP_SECTION_LABEL,
+  type GroupMenuAction,
+  type GroupSection,
+} from "./group-types";
+import { GroupAvatar, OnlineWeb, SpiderWeb } from "./group-ui";
+
+const SECTION_ITEMS: {
+  id: GroupSection;
+  label: string;
+  icon: React.ReactNode;
+}[] = [
+  { id: "chat", label: "Chat", icon: <MessageCircle size={18} /> },
+  { id: "suggy", label: "Suggy", icon: <SpiderWeb size={19} /> },
+  { id: "members", label: "Members", icon: <Users size={18} /> },
+  { id: "shelf", label: "Shelf", icon: <BookOpen size={18} /> },
+];
+
+export function GroupChatHeader({
+  section,
+  groupName,
+  memberCount,
+  onlineCount,
+  searchOpen,
+  query,
+  onQueryChange,
+  onToggleSearch,
+  menuOpen,
+  onToggleMenu,
+  onCloseMenu,
+  onSelectSection,
+  onAction,
+  muted,
+}: {
+  section: GroupSection;
+  groupName: string;
+  memberCount: number;
+  onlineCount: number;
+  searchOpen: boolean;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onToggleSearch: () => void;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
+  onSelectSection: (section: GroupSection) => void;
+  onAction: (action: GroupMenuAction) => void;
+  muted: boolean;
+}) {
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+
+  const actions: {
+    id: GroupMenuAction;
+    label: string;
+    icon: React.ReactNode;
+  }[] = [
+    { id: "info", label: "Group info", icon: <Info size={18} /> },
+    { id: "pinned", label: "Pinned messages", icon: <Pin size={18} /> },
+    {
+      id: "mute",
+      label: muted ? "Unmute notifications" : "Mute notifications",
+      icon: muted ? <Bell size={18} /> : <BellOff size={18} />,
+    },
+    { id: "leave", label: "Leave group", icon: <LogOut size={18} /> },
+  ];
+
+  return (
+    <header className="relative z-20 shrink-0 px-3.5 pb-2 pt-1">
+      <span
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden
+      >
+        <SpiderWeb
+          size={150}
+          strokeWidth={0.7}
+          className="absolute -right-12 -top-14 text-white opacity-[0.1]"
+        />
+      </span>
+      <div className="relative flex items-center gap-2.5">
+        <Link
+          href="/messages"
+          aria-label="Back to messages"
+          className="-ml-1 flex h-9 w-7 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f]"
+        >
+          <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
+        </Link>
+        <GroupAvatar size={44} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[18px] font-bold leading-tight text-white">
+            {groupName}
+          </h1>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#a3a3a3]">
+            <span className="shrink-0">
+              {memberCount} {memberCount === 1 ? "member" : "members"}
+            </span>
+            {onlineCount > 0 ? (
+              <>
+                <span aria-hidden>·</span>
+                <OnlineWeb size={14} />
+                <span className="shrink-0">{onlineCount} online</span>
+              </>
+            ) : (
+              <>
+                <span aria-hidden>·</span>
+                <span className="shrink-0">0 online</span>
+              </>
+            )}
+            {section !== "chat" ? (
+              <span className="truncate">· {GROUP_SECTION_LABEL[section]}</span>
+            ) : null}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Search"
+          aria-pressed={searchOpen}
+          onClick={onToggleSearch}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f]"
+        >
+          <Search size={20} aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label="Group menu"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={onToggleMenu}
+          className="-mr-1 flex h-9 w-8 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f]"
+        >
+          <MoreVertical size={20} aria-hidden />
+        </button>
+      </div>
+
+      {searchOpen ? (
+        <div className="gc-fade-in relative mt-2.5 flex items-center gap-2.5 rounded-full border border-[rgba(235,235,235,0.38)] bg-[#171717] px-4 py-2">
+          <Search size={17} className="shrink-0 text-[#a3a3a3]" aria-hidden />
+          <input
+            ref={searchRef}
+            value={query}
+            type="search"
+            enterKeyHint="search"
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={`Search ${GROUP_SECTION_LABEL[section]}`}
+            aria-label={`Search ${GROUP_SECTION_LABEL[section]}`}
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-white"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                onQueryChange("");
+                searchRef.current?.focus();
+              }}
+              className="shrink-0 text-[#a3a3a3] active:scale-95"
+            >
+              <X size={17} aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {menuOpen ? (
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            tabIndex={-1}
+            onClick={onCloseMenu}
+            className="fixed inset-0 z-10 cursor-default"
+          />
+          <div
+            role="menu"
+            aria-label="Group sections and actions"
+            className="gc-fade-in absolute right-3.5 top-[calc(100%+2px)] z-20 w-64 overflow-hidden rounded-[16px] border border-[rgba(235,235,235,0.38)] bg-[#1f1f1f] py-1.5 shadow-2xl"
+          >
+            {SECTION_ITEMS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => onSelectSection(item.id)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-[14.5px] active:bg-[#2a2a2a]"
+                  style={{
+                    background: active ? "rgba(255,255,255,0.1)" : "transparent",
+                    color: active ? "#ffffff" : "#a3a3a3",
+                    fontWeight: active ? 700 : 500,
+                  }}
+                >
+                  <span className="flex w-5 shrink-0 items-center justify-center">
+                    {item.icon}
+                  </span>
+                  <span className="flex-1">{item.label}</span>
+                  {active ? (
+                    <Check size={16} className="shrink-0" aria-hidden />
+                  ) : null}
+                </button>
+              );
+            })}
+            <div className="mx-4 my-1.5 h-px bg-[rgba(235,235,235,0.14)]" />
+            {actions.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                onClick={() => onAction(item.id)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-[14.5px] font-medium text-white active:bg-[#2a2a2a]"
+              >
+                <span className="flex w-5 shrink-0 items-center justify-center text-[#a3a3a3]">
+                  {item.icon}
+                </span>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </header>
+  );
+}

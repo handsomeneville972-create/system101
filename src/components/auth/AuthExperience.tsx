@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AuthField } from "@/components/auth/AuthField";
+import { AndroidDownload } from "@/components/download/AndroidDownload";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { authCallbackUrl, authEmailRedirectUrl } from "@/lib/auth-urls";
@@ -431,6 +432,7 @@ export function AuthExperience({
 
   return (
     <AuthShell>
+      <div className="auth-stack">
       <section
         className="auth-card"
         aria-labelledby={sent ? "auth-success-title" : "auth-title"}
@@ -733,6 +735,9 @@ export function AuthExperience({
           </div>
         )}
       </section>
+
+        <AndroidDownload />
+      </div>
     </AuthShell>
   );
 }

@@ -14,6 +14,7 @@ import { NAV_LINKS, WORK_NAV, type NavItem } from "@/lib/nav";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { useSidebar } from "@/components/shell/sidebar-context";
+import { isGroupChatPath } from "@/components/shell/shell-visibility";
 
 function isActive(pathname: string, href: string) {
   if (href === "/home") return pathname === "/home";
@@ -194,6 +195,10 @@ export function AppSidebar({
       first.focus();
     }
   };
+
+  // A group chat is a full-screen surface: no sidebar, mobile header or
+  // content offset. The inbox at /messages keeps the regular shell.
+  if (isGroupChatPath(pathname)) return null;
 
   return (
     <>

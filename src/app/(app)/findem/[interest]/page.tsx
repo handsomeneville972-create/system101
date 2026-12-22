@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { INTERESTS } from "@/lib/domain";
-import { groupsByInterest, type GroupRow } from "@/lib/data/groups";
-import { LoadingRegion } from "@/components/ui/skeleton";
-import { GroupCardSkeleton } from "@/components/ui/skeletons";
-import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
+import { interestDetail } from "@/lib/data/findem";
+import {
+  groupActivityLabel,
+  groupCountLabel,
+  interestStatus,
+  isThisWeek,
+  memberCountLabel,
+} from "@/lib/findem-labels";
 import { pageMetadata } from "@/lib/seo";
+import { Avatar } from "@/components/ui/avatar";
+import { InterestGlyph } from "@/components/findem/interest-glyph";
+import { HoneycombFade, SpiderWeb } from "@/components/findem/motifs";
+import { NetworkButton } from "@/components/findem/network-button";
+import { InterestCreateTrigger } from "@/components/findem/interest-create";
 
 export const instant = false;
 
@@ -27,86 +37,150 @@ export async function generateMetadata({
   });
 }
 
-async function GroupGrid({ groups }: { groups: Promise<GroupRow[]> }) {
-  const list = await groups;
-
-  return (
-    <div className="mt-6 grid gap-4 md:grid-cols-2">
-      {list.length === 0 && (
-        <div className="card p-6 text-sm text-zinc-400">
-          No groups yet. Be first. Invite 2 to activate. Join requests need 80% yes in 48h.
-        </div>
-      )}
-      {list.map((g) => (
-        <Link key={g.id} href={`/groups/${g.slug}`} className="card p-6 hover:bg-white/[0.02]">
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">{g.name}</h2>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs ${
-                g.active ? "bg-white/10 text-zinc-200" : "border hairline text-zinc-400"
-              }`}
-            >
-              {g.active ? "active" : "forming"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-zinc-500">
-            {g.member_count} {g.member_count === 1 ? "member" : "members"}
-          </p>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-function GroupGridSkeleton() {
-  return (
-    <LoadingRegion label="Loading groups…" className="mt-6 grid gap-4 md:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <GroupCardSkeleton key={index} />
-      ))}
-    </LoadingRegion>
-  );
-}
-
 export default async function InterestPage({
   params,
 }: {
   params: Promise<{ interest: string }>;
 }) {
+  // Activity labels read the clock, so render per request, never at build time.
+  await connection();
+
   const { interest } = await params;
-  const meta = INTERESTS.find((p) => p.slug === interest);
+  const meta = INTERESTS.find((item) => item.slug === interest);
   if (!meta) notFound();
-  const groups = groupsByInterest(interest);
+
+  const { summary, networked, signedIn, currentUserId } = await interestDetail(interest);
+  const hasGroups = summary.groupCount > 0;
+  const status = interestStatus(summary.groupCount, summary.lastActiveAt);
+  const live = isThisWeek(summary.lastActiveAt);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <Breadcrumbs
-        path={`/findem/${interest}`}
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Find'em", href: "/findem" },
-          { name: meta.label, href: `/findem/${interest}` },
-        ]}
-      />
-      <h1 className="text-2xl font-semibold">{meta.label}</h1>
-      <p className="mt-1 text-sm text-zinc-400">
-        Groups · Enter with reason + vote · Or create (needs 2 members).
-      </p>
-      <div className="mt-6 flex gap-3">
-        <Link
-          href={`/groups/new?interest=${interest}`}
-          className="btn-pill bg-white px-5 py-2.5 text-sm text-black"
-        >
-          Create group
-        </Link>
-        <Link href="/home" className="btn-pill border hairline px-5 py-2.5 text-sm">
-          My groups
-        </Link>
-      </div>
+    <div className="fm-page">
+      <Link href="/findem" className="fm-back">
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+        Find&apos;em
+      </Link>
 
-      <Suspense fallback={<GroupGridSkeleton />}>
-        <GroupGrid groups={groups} />
-      </Suspense>
+      <header className="fm-hero">
+        <HoneycombFade className="fm-hero-fade" />
+        <InterestGlyph slug={interest} size="xl" />
+        <div className="fm-hero-main">
+          <h1 className="fm-title">{meta.label}</h1>
+          <p className="fm-tagline">{meta.blurb}</p>
+          <p className="fm-status">
+            {live && <span className="fm-dot" aria-hidden="true" />}
+            {status}
+          </p>
+        </div>
+      </header>
+
+      {hasGroups ? (
+        <>
+          <section className="fm-section" aria-labelledby="fm-groups-title">
+            <div className="fm-section-head">
+              <h2 id="fm-groups-title" className="fm-section-title">
+                Groups
+              </h2>
+              <span className="fm-count">{groupCountLabel(summary.groupCount)}</span>
+            </div>
+            <div className="fm-group-list">
+              {summary.groups.map((group) => {
+                const activity = groupActivityLabel(group.lastActiveAt);
+                return (
+                  <article key={group.id} className="fm-group-card">
+                    <Avatar name={group.name} size="md" />
+                    <div className="fm-group-main">
+                      <h3 className="fm-name">{group.name}</h3>
+                      {group.members.length > 0 && (
+                        <div className="fm-stack" aria-hidden="true">
+                          {group.members.slice(0, 4).map((person) => (
+                            <Avatar
+                              key={person.id}
+                              name={person.name}
+                              src={person.avatarUrl}
+                              size="xs"
+                              className="fm-stack-avatar"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <p className="fm-status">
+                        {memberCountLabel(group.memberCount)}
+                        {activity ? ` · ${activity}` : ""}
+                      </p>
+                    </div>
+                    <Link href={`/groups/${group.slug}`} className="fm-enter-link">
+                      Enter
+                      <ChevronRight className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          {summary.people.length > 0 && (
+            <section className="fm-section" aria-labelledby="fm-people-title">
+              <h2 id="fm-people-title" className="fm-section-title">
+                People here
+              </h2>
+              <div className="fm-people">
+                {summary.people.map((person) => {
+                  const isSelf = person.id === currentUserId;
+                  return (
+                    <div key={person.id} className="fm-person">
+                      <Avatar
+                        name={person.name}
+                        src={person.avatarUrl}
+                        size="md"
+                        href={person.username ? `/@${person.username}` : undefined}
+                      />
+                      <div className="fm-person-main">
+                        <p className="fm-person-name">{person.name}</p>
+                        {person.username && (
+                          <p className="fm-person-handle">@{person.username}</p>
+                        )}
+                      </div>
+                      {!isSelf &&
+                        (signedIn ? (
+                          <NetworkButton
+                            personId={person.id}
+                            name={person.name}
+                            initial={networked.includes(person.id)}
+                          />
+                        ) : (
+                          <Link
+                            href={`/auth/sign-in?next=/findem/${interest}`}
+                            className="fm-net"
+                          >
+                            Network
+                          </Link>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <div className="fm-bottom-actions">
+            <InterestCreateTrigger
+              interest={interest}
+              label="Create another group"
+              variant="ghost"
+            />
+          </div>
+        </>
+      ) : (
+        <section className="fm-empty">
+          <SpiderWeb className="fm-empty-web" />
+          <h2 className="fm-empty-title">No groups yet</h2>
+          <p className="fm-empty-copy">
+            Be the first founder in {meta.label}. Create the group and your people will find you.
+          </p>
+          <InterestCreateTrigger interest={interest} label="Create a group" />
+        </section>
+      )}
     </div>
   );
 }

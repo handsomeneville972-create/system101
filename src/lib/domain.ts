@@ -12,19 +12,87 @@ export type InterestSlug =
   | "mindset"
   | "faith";
 
-export const INTERESTS: { slug: InterestSlug; label: string; blurb: string }[] = [
-  { slug: "business", label: "Business & Startups", blurb: "Build. Launch. Grow." },
-  { slug: "trading", label: "Trading & Investing", blurb: "Markets. Discipline. Risk." },
-  { slug: "tech", label: "Tech & Coding", blurb: "Learn. Build. Ship." },
-  { slug: "content", label: "Content Creation", blurb: "Publish. Audience. Grow." },
-  { slug: "design", label: "Art & Design", blurb: "Make. Refine. Show." },
-  { slug: "music", label: "Music", blurb: "Create. Perform. Listen." },
-  { slug: "fitness", label: "Fitness & Health", blurb: "Train. Fuel. Recover." },
-  { slug: "books", label: "Books & Learning", blurb: "Read. Study. Apply." },
-  { slug: "gaming", label: "Gaming", blurb: "Play. Compete. Connect." },
-  { slug: "marketing", label: "Marketing & Growth", blurb: "Reach. Convert. Retain." },
-  { slug: "mindset", label: "Personal Growth", blurb: "Focus. Habits. Progress." },
-  { slug: "faith", label: "Faith & Purpose", blurb: "Believe. Serve. Grow." },
+export type Interest = {
+  slug: InterestSlug;
+  label: string;
+  blurb: string;
+  /** Extra words that should find this interest in search. */
+  keywords: string;
+};
+
+export const INTERESTS: Interest[] = [
+  {
+    slug: "business",
+    label: "Business & Startups",
+    blurb: "Build. Launch. Grow.",
+    keywords: "business startup founder entrepreneur",
+  },
+  {
+    slug: "trading",
+    label: "Trading & Investing",
+    blurb: "Markets. Discipline. Risk.",
+    keywords: "trading forex stocks investing markets",
+  },
+  {
+    slug: "tech",
+    label: "Tech & Coding",
+    blurb: "Learn. Build. Ship.",
+    keywords: "tech coding programming software developer",
+  },
+  {
+    slug: "content",
+    label: "Content Creation",
+    blurb: "Publish. Audience. Grow.",
+    keywords: "content creator video audience publish",
+  },
+  {
+    slug: "design",
+    label: "Art & Design",
+    blurb: "Make. Refine. Show.",
+    keywords: "art design drawing creative",
+  },
+  {
+    slug: "music",
+    label: "Music",
+    blurb: "Create. Perform. Listen.",
+    keywords: "music artist producer perform",
+  },
+  {
+    slug: "fitness",
+    label: "Fitness & Health",
+    blurb: "Train. Fuel. Recover.",
+    keywords: "fitness health gym training",
+  },
+  {
+    slug: "books",
+    label: "Books & Learning",
+    blurb: "Read. Study. Apply.",
+    keywords: "books reading learning study",
+  },
+  {
+    slug: "gaming",
+    label: "Gaming",
+    blurb: "Play. Compete. Connect.",
+    keywords: "gaming games esports play",
+  },
+  {
+    slug: "marketing",
+    label: "Marketing & Growth",
+    blurb: "Reach. Convert. Retain.",
+    keywords: "marketing growth ads sales",
+  },
+  {
+    slug: "mindset",
+    label: "Personal Growth",
+    blurb: "Focus. Habits. Progress.",
+    keywords: "personal growth habits focus mindset discipline",
+  },
+  {
+    slug: "faith",
+    label: "Faith & Purpose",
+    blurb: "Believe. Serve. Grow.",
+    keywords: "faith purpose believe spiritual",
+  },
 ];
 
 export function interestLabel(slug: string | null | undefined): string | null {

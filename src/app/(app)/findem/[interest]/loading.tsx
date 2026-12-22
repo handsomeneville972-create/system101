@@ -1,18 +1,21 @@
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { GroupCardSkeleton } from "@/components/ui/skeletons";
 
 export default function InterestLoading() {
   return (
-    <LoadingRegion label="Loading groups…" className="mx-auto max-w-6xl px-4 py-10">
-      <Skeleton className="h-8 w-40" />
-      <Skeleton className="mt-2 h-4 w-72" />
-      <div className="mt-6 flex gap-3">
-        <Skeleton className="h-10 w-32 rounded-full" />
-        <Skeleton className="h-10 w-28 rounded-full" />
+    <LoadingRegion label="Loading this interest…" className="fm-page">
+      <Skeleton className="h-4 w-24" />
+      <div className="mt-5 flex items-center gap-4">
+        <Skeleton className="h-24 w-24" />
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-44" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-52" />
+        </div>
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <GroupCardSkeleton key={index} />
+      <Skeleton className="mt-8 h-4 w-24" />
+      <div className="mt-3 space-y-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton key={index} className="h-24 w-full rounded-2xl" />
         ))}
       </div>
     </LoadingRegion>

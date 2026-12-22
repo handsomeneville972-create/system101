@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">De`System</string>
+    <string name="title_activity_main">De`System</string>
+    <string name="package_name">network.system101.app</string>
+    <string name="custom_url_scheme">network.system101.app</string>
+</resources>
