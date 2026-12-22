@@ -3,12 +3,12 @@
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { useSidebar } from "@/components/shell/sidebar-context";
-import { isGroupChatPath } from "@/components/shell/shell-visibility";
+import { isStandaloneShellPath } from "@/components/shell/shell-visibility";
 
 export function AppContent({ children }: { children: React.ReactNode }) {
   const { collapsed, mounted } = useSidebar();
   const pathname = usePathname();
-  const fullScreen = isGroupChatPath(pathname);
+  const fullScreen = isStandaloneShellPath(pathname);
 
   return (
     <div

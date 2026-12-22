@@ -3,3 +3,14 @@ export function isGroupChatPath(pathname: string | null): boolean {
   if (!pathname) return false;
   return /^\/messages\/[^/]+\/?$/.test(pathname);
 }
+
+/** True for the messages workspace, which draws its own full-page chrome. */
+export function isMessagesWorkspacePath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return /^\/messages\/?$/.test(pathname);
+}
+
+/** Routes that draw their own full-screen shell. */
+export function isStandaloneShellPath(pathname: string | null): boolean {
+  return isGroupChatPath(pathname) || isMessagesWorkspacePath(pathname);
+}
