@@ -5,6 +5,7 @@ import {
   House,
   LayoutGrid,
   Lightbulb,
+  Network,
   UsersRound,
   Wallet,
   type LucideIcon,
@@ -24,6 +25,7 @@ export type TextLink = {
 
 export const NAV_LINKS: NavItem[] = [
   { href: "/home", label: "Home", icon: House },
+  { href: "/network", label: "Network", icon: Network },
   { href: "/findem", label: "Find'em", icon: UsersRound },
   { href: "/ebooku", label: "Ebooku", icon: BookOpen },
   { href: "/suggy", label: "Suggy", icon: Lightbulb },
