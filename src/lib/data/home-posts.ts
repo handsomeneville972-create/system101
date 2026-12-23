@@ -1,0 +1,213 @@
+import { supabaseServer } from "@/lib/supabase-server";
+import { getUser } from "@/lib/auth";
+import { signedAvatar } from "@/lib/data/profiles";
+
+/**
+ * Home feed data. The export stored these in a local `home_posts` records
+ * collection; here they live in Postgres with row level security.
+ */
+
+import {
+  HOME_FEED_PAGE_SIZE,
+  HOME_REPLY_PREVIEW,
+  type HomeFeedPage,
+  type HomeFeedPerson,
+  type HomePost,
+} from "@/lib/home-feed";
+
+export type {
+  HomeFeedPage,
+  HomeFeedPerson,
+  HomePost,
+  HomePostReply,
+} from "@/lib/home-feed";
+export {
+  HOME_FEED_PAGE_SIZE,
+  HOME_POST_MAX_LENGTH,
+  HOME_REPLY_MAX_LENGTH,
+  extractHashtags,
+  postMatchesQuery,
+} from "@/lib/home-feed";
+
+type DbError = { code?: string; message?: string } | null;
+
+type PostRow = {
+  id: string;
+  author_id: string;
+  body: string;
+  hashtags: string[] | null;
+  created_at: string;
+};
+
+type ReplyRow = {
+  id: string;
+  post_id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+};
+
+type ProfileRow = {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+};
+
+function isMissingTable(error: DbError): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    /relation .* does not exist/i.test(error.message ?? "") ||
+    /could not find the table/i.test(error.message ?? "")
+  );
+}
+
+/** Stable, per-request access to avatar URLs for a set of profiles. */
+async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> {
+  const signed = new Map<string, string | null>();
+  await Promise.all(
+    rows
+      .filter((row) => row.avatar_url)
+      .map(async (row) => {
+        signed.set(row.id, await signedAvatar(row.avatar_url as string));
+      })
+  );
+
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        name: row.display_name?.trim() || row.username || "Member",
+        username: row.username,
+        avatarUrl: row.avatar_url ? signed.get(row.id) ?? null : null,
+      },
+    ])
+  );
+}
+
+function fallbackPerson(id: string): HomeFeedPerson {
+  return { id, name: "Member", username: null, avatarUrl: null };
+}
+
+export async function listHomePosts(
+  cursor: string | null = null,
+  limit = HOME_FEED_PAGE_SIZE
+): Promise<HomeFeedPage> {
+  const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
+  if (!user) return { items: [], nextCursor: null };
+
+  let query = sb
+    .from("home_posts")
+    .select("id,author_id,body,hashtags,created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit + 1);
+
+  if (cursor) query = query.lt("created_at", cursor);
+
+  const { data, error } = await query;
+  if (error) {
+    // Before the migration runs the feed is simply empty, not broken.
+    if (isMissingTable(error)) return { items: [], nextCursor: null };
+    throw new Error(error.message);
+  }
+
+  const rows = (data ?? []) as PostRow[];
+  const pageRows = rows.slice(0, limit);
+  const nextCursor =
+    rows.length > limit ? pageRows[pageRows.length - 1]?.created_at ?? null : null;
+  if (pageRows.length === 0) return { items: [], nextCursor: null };
+
+  const ids = pageRows.map((row) => row.id);
+
+  const [likesResult, repliesResult] = await Promise.all([
+    sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids),
+    sb
+      .from("home_post_replies")
+      .select("id,post_id,author_id,body,created_at")
+      .in("post_id", ids)
+      .order("created_at", { ascending: true }),
+  ]);
+
+  const likes = (likesResult.data ?? []) as { post_id: string; user_id: string }[];
+  const replyRows = (repliesResult.data ?? []) as ReplyRow[];
+
+  const profileIds = new Set<string>();
+  pageRows.forEach((row) => profileIds.add(row.author_id));
+  replyRows.forEach((row) => profileIds.add(row.author_id));
+
+  const { data: profileData } =
+    profileIds.size > 0
+      ? await sb
+          .from("profiles")
+          .select("id,display_name,username,avatar_url")
+          .in("id", Array.from(profileIds))
+      : { data: [] as ProfileRow[] };
+
+  const directory = await people((profileData ?? []) as ProfileRow[]);
+
+  const likeCounts = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  for (const like of likes) {
+    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
+    if (like.user_id === user.id) likedByMe.add(like.post_id);
+  }
+
+  const repliesByPost = new Map<string, ReplyRow[]>();
+  for (const reply of replyRows) {
+    const list = repliesByPost.get(reply.post_id) ?? [];
+    list.push(reply);
+    repliesByPost.set(reply.post_id, list);
+  }
+
+  const items = pageRows.map((row): HomePost => {
+    const replies = repliesByPost.get(row.id) ?? [];
+    return {
+      id: row.id,
+      body: row.body,
+      hashtags: row.hashtags ?? [],
+      createdAt: row.created_at,
+      author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
+      likeCount: likeCounts.get(row.id) ?? 0,
+      likedByMe: likedByMe.has(row.id),
+      replyCount: replies.length,
+      replies: replies.slice(0, HOME_REPLY_PREVIEW).map((reply) => ({
+        id: reply.id,
+        body: reply.body,
+        createdAt: reply.created_at,
+        author: directory.get(reply.author_id) ?? fallbackPerson(reply.author_id),
+      })),
+      isMine: row.author_id === user.id,
+    };
+  });
+
+  return { items, nextCursor };
+}
+
+/** The composer avatar and name. */
+export async function homeFeedViewer(): Promise<HomeFeedPerson | null> {
+  const user = await getUser();
+  if (!user) return null;
+
+  const sb = await supabaseServer();
+  const { data } = await sb
+    .from("profiles")
+    .select("id,display_name,username,avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const row = data as ProfileRow | null;
+  if (!row) {
+    return {
+      id: user.id,
+      name: user.email?.split("@")[0] ?? "You",
+      username: null,
+      avatarUrl: null,
+    };
+  }
+
+  const directory = await people([row]);
+  return directory.get(user.id) ?? null;
+}

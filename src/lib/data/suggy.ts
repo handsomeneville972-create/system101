@@ -9,6 +9,7 @@ import {
   groupHandle,
   isPassedSignal,
   normalizeTag,
+  passRatePct,
   parseSignalCopy,
   type SuggyComment,
   type SuggyListItem,
@@ -93,9 +94,12 @@ export type TrendingSignal = {
   id: string;
   title: string;
   score: number;
+  pass_rate: number;
   group_slug: string | null;
+  group_name: string | null;
 };
 
+/** Passed signals, ranked by net votes. The home rail shows the pass rate. */
 export async function trendingSignals(limit = 5): Promise<TrendingSignal[]> {
   "use cache";
   cacheLife(PUBLIC_FEED_CACHE);
@@ -104,7 +108,7 @@ export async function trendingSignals(limit = 5): Promise<TrendingSignal[]> {
   const sb = supabasePublic();
   const { data } = await sb
     .from("suggies")
-    .select("id, title, created_at, groups(slug), suggy_global_votes(up)")
+    .select("id, title, created_at, groups(name, slug), suggy_global_votes(up)")
     .eq("status", "published")
     .order("created_at", { ascending: false })
     .limit(50);
@@ -112,13 +116,20 @@ export async function trendingSignals(limit = 5): Promise<TrendingSignal[]> {
   return ((data ?? []) as RawFeed[])
     .map((s) => {
       const votes = s.suggy_global_votes ?? [];
+      const up = votes.filter((v) => v.up).length;
+      const down = votes.filter((v) => !v.up).length;
+      const group = pickGroup(s.groups);
       return {
         id: s.id,
         title: s.title,
-        score: votes.filter((v) => v.up).length - votes.filter((v) => !v.up).length,
-        group_slug: pickGroup(s.groups)?.slug ?? null,
+        score: up - down,
+        pass_rate: passRatePct(up, down),
+        passed: isPassedSignal(up, down),
+        group_slug: group?.slug ?? null,
+        group_name: group?.name ?? null,
       };
     })
+    .filter((signal) => signal.passed)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }

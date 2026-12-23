@@ -120,7 +120,7 @@ export async function TrendingCard({
     <section className="card flex flex-col p-5 sm:p-6">
       <HomeCardHeader
         icon={Lightbulb}
-        title="Trending"
+        title="Passed signals"
         href="/suggy"
         linkLabel="All signals"
       />
@@ -134,15 +134,18 @@ export async function TrendingCard({
         />
       ) : (
         <ol className="mt-3 space-y-0.5">
-          {list.slice(0, 5).map((signal, index) => (
+          {list.slice(0, 5).map((signal) => (
             <HomeRow
               key={signal.id}
               href="/suggy"
               title={signal.title}
-              meta={`Signal ${String(index + 1).padStart(2, "0")}`}
+              meta={`${signal.group_name ?? "Signal"} · ${signal.pass_rate}% pass`}
               trailing={
-                <span className="shrink-0 rounded-full border border-white/[0.1] px-2 py-0.5 text-[10px] tabular-nums text-zinc-400">
-                  {signal.score}
+                <span
+                  className="shrink-0 rounded-full border border-white/[0.1] px-2 py-0.5 text-[10px] tabular-nums text-zinc-300"
+                  title={`${signal.pass_rate}% of votes passed`}
+                >
+                  {signal.pass_rate}%
                 </span>
               }
             />

@@ -39,6 +39,27 @@ SEO resources: `/robots.txt` (`src/app/robots.ts`), `/sitemap.xml`
 (WebSite, Organization, WebApplication/SoftwareApplication) lives in
 `src/lib/structured-data.ts`.
 
+## Home feed
+
+`/home` is the signed-in home: the "Needs you" panel, the network feed and the
+right rail (your rooms, passed signals with pass rate, new books).
+
+The feed is real and stored in Postgres:
+
+- `public.home_posts` — author, body, hashtags, created at
+- `public.home_post_likes` — one row per member per post
+- `public.home_post_replies` — threaded replies, three shown per post
+
+Data lives in `src/lib/data/home-posts.ts`, writes in
+`src/lib/actions/home-posts.ts` (server actions with rate limits and an
+ownership check), and the UI in `src/components/home/feed/`. Row level security
+lets any signed-in member read the feed and only the author write or delete a
+post, like as themselves, or reply as themselves.
+
+Apply `supabase/migrations/20261223_home_posts.sql` before the first deploy of
+this feature. The page also fails soft: with no migration it shows an empty
+feed instead of an error.
+
 ## Commands
 
 ```bash
