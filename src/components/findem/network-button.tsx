@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Network } from "lucide-react";
 import { toggleNetwork } from "@/lib/actions/connections";
 import { cn } from "@/lib/cn";
@@ -15,13 +16,12 @@ export function NetworkButton({
   initial: boolean;
   name: string;
 }) {
-  const [networked, setNetworked] = useState(initial);
+  // Null means "use the server value"; a toggle sets the new value locally.
+  const [changed, setChanged] = useState<boolean | null>(null);
+  const networked = changed ?? initial;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    setNetworked(initial);
-  }, [initial]);
+  const router = useRouter();
 
   function onClick() {
     setError(null);
@@ -32,8 +32,9 @@ export function NetworkButton({
         setError(result.error);
         return;
       }
-      if (typeof result.networked === "boolean") setNetworked(result.networked);
-      else setNetworked(next);
+      setChanged(typeof result.networked === "boolean" ? result.networked : next);
+      // Server-rendered lists move the member between sections.
+      router.refresh();
     });
   }
 

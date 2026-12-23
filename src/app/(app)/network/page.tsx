@@ -31,7 +31,7 @@ function PersonRow({
         size={44}
         href={`/${person.username}`}
       />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 grow basis-40">
         <Link
           href={`/${person.username}`}
           className="block truncate text-sm font-semibold text-white transition-colors hover:text-zinc-300"
@@ -43,7 +43,7 @@ function PersonRow({
           {interest ? ` · ${interest}` : ""}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <NetworkButton personId={person.id} name={person.name} initial={networked} />
         <MessageButton personId={person.id} username={person.username} name={person.name} />
       </div>
