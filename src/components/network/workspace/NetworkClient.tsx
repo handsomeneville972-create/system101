@@ -1,12 +1,18 @@
 "use client";
 
+import type { ComponentType } from "react";
 import dynamic from "next/dynamic";
+import type { NetworkPerson } from "@/lib/data/network";
 
-const NetworkWorkspace = dynamic(
-  () => import("./NetworkWorkspace"),
-  { ssr: false }
-);
+type WorkspaceProps = {
+  connections: NetworkPerson[];
+  suggestions: NetworkPerson[];
+};
 
-export default function NetworkClient() {
-  return <NetworkWorkspace />;
+const NetworkWorkspace = dynamic(() => import("./NetworkWorkspace"), {
+  ssr: false,
+}) as unknown as ComponentType<WorkspaceProps>;
+
+export default function NetworkClient({ connections, suggestions }: WorkspaceProps) {
+  return <NetworkWorkspace connections={connections} suggestions={suggestions} />;
 }

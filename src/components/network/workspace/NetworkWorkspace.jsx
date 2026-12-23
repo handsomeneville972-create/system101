@@ -12,6 +12,9 @@ const surveyorImg = "/network-assets/network_6183a2fffe4fde30-image_c50cd05fa960
 const studioImg = "/network-assets/network_561cef2a89a1c04a-image_f908458b81d1.webp";
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toggleNetwork } from "@/lib/actions/connections";
+import { startDirectConversation } from "@/lib/actions/direct-messages";
 import { ArrowLeft, ArrowUpDown, Ban, BarChart3, BookOpen, Bookmark, Camera, Check, ChevronLeft, ChevronRight, Code, Copy, Download, Dumbbell, Flame, Gamepad2, GraduationCap, Home, Inbox, Flag, LayoutGrid, Lightbulb, Link2, LogOut, Megaphone, Menu, MessageCircle, MoreHorizontal, MoreVertical, Music, Pencil, PenTool, Play, Plus, Rocket, Search, Settings, Share2, Sparkles, Sprout, Star, Trash2, TrendingUp, Upload, User, UserMinus, UserSearch, Users, Wallet, X, } from "lucide-react";
 
 
@@ -44,19 +47,30 @@ const SAMPLE_BOOKS = [
     { name: "Retail Playbook", views: "6.0K", bg: "linear-gradient(160deg,#b45309,#2a1503 82%)" },
     { name: "Upgrade Handbook", views: "3.4K", bg: "linear-gradient(160deg,#0e7490,#04222b 82%)" },
 ];
-const NETWORKED_ACCOUNTS = [
-    { name: "TaskNova", handle: "@tasknova", category: "Productivity & Teams", initials: "TN", bg: "linear-gradient(140deg,#5b2333,#2a2a33 80%)" },
-    { name: "Mkate", handle: "@mkate_foods", category: "Food & Bakery", initials: "MK", bg: "linear-gradient(140deg,#5a3d1e,#2a2a33 80%)" },
-    { name: "Nairobi Tech Hub", handle: "@nairobi_tech", category: "Technology", initials: "NT", bg: "linear-gradient(140deg,#173f4d,#2a2a33 80%)" },
-    { name: "CodeCraft KE", handle: "@codecraft_ke", category: "Software", initials: "CC", bg: "linear-gradient(140deg,#2e2a5a,#2a2a33 80%)" },
-    { name: "ByteWorks", handle: "@byteworks", category: "IT Services", initials: "BW", bg: "linear-gradient(140deg,#1e4d3a,#2a2a33 80%)" },
+const ACCOUNT_GRADIENTS = [
+    "linear-gradient(140deg,#5b2333,#2a2a33 80%)",
+    "linear-gradient(140deg,#5a3d1e,#2a2a33 80%)",
+    "linear-gradient(140deg,#173f4d,#2a2a33 80%)",
+    "linear-gradient(140deg,#2e2a5a,#2a2a33 80%)",
+    "linear-gradient(140deg,#1e4d3a,#2a2a33 80%)",
 ];
-const SUGGESTED_ACCOUNTS = [
-    { name: "AgriDrone KE", handle: "@agridrone_ke", category: "AgTech", initials: "AD", bg: "linear-gradient(140deg,#3d4d1e,#2a2a33 80%)" },
-    { name: "Savanna Labs", handle: "@savanna_labs", category: "Innovation", initials: "SL", bg: "linear-gradient(140deg,#5a4a1e,#2a2a33 80%)" },
-    { name: "PixelForge", handle: "@pixelforge", category: "Design & Media", initials: "PF", bg: "linear-gradient(140deg,#4d1e4a,#2a2a33 80%)" },
-    { name: "CloudNest KE", handle: "@cloudnest_ke", category: "Cloud Services", initials: "CN", bg: "linear-gradient(140deg,#1e3a5a,#2a2a33 80%)" },
-];
+function accountInitials(name) {
+    const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+    const letters = parts.slice(0, 2).map((part) => part[0]).join("");
+    return (letters || String(name || "?").slice(0, 2)).toUpperCase();
+}
+function toNetworkAccount(person) {
+    return {
+        id: person.id,
+        name: person.name,
+        username: person.username,
+        handle: `@${person.username}`,
+        category: person.interest || "Member",
+        initials: accountInitials(person.name),
+        avatarUrl: person.avatarUrl || null,
+        bg: ACCOUNT_GRADIENTS[(person.username || "").length % ACCOUNT_GRADIENTS.length],
+    };
+}
 const DRAWER_EXPLORE = [
     { label: "Home", Icon: Home },
     { label: "Find'em", Icon: UserSearch },
@@ -374,7 +388,8 @@ async function recordsApi(action, args) {
 }
 const priceLabel = (book) => (book.price === 0 ? "Free" : `$${book.price.toFixed(2)}`);
 const formatAverage = (avg) => (Number.isInteger(avg) ? String(avg) : avg.toFixed(1));
-export default function App() {
+export default function NetworkWorkspace({ connections = [], suggestions = [] }) {
+    const router = useRouter();
     const [mode, setMode] = useState("current");
     const [tab, setTab] = useState("apps");
     const [screen, setScreen] = useState("profile");
@@ -385,8 +400,8 @@ export default function App() {
     const [drawerActive, setDrawerActive] = useState("Home");
     const [copied, setCopied] = useState(false);
     const [toast, setToast] = useState(null);
-    const [accounts, setAccounts] = useState(NETWORKED_ACCOUNTS);
-    const [suggested, setSuggested] = useState(SUGGESTED_ACCOUNTS);
+    const [accounts, setAccounts] = useState(() => connections.map(toNetworkAccount));
+    const [suggested, setSuggested] = useState(() => suggestions.map(toNetworkAccount));
     const [netQuery, setNetQuery] = useState("");
     const [removing, setRemoving] = useState(new Set());
     const [joining, setJoining] = useState(new Set());
@@ -497,30 +512,6 @@ export default function App() {
                 ? (results[i].value?.records ?? [])
                 : [];
             const [removals, additions, savedReviews, reviewDeletions, removedBooks, savedBooks, authorNet, findemGroups, suggyVotes, suggyJoined, suggySaved, suggyComments] = collections.map((_, i) => read(i));
-            if (removals.length > 0 || additions.length > 0) {
-                const removedHandles = new Set();
-                for (const r of removals) {
-                    if (typeof r.value?.handle === "string") {
-                        removedHandles.add(r.value.handle);
-                        removalIds.current.set(r.value.handle, r.id);
-                    }
-                }
-                const addedHandles = [];
-                for (const r of [...additions].sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))) {
-                    if (typeof r.value?.handle === "string" && !addedHandles.includes(r.value.handle)) {
-                        addedHandles.push(r.value.handle);
-                        additionIds.current.set(r.value.handle, r.id);
-                    }
-                }
-                const joined = addedHandles
-                    .map((h) => SUGGESTED_ACCOUNTS.find((a) => a.handle === h))
-                    .filter((a) => !!a && !removedHandles.has(a.handle));
-                setAccounts([
-                    ...NETWORKED_ACCOUNTS.filter((a) => !removedHandles.has(a.handle)),
-                    ...joined,
-                ]);
-                setSuggested(SUGGESTED_ACCOUNTS.filter((a) => !addedHandles.includes(a.handle) && !removedHandles.has(a.handle)));
-            }
             if (savedReviews.length > 0 || reviewDeletions.length > 0) {
                 const deletedSeedBooks = new Set(reviewDeletions
                     .map((r) => r.value?.bookId)
@@ -1042,52 +1033,20 @@ export default function App() {
     const removeAccount = async (account, verb) => {
         if (removing.has(account.handle))
             return;
-        const fromSuggested = SUGGESTED_ACCOUNTS.some((a) => a.handle === account.handle);
         const origIndex = accounts.findIndex((a) => a.handle === account.handle);
         setRemoving((prev) => new Set(prev).add(account.handle));
         const collapse = new Promise((resolve) => window.setTimeout(resolve, 300));
-        let record;
-        let additionDeleted = false;
-        try {
-            const additionId = additionIds.current.get(account.handle);
-            if (fromSuggested && additionId) {
-                await recordsApi("records.delete", {
-                    collection: ADDITIONS_COLLECTION,
-                    id: additionId,
-                });
-                additionDeleted = true;
-                additionIds.current.delete(account.handle);
-            }
-            record = (await recordsApi("records.create", {
-                collection: REMOVALS_COLLECTION,
-                value: { handle: account.handle, name: account.name },
-                idempotency_key: `remove-${account.handle}-${Date.now()}`,
-            }));
-        }
-        catch {
-            if (additionDeleted) {
-                try {
-                    const restored = (await recordsApi("records.create", {
-                        collection: ADDITIONS_COLLECTION,
-                        value: { handle: account.handle, name: account.name },
-                        idempotency_key: `add-${account.handle}-${Date.now()}`,
-                    }));
-                    additionIds.current.set(account.handle, restored.id);
-                }
-                catch {
-                    /* nothing more we can do; the row stays put either way */
-                }
-            }
+        const result = await toggleNetwork(account.id);
+        if (result.error) {
             await collapse;
             setRemoving((prev) => {
                 const next = new Set(prev);
                 next.delete(account.handle);
                 return next;
             });
-            showToast(`Couldn't ${verb === "Blocked" ? "block" : "denetwork"} ${account.handle} — try again`);
+            showToast(result.error);
             return;
         }
-        removalIds.current.set(account.handle, record.id);
         await collapse;
         setAccounts((prev) => prev.filter((a) => a.handle !== account.handle));
         setRemoving((prev) => {
@@ -1100,8 +1059,7 @@ export default function App() {
             account,
             kind: "remove",
             origIndex,
-            removalRecordId: record.id,
-            fromSuggested,
+            fromSuggested: false,
         });
     };
     const networkAccount = async (account) => {
@@ -1110,25 +1068,23 @@ export default function App() {
         const origIndex = suggested.findIndex((a) => a.handle === account.handle);
         setJoining((prev) => new Set(prev).add(account.handle));
         const collapse = new Promise((resolve) => window.setTimeout(resolve, 300));
-        let record;
+        let result;
         try {
-            record = (await recordsApi("records.create", {
-                collection: ADDITIONS_COLLECTION,
-                value: { handle: account.handle, name: account.name },
-                idempotency_key: `add-${account.handle}-${Date.now()}`,
-            }));
+            result = await toggleNetwork(account.id);
         }
         catch {
+            result = { error: "Could not update your network." };
+        }
+        if (!result || result.error) {
             await collapse;
             setJoining((prev) => {
                 const next = new Set(prev);
                 next.delete(account.handle);
                 return next;
             });
-            showToast(`Couldn't network with ${account.handle} — try again`);
+            showToast(result?.error ?? "Could not update your network.");
             return;
         }
-        additionIds.current.set(account.handle, record.id);
         await collapse;
         setSuggested((prev) => prev.filter((a) => a.handle !== account.handle));
         setAccounts((prev) => prev.some((a) => a.handle === account.handle) ? prev : [...prev, account]);
@@ -1142,62 +1098,57 @@ export default function App() {
             account,
             kind: "network",
             origIndex,
-            additionRecordId: record.id,
             fromSuggested: true,
         });
+    };
+    const openMessage = async (account) => {
+        setMenuAccount(null);
+        if (!account || !account.id || !account.username) {
+            showToast("This member cannot receive messages yet.");
+            return;
+        }
+        let result;
+        try {
+            result = await startDirectConversation(account.id);
+        }
+        catch {
+            result = { ok: false, error: "Could not open this chat." };
+        }
+        if (!result.ok) {
+            showToast(result.error);
+            return;
+        }
+        router.push(`/messages/dm/${result.username ?? account.username}`);
     };
     const undoAction = async () => {
         if (!undo || undoBusy)
             return;
-        const { account, kind, origIndex, removalRecordId, additionRecordId, fromSuggested } = undo;
+        const { account, kind, origIndex } = undo;
         setUndoBusy(true);
-        try {
-            if (kind === "network") {
-                if (additionRecordId) {
-                    await recordsApi("records.delete", {
-                        collection: ADDITIONS_COLLECTION,
-                        id: additionRecordId,
-                    });
-                    additionIds.current.delete(account.handle);
-                }
-                setAccounts((prev) => prev.filter((a) => a.handle !== account.handle));
-                setSuggested((prev) => {
-                    if (prev.some((a) => a.handle === account.handle))
-                        return prev;
-                    const next = [...prev];
-                    next.splice(Math.min(Math.max(origIndex, 0), next.length), 0, account);
-                    return next;
-                });
-            }
-            else {
-                if (removalRecordId) {
-                    await recordsApi("records.delete", {
-                        collection: REMOVALS_COLLECTION,
-                        id: removalRecordId,
-                    });
-                    removalIds.current.delete(account.handle);
-                }
-                if (fromSuggested) {
-                    const restored = (await recordsApi("records.create", {
-                        collection: ADDITIONS_COLLECTION,
-                        value: { handle: account.handle, name: account.name },
-                        idempotency_key: `add-${account.handle}-${Date.now()}`,
-                    }));
-                    additionIds.current.set(account.handle, restored.id);
-                }
-                setAccounts((prev) => {
-                    if (prev.some((a) => a.handle === account.handle))
-                        return prev;
-                    const next = [...prev];
-                    next.splice(Math.min(Math.max(origIndex, 0), next.length), 0, account);
-                    return next;
-                });
-            }
-        }
-        catch {
+        const result = await toggleNetwork(account.id);
+        if (result.error) {
             setUndoBusy(false);
-            showToast(`Couldn't undo for ${account.handle} — try again`);
+            showToast(result.error);
             return;
+        }
+        if (kind === "network") {
+            setAccounts((prev) => prev.filter((a) => a.handle !== account.handle));
+            setSuggested((prev) => {
+                if (prev.some((a) => a.handle === account.handle))
+                    return prev;
+                const next = [...prev];
+                next.splice(Math.min(Math.max(origIndex, 0), next.length), 0, account);
+                return next;
+            });
+        }
+        else {
+            setAccounts((prev) => {
+                if (prev.some((a) => a.handle === account.handle))
+                    return prev;
+                const next = [...prev];
+                next.splice(Math.min(Math.max(origIndex, 0), next.length), 0, account);
+                return next;
+            });
         }
         setUndoBusy(false);
         setUndo(null);
@@ -1680,7 +1631,7 @@ export default function App() {
                                                                                                 borderBottomColor: isJoining ? "transparent" : undefined,
                                                                                                 transition: "max-height 0.3s ease, opacity 0.25s ease, transform 0.3s ease",
                                                                                             }, children: _jsxs("div", { className: "flex items-center gap-3 py-3", children: [_jsx(AccountAvatar, { account: a }), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block truncate text-[14.5px] font-bold", children: a.name }), _jsxs("span", { className: "mt-0.5 block truncate text-[12.5px] text-[var(--muted)]", children: [a.handle, " \u00B7 ", a.category] })] }), _jsx("button", { type: "button", "aria-label": `Network with ${a.name}`, disabled: isJoining, onClick: () => networkAccount(a), className: "shrink-0 rounded-[10px] border border-[rgba(212,212,222,0.45)] bg-[#1c1c21] px-3.5 py-2 text-[12.5px] font-bold text-white transition hover:border-[rgba(212,212,222,0.75)] hover:bg-[#26262d] active:bg-[#32323a] disabled:opacity-50", children: "Network" })] }) }, a.handle));
-                                                                                    }) })] })) : (!searching && (_jsxs("div", { className: "mt-4 border-t border-[var(--line)] pt-4", children: [_jsxs("div", { className: "flex items-center gap-2", children: [_jsx(Sparkles, { size: 16, strokeWidth: 2.2, className: "shrink-0 text-[#c9c9d1]" }), _jsx("h3", { className: "text-[14px] font-bold", children: "Suggested to network" })] }), _jsx("p", { className: "py-4 text-center text-[12.5px] font-medium text-[var(--faint)]", children: "No more suggestions" })] })))] })), _jsx("p", { className: "mt-3 text-center text-[12px] text-[var(--faint)]", children: "Sample accounts for preview" })] })) : (_jsxs(_Fragment, { children: [_jsxs("div", { className: "flex items-center gap-3", children: [avatarRemoved ? (_jsx("span", { className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[14px] font-extrabold text-white ring-1 ring-[var(--avatar-ring)]", style: { background: "linear-gradient(150deg,#3a3a41,#141417)" }, children: "SC" })) : (_jsx("img", { src: avatarUrl, alt: "Scorptec Comps", className: "h-11 w-11 rounded-full bg-black object-contain ring-1 ring-[var(--avatar-ring)]" })), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("p", { className: "text-[15px] font-bold", children: "Share profile" }), _jsx("p", { className: "truncate text-[13px] text-[var(--muted)]", children: "Scorptec Comps \u00B7 @scorptec_comps" })] }), _jsx("button", { type: "button", "aria-label": "Close share", onClick: () => setSheet(null), className: "text-[var(--muted)]", children: _jsx(X, { size: 20 }) })] }), _jsxs("button", { type: "button", onClick: copyLink, className: "mt-5 flex w-full items-center gap-3 rounded-xl bg-[var(--sheet-row)] px-4 py-3.5 text-left active:bg-[var(--sheet-row-active)]", children: [_jsx("span", { className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--btn)] text-[var(--ink)]", children: copied ? _jsx(Check, { size: 17, className: "text-[#12b76a]" }) : _jsx(Copy, { size: 16 }) }), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block text-[14px] font-bold", children: copied ? "Copied" : "Copy link" }), _jsx("span", { className: "block truncate text-[12.5px] text-[var(--muted)]", children: "@scorptec_comps" })] }), copied && _jsx("span", { className: "shrink-0 text-[12.5px] font-bold text-[#12b76a]", children: "Copied" })] })] }))] })] })), drawer !== "closed" && (_jsxs("div", { className: "absolute inset-0 z-[65]", children: [_jsx("button", { type: "button", "aria-label": "Close menu", onClick: closeDrawer, className: `absolute inset-0 h-full w-full bg-black/60 backdrop-blur-[2px] ${drawer === "closing" ? "anim-fade-out" : "anim-fade"}` }), _jsxs("div", { role: "dialog", "aria-label": "De'System menu", className: `absolute inset-y-0 left-0 flex w-[72%] flex-col bg-[#101012] text-white shadow-[24px_0_48px_rgba(0,0,0,0.5)] ${drawer === "closing" ? "anim-drawer-out" : "anim-drawer-in"}`, children: [_jsxs("div", { className: "flex shrink-0 items-center justify-between px-4 pb-1 pt-4", children: [_jsxs("div", { className: "flex items-center gap-2.5", children: [_jsx("span", { className: "flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--accent)] text-[15px] font-extrabold leading-none text-white", children: "%" }), _jsx("span", { className: "text-[15px] font-bold", children: "De\u2019System" })] }), _jsx("button", { type: "button", "aria-label": "Close menu", onClick: closeDrawer, className: "flex h-8 w-8 items-center justify-center rounded-full text-[#a8a8ad] active:bg-white/10", children: _jsx(X, { size: 19, strokeWidth: 2.2 }) })] }), _jsxs("div", { className: "no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", children: [_jsx("p", { className: "px-2.5 pb-1.5 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Explore" }), DRAWER_EXPLORE.map(({ label, Icon }) => (_jsxs("button", { type: "button", onClick: () => selectDrawerItem(label), "aria-current": drawerActive === label ? "page" : undefined, className: `flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold ${drawerActive === label ? "bg-[#26262b] text-white" : "text-[#e8e8ec] active:bg-white/[0.06]"}`, children: [_jsx(Icon, { size: 19, strokeWidth: 2, className: drawerActive === label ? "shrink-0 text-white" : "shrink-0 text-[#c9c9d1]" }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: label })] }, label))), _jsx("div", { "aria-hidden": true, className: "mx-2.5 mt-3 border-t border-white/[0.08]" }), _jsx("p", { className: "px-2.5 pb-1.5 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Your work" }), DRAWER_WORK.map(({ label, Icon }) => (_jsxs("button", { type: "button", onClick: () => selectDrawerItem(label), "aria-current": drawerActive === label ? "page" : undefined, className: `flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold ${drawerActive === label ? "bg-[#26262b] text-white" : "text-[#e8e8ec] active:bg-white/[0.06]"}`, children: [_jsx(Icon, { size: 19, strokeWidth: 2, className: drawerActive === label ? "shrink-0 text-white" : "shrink-0 text-[#c9c9d1]" }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: label })] }, label))), _jsx("div", { "aria-hidden": true, className: "min-h-8 flex-1" }), _jsx("p", { className: "px-2.5 pb-2 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Company" }), _jsx("div", { className: "flex flex-wrap gap-x-4 gap-y-1.5 px-2.5", children: ["About", "Contact", "Privacy", "Terms"].map((label) => (_jsx("button", { type: "button", onClick: () => demoDrawerAction(label), className: "text-[12px] font-medium text-[#9a9aa2] active:text-white", children: label }, label))) }), _jsx("p", { className: "px-2.5 pt-2.5 text-[11px] leading-relaxed text-[#6e6e76] [overflow-wrap:anywhere]", children: "\u00A9 2026 De\u2019System \u00B7 From C. Levi Company" }), _jsx("div", { "aria-hidden": true, className: "mx-2.5 mt-4 border-t border-white/[0.08]" }), _jsxs("div", { className: "pt-2", children: [_jsxs("button", { type: "button", onClick: () => demoDrawerAction("Captain Levi"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "octagon flex h-[34px] w-[34px] shrink-0 items-center justify-center bg-white/35", children: _jsx("span", { className: "octagon flex h-[31px] w-[31px] items-center justify-center bg-[#2a2a33] text-[11px] font-extrabold text-white", children: "CL" }) }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: "Captain Levi" })] }), _jsxs("button", { type: "button", onClick: () => demoDrawerAction("Settings"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "flex w-[34px] shrink-0 items-center justify-center", children: _jsx(Settings, { size: 19, strokeWidth: 2, className: "text-[#c9c9d1]" }) }), _jsx("span", { children: "Settings" })] }), _jsxs("button", { type: "button", onClick: () => demoDrawerAction("Sign out"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "flex w-[34px] shrink-0 items-center justify-center", children: _jsx(LogOut, { size: 19, strokeWidth: 2, className: "text-[#c9c9d1]" }) }), _jsx("span", { children: "Sign out" })] })] })] })] })] })), createGroupSheet && (_jsxs("div", { className: "absolute inset-0 z-[70]", children: [_jsx("button", { type: "button", "aria-label": "Close create a group", onClick: () => setCreateGroupSheet(null), className: "anim-fade absolute inset-0 h-full w-full bg-[var(--scrim)]" }), _jsxs("div", { className: "anim-sheet no-scrollbar absolute inset-x-0 bottom-0 max-h-[88%] overflow-y-auto rounded-t-[18px] bg-[var(--sheet)] px-5 pb-7 pt-2.5 text-[var(--ink)]", children: [_jsx("div", { "aria-hidden": true, className: "mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--line-strong)]" }), _jsxs("div", { className: "flex items-center gap-3", children: [_jsx("span", { "aria-hidden": true, className: "web-swirl inline-flex shrink-0", children: _jsx(SpiderWebIcon, { size: 24 }) }), _jsx("p", { className: "min-w-0 flex-1 text-[16px] font-extrabold", children: "Create a group" }), _jsx("button", { type: "button", "aria-label": "Close create a group", onClick: () => setCreateGroupSheet(null), className: "shrink-0 text-[var(--muted)]", children: _jsx(X, { size: 20 }) })] }), _jsx("label", { className: "mt-5 block text-[13px] font-bold", htmlFor: "group-name", children: "Group name" }), _jsx("input", { id: "group-name", type: "text", value: draftGroupName, onChange: (e) => setDraftGroupName(e.target.value), placeholder: "Name your group", className: "mt-2 h-11 w-full rounded-[13px] border border-white/10 bg-[#1d1d21] px-3.5 text-[14px] font-medium text-white outline-none placeholder:text-[var(--faint)]" }), _jsx("p", { className: "mt-5 text-[13px] font-bold", children: "Interest" }), _jsx("div", { className: "mt-2.5 flex flex-wrap gap-1.5", children: INTERESTS.map((interest) => (_jsx("button", { type: "button", onClick: () => setDraftInterestId(interest.id), "aria-pressed": draftInterestId === interest.id, className: `rounded-full px-3 py-2 text-[12px] font-bold ${draftInterestId === interest.id
+                                                                                    }) })] })) : (!searching && (_jsxs("div", { className: "mt-4 border-t border-[var(--line)] pt-4", children: [_jsxs("div", { className: "flex items-center gap-2", children: [_jsx(Sparkles, { size: 16, strokeWidth: 2.2, className: "shrink-0 text-[#c9c9d1]" }), _jsx("h3", { className: "text-[14px] font-bold", children: "Suggested to network" })] }), _jsx("p", { className: "py-4 text-center text-[12.5px] font-medium text-[var(--faint)]", children: "No more suggestions" })] })))] }))] })) : (_jsxs(_Fragment, { children: [_jsxs("div", { className: "flex items-center gap-3", children: [avatarRemoved ? (_jsx("span", { className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[14px] font-extrabold text-white ring-1 ring-[var(--avatar-ring)]", style: { background: "linear-gradient(150deg,#3a3a41,#141417)" }, children: "SC" })) : (_jsx("img", { src: avatarUrl, alt: "Scorptec Comps", className: "h-11 w-11 rounded-full bg-black object-contain ring-1 ring-[var(--avatar-ring)]" })), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("p", { className: "text-[15px] font-bold", children: "Share profile" }), _jsx("p", { className: "truncate text-[13px] text-[var(--muted)]", children: "Scorptec Comps \u00B7 @scorptec_comps" })] }), _jsx("button", { type: "button", "aria-label": "Close share", onClick: () => setSheet(null), className: "text-[var(--muted)]", children: _jsx(X, { size: 20 }) })] }), _jsxs("button", { type: "button", onClick: copyLink, className: "mt-5 flex w-full items-center gap-3 rounded-xl bg-[var(--sheet-row)] px-4 py-3.5 text-left active:bg-[var(--sheet-row-active)]", children: [_jsx("span", { className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--btn)] text-[var(--ink)]", children: copied ? _jsx(Check, { size: 17, className: "text-[#12b76a]" }) : _jsx(Copy, { size: 16 }) }), _jsxs("span", { className: "min-w-0 flex-1", children: [_jsx("span", { className: "block text-[14px] font-bold", children: copied ? "Copied" : "Copy link" }), _jsx("span", { className: "block truncate text-[12.5px] text-[var(--muted)]", children: "@scorptec_comps" })] }), copied && _jsx("span", { className: "shrink-0 text-[12.5px] font-bold text-[#12b76a]", children: "Copied" })] })] }))] })] })), drawer !== "closed" && (_jsxs("div", { className: "absolute inset-0 z-[65]", children: [_jsx("button", { type: "button", "aria-label": "Close menu", onClick: closeDrawer, className: `absolute inset-0 h-full w-full bg-black/60 backdrop-blur-[2px] ${drawer === "closing" ? "anim-fade-out" : "anim-fade"}` }), _jsxs("div", { role: "dialog", "aria-label": "De'System menu", className: `absolute inset-y-0 left-0 flex w-[72%] flex-col bg-[#101012] text-white shadow-[24px_0_48px_rgba(0,0,0,0.5)] ${drawer === "closing" ? "anim-drawer-out" : "anim-drawer-in"}`, children: [_jsxs("div", { className: "flex shrink-0 items-center justify-between px-4 pb-1 pt-4", children: [_jsxs("div", { className: "flex items-center gap-2.5", children: [_jsx("span", { className: "flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--accent)] text-[15px] font-extrabold leading-none text-white", children: "%" }), _jsx("span", { className: "text-[15px] font-bold", children: "De\u2019System" })] }), _jsx("button", { type: "button", "aria-label": "Close menu", onClick: closeDrawer, className: "flex h-8 w-8 items-center justify-center rounded-full text-[#a8a8ad] active:bg-white/10", children: _jsx(X, { size: 19, strokeWidth: 2.2 }) })] }), _jsxs("div", { className: "no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4", children: [_jsx("p", { className: "px-2.5 pb-1.5 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Explore" }), DRAWER_EXPLORE.map(({ label, Icon }) => (_jsxs("button", { type: "button", onClick: () => selectDrawerItem(label), "aria-current": drawerActive === label ? "page" : undefined, className: `flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold ${drawerActive === label ? "bg-[#26262b] text-white" : "text-[#e8e8ec] active:bg-white/[0.06]"}`, children: [_jsx(Icon, { size: 19, strokeWidth: 2, className: drawerActive === label ? "shrink-0 text-white" : "shrink-0 text-[#c9c9d1]" }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: label })] }, label))), _jsx("div", { "aria-hidden": true, className: "mx-2.5 mt-3 border-t border-white/[0.08]" }), _jsx("p", { className: "px-2.5 pb-1.5 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Your work" }), DRAWER_WORK.map(({ label, Icon }) => (_jsxs("button", { type: "button", onClick: () => selectDrawerItem(label), "aria-current": drawerActive === label ? "page" : undefined, className: `flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold ${drawerActive === label ? "bg-[#26262b] text-white" : "text-[#e8e8ec] active:bg-white/[0.06]"}`, children: [_jsx(Icon, { size: 19, strokeWidth: 2, className: drawerActive === label ? "shrink-0 text-white" : "shrink-0 text-[#c9c9d1]" }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: label })] }, label))), _jsx("div", { "aria-hidden": true, className: "min-h-8 flex-1" }), _jsx("p", { className: "px-2.5 pb-2 pt-4 text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#8a8a91]", children: "Company" }), _jsx("div", { className: "flex flex-wrap gap-x-4 gap-y-1.5 px-2.5", children: ["About", "Contact", "Privacy", "Terms"].map((label) => (_jsx("button", { type: "button", onClick: () => demoDrawerAction(label), className: "text-[12px] font-medium text-[#9a9aa2] active:text-white", children: label }, label))) }), _jsx("p", { className: "px-2.5 pt-2.5 text-[11px] leading-relaxed text-[#6e6e76] [overflow-wrap:anywhere]", children: "\u00A9 2026 De\u2019System \u00B7 From C. Levi Company" }), _jsx("div", { "aria-hidden": true, className: "mx-2.5 mt-4 border-t border-white/[0.08]" }), _jsxs("div", { className: "pt-2", children: [_jsxs("button", { type: "button", onClick: () => demoDrawerAction("Captain Levi"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "octagon flex h-[34px] w-[34px] shrink-0 items-center justify-center bg-white/35", children: _jsx("span", { className: "octagon flex h-[31px] w-[31px] items-center justify-center bg-[#2a2a33] text-[11px] font-extrabold text-white", children: "CL" }) }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: "Captain Levi" })] }), _jsxs("button", { type: "button", onClick: () => demoDrawerAction("Settings"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "flex w-[34px] shrink-0 items-center justify-center", children: _jsx(Settings, { size: 19, strokeWidth: 2, className: "text-[#c9c9d1]" }) }), _jsx("span", { children: "Settings" })] }), _jsxs("button", { type: "button", onClick: () => demoDrawerAction("Sign out"), className: "flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left text-[14px] font-semibold text-[#e8e8ec] active:bg-white/[0.06]", children: [_jsx("span", { className: "flex w-[34px] shrink-0 items-center justify-center", children: _jsx(LogOut, { size: 19, strokeWidth: 2, className: "text-[#c9c9d1]" }) }), _jsx("span", { children: "Sign out" })] })] })] })] })] })), createGroupSheet && (_jsxs("div", { className: "absolute inset-0 z-[70]", children: [_jsx("button", { type: "button", "aria-label": "Close create a group", onClick: () => setCreateGroupSheet(null), className: "anim-fade absolute inset-0 h-full w-full bg-[var(--scrim)]" }), _jsxs("div", { className: "anim-sheet no-scrollbar absolute inset-x-0 bottom-0 max-h-[88%] overflow-y-auto rounded-t-[18px] bg-[var(--sheet)] px-5 pb-7 pt-2.5 text-[var(--ink)]", children: [_jsx("div", { "aria-hidden": true, className: "mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--line-strong)]" }), _jsxs("div", { className: "flex items-center gap-3", children: [_jsx("span", { "aria-hidden": true, className: "web-swirl inline-flex shrink-0", children: _jsx(SpiderWebIcon, { size: 24 }) }), _jsx("p", { className: "min-w-0 flex-1 text-[16px] font-extrabold", children: "Create a group" }), _jsx("button", { type: "button", "aria-label": "Close create a group", onClick: () => setCreateGroupSheet(null), className: "shrink-0 text-[var(--muted)]", children: _jsx(X, { size: 20 }) })] }), _jsx("label", { className: "mt-5 block text-[13px] font-bold", htmlFor: "group-name", children: "Group name" }), _jsx("input", { id: "group-name", type: "text", value: draftGroupName, onChange: (e) => setDraftGroupName(e.target.value), placeholder: "Name your group", className: "mt-2 h-11 w-full rounded-[13px] border border-white/10 bg-[#1d1d21] px-3.5 text-[14px] font-medium text-white outline-none placeholder:text-[var(--faint)]" }), _jsx("p", { className: "mt-5 text-[13px] font-bold", children: "Interest" }), _jsx("div", { className: "mt-2.5 flex flex-wrap gap-1.5", children: INTERESTS.map((interest) => (_jsx("button", { type: "button", onClick: () => setDraftInterestId(interest.id), "aria-pressed": draftInterestId === interest.id, className: `rounded-full px-3 py-2 text-[12px] font-bold ${draftInterestId === interest.id
                                                                     ? "bg-white text-black"
                                                                     : "border border-white/15 bg-[#1a1a1e] text-[#d8d8de] active:bg-[#26262d]"}`, children: interest.name }, interest.id))) }), _jsxs("div", { className: "mt-6 flex gap-2", children: [_jsx("button", { type: "button", onClick: () => setCreateGroupSheet(null), className: "h-11 flex-1 rounded-full bg-[var(--btn)] text-[14px] font-bold text-white active:bg-[var(--btn-active)]", children: "Cancel" }), _jsx("button", { type: "button", onClick: submitCreateGroup, disabled: !draftGroupName.trim() || createGroupBusy, className: "h-11 flex-[1.4] rounded-full bg-white text-[14px] font-bold text-black active:bg-[#d9d9de] disabled:opacity-40", children: createGroupBusy ? "Creating…" : "Create group" })] })] })] })), summaryBook && (_jsxs("div", { className: "absolute inset-0 z-[70]", children: [_jsx("button", { type: "button", "aria-label": "Close summary", onClick: () => setSummaryBookId(null), className: "anim-fade absolute inset-0 h-full w-full bg-[var(--scrim)]" }), _jsxs("div", { className: "anim-sheet no-scrollbar absolute inset-x-0 bottom-0 max-h-[88%] overflow-y-auto rounded-t-[18px] bg-[var(--sheet)] px-5 pb-7 pt-2.5 text-[var(--ink)]", children: [_jsx("div", { "aria-hidden": true, className: "mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--line-strong)]" }), _jsxs("div", { className: "flex items-center gap-3.5", children: [_jsx(BookCover, { book: summaryBook, className: "h-[76px] w-[55px]" }), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("p", { className: "text-[16px] font-extrabold leading-tight [overflow-wrap:anywhere]", children: summaryBook.title }), _jsxs("p", { className: "mt-1 text-[12.5px] font-medium text-[var(--muted)]", children: [summaryBook.author, " \u00B7 ", priceLabel(summaryBook)] })] }), _jsx("button", { type: "button", "aria-label": "Close summary", onClick: () => setSummaryBookId(null), className: "shrink-0 text-[var(--muted)]", children: _jsx(X, { size: 20 }) })] }), _jsx("h3", { className: "mt-5 text-[15px] font-extrabold", children: "Summary" }), summaryBook.summary.map((paragraph) => (_jsx("p", { className: "mt-2 text-[13.5px] leading-relaxed text-[#d8d8de]", children: paragraph }, paragraph.slice(0, 24)))), _jsx("h3", { className: "mt-5 text-[15px] font-extrabold", children: "Key takeaways" }), _jsx("ul", { className: "mt-2.5 space-y-2.5", children: summaryBook.takeaways.map((takeaway) => (_jsxs("li", { className: "flex gap-2.5 text-[13.5px] leading-relaxed text-[#d8d8de]", children: [_jsx("span", { className: "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10", children: _jsx(Check, { size: 12, strokeWidth: 3 }) }), _jsx("span", { className: "[overflow-wrap:anywhere]", children: takeaway })] }, takeaway))) }), _jsx("button", { type: "button", onClick: () => {
                                                                 const book = summaryBook;
@@ -1691,9 +1642,7 @@ export default function App() {
                                                                         setMenuAccount(null);
                                                                         showToast(`Viewing ${handle}`);
                                                                     } }), _jsx(SheetRow, { Icon: MessageCircle, label: "Message", onClick: () => {
-                                                                        const handle = menuAccount.handle;
-                                                                        setMenuAccount(null);
-                                                                        showToast(`Message ${handle}`);
+                                                                        openMessage(menuAccount);
                                                                     } }), _jsx(SheetRow, { Icon: UserMinus, label: "Denetwork", onClick: () => {
                                                                         const account = menuAccount;
                                                                         setMenuAccount(null);
@@ -1827,6 +1776,9 @@ function CameraEditButton({ label, size, glyph, className, onClick, }) {
     return (_jsx("button", { type: "button", "aria-label": label, onClick: onClick, className: `flex items-center justify-center rounded-full border-[1.5px] border-[#e8e8ec] bg-black text-white transition active:scale-95 ${className}`, style: { width: size, height: size, boxShadow: "0 2px 10px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.35)" }, children: _jsxs("svg", { "aria-hidden": true, width: glyph, height: glyph, viewBox: "0 0 24 24", fill: "none", stroke: "#ffffff", strokeWidth: "1.9", strokeLinecap: "round", strokeLinejoin: "round", children: [_jsx("path", { d: "M3.5 8.5A1.5 1.5 0 0 1 5 7h2.2l1.7-2.3a1.5 1.5 0 0 1 1.2-.6h3.8a1.5 1.5 0 0 1 1.2.6L16.8 7H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" }), _jsx("circle", { cx: "12", cy: "13", r: "3.4" }), _jsx("circle", { cx: "17.6", cy: "10", r: "0.65", fill: "#ffffff", stroke: "none" })] }) }));
 }
 function AccountAvatar({ account, size = 46 }) {
+    if (account.avatarUrl) {
+        return (_jsx("img", { src: account.avatarUrl, alt: account.name, className: "octagon shrink-0 object-cover", style: { width: size, height: size } }));
+    }
     return (_jsx("span", { className: "octagon flex shrink-0 items-center justify-center bg-white/35", style: { width: size, height: size }, children: _jsx("span", { className: "octagon flex items-center justify-center font-extrabold text-white", style: { width: size - 3, height: size - 3, fontSize: Math.round(size * 0.28), background: account.bg }, children: account.initials }) }));
 }
 /* Small honeycomb fade: 22px octagon tiles on a 25px pitch, alternate

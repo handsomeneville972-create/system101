@@ -385,7 +385,7 @@ export function DirectChat({
   const profileHref = profilePath(peer.username);
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col bg-[#0F0F0F] text-[#f4f4f5] md:h-dvh">
+    <div className="flex h-dvh flex-col bg-[#0F0F0F] text-[#f4f4f5]">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[#1E1E1E] bg-[#0F0F0F]/90 px-2 backdrop-blur sm:px-4">
         <Link
           href="/messages"
