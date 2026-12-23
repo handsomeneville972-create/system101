@@ -11,11 +11,9 @@ export function AppHeader() {
   if (pathname === "/notifications") return null;
   // Suggy draws its own app bar (avatar, title, search).
   if (pathname === "/suggy") return null;
-  // The messages workspace draws its own full-page chrome.
-  if (pathname === "/messages") return null;
   // The network workspace draws its own full-page chrome.
   if (isNetworkWorkspacePath(pathname)) return null;
-  // Group chat is a full-screen surface with its own header and back chevron.
+  // Chat is a full-screen surface with its own header and back chevron.
   if (isGroupChatPath(pathname)) return null;
 
   return (
