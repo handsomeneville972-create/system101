@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { MenuButton } from "@/components/shell/MenuButton";
-import { isGroupChatPath, isNetworkWorkspacePath } from "@/components/shell/shell-visibility";
+import { isGroupChatPath } from "@/components/shell/shell-visibility";
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -11,8 +11,6 @@ export function AppHeader() {
   if (pathname === "/notifications") return null;
   // Suggy draws its own app bar (avatar, title, search).
   if (pathname === "/suggy") return null;
-  // The network workspace draws its own full-page chrome.
-  if (isNetworkWorkspacePath(pathname)) return null;
   // Chat is a full-screen surface with its own header and back chevron.
   if (isGroupChatPath(pathname)) return null;
 
