@@ -34,7 +34,7 @@ courses. A project of C. Levi Company.
 | Area | Route | Data / actions |
 | --- | --- | --- |
 | Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`) |
-| Home feed | `/home` | `home_posts`, `home_post_likes`, `home_post_replies` + `post-media` bucket; `src/lib/data/home-posts.ts`, `src/lib/actions/home-posts.ts`, `src/components/home/*` |
+| Home | `/home` | Standalone reference Home page (`src/sections/home/*`, route `src/app/(home)/home/page.tsx`): seed composer/posts, right-rail Network + shelves (Suggy, Apps, Books on Ebooku, Groups for you), local interactions and inline-SVG honeycomb backdrop; `HomeRoute` maps callbacks to real routes (profile, Messages `?to=`, `/suggy`, `/groups`, `/apps`, `/ebooku`, sign out). `home_posts` tables + `src/lib/*home-posts.ts` remain for member-profile posts |
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
 | Messages | `/messages`, `/messages/[slug]`, `/messages/dm/[username]` | `conversations`, `messages`, `conversation_reads`, `message_reactions`; reference three-column Messages shell (`src/lib/messages-reference.ts`, `src/components/messages/inbox/*`) with real DB profile picker/thread send, reference-contact overlay, GIF picker (`GIPHY_API_KEY`); full-screen group/DM rooms keep realtime, attachments, pins, reactions |
 | Group Chat | `/groups`, `/messages/[slug]` | `/groups` integrates the controlled Group Chat reference page (`src/components/groupchat/*`, seed groups/threads, inline members/shelf/profile/group-management sheets, localStorage state per member, sidebar unread synced via `groupchat-unread.ts`); `onCreateGroupRequest` → `/groups/new`, messages → `/messages?to=`, Suggy/Ebooku hooks route to real feeds; `/messages/[slug]` remains the realtime room |
@@ -48,13 +48,19 @@ courses. A project of C. Levi Company.
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | profile/avatar/username/payout details |
 
-The sidebar rail is part of the shared shell (`src/components/shell/*`). It
-starts expanded at 248px on desktop and collapses to a 64/76px octagon rail
-from the logo, with hover/focus tooltips. The Home page is a 3-zone layout on
-desktop (feed + collapsible "Your web" rail) and stacks cards below the feed on
-smaller screens. `/messages` is the three-column Messages shell (sidebar +
-conversation list + chat/details); group rooms and legacy DM deep links stay
-full-screen standalone surfaces (`shell-visibility.ts`).
+The shared sidebar rail (`src/components/shell/*`) wraps the app routes and
+collapses to a 64/76px octagon rail from the logo with hover/focus tooltips.
+`/home` is standalone (outside `(app)`): it renders the reference Home page
+(`src/sections/home/*`) with its own fixed sidebar (slim rail default,
+expandable via the logo, mobile drawer), an independently scrolling middle feed
+(composer + posts) and an independently scrolling right rail ("Your web":
+Network, Suggested to network, Online members, Trending in the web, Suggy,
+Apps, Books on Ebooku, Groups for you). Smaller screens stack the right-rail
+cards below the feed. Honeycomb clusters are flat-top inline SVG outlines clipped
+to the sidebar, rail gutters and drawer. `/messages` is the three-column
+Messages shell (sidebar + conversation list + chat/details); group rooms and
+legacy DM deep links stay full-screen standalone surfaces
+(`shell-visibility.ts`).
 
 ## Database & migrations
 
@@ -156,8 +162,8 @@ There is no unit-test runner in this repository; verification is done with:
 1. `tsc --noEmit`, ESLint (pre-existing baseline issues live in a few untouched
    legacy files), and a production `next build`.
 2. Temporary QA accounts + headless-browser (CDP) flows against a local
-   production build for auth, Home posts and 4-image uploads, Network, Suggy,
+   production build for auth, the Home reference page (composer, posts, shelves, callbacks, honeycomb, independent scroll, drawer), Network, Suggy,
    Messages/DM/group chat, profile, settings and responsive breakpoints
-   (390×844 and 1440×900), with QA rows/storage objects deleted afterwards.
+   (390, 768, 1280, 1600), with QA rows/storage objects deleted afterwards.
 3. Live smoke checks after Vercel deployment (protected routes 307, public
    routes 200, APK download headers/hash).
