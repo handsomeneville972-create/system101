@@ -7,9 +7,37 @@ import {
   POST_MEDIA_BUCKET,
   POST_MEDIA_MAX_IMAGES,
   clientMediaError,
-  postMediaExtension,
 } from "@/lib/post-media";
+import { preparePostMediaUpload } from "@/lib/post-media-client";
 import { cn } from "@/lib/cn";
+
+function newUploadId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Fall through to the timestamp-based id on older/restricted WebViews.
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function friendlyUploadError(message: string): string {
+  const text = message.toLowerCase();
+  if (text.includes("mime") || text.includes("invalid")) {
+    return "Use JPEG, PNG, WebP or GIF images.";
+  }
+  if (text.includes("size") || text.includes("exceeded") || text.includes("maximum") || text.includes("too large")) {
+    return "Images must be 10 MB or smaller.";
+  }
+  if (text.includes("row-level security") || text.includes("unauthorized") || text.includes("jwt") || text.includes("not authenticated")) {
+    return "Your session expired. Refresh the page and sign in again.";
+  }
+  if (text.includes("bucket")) {
+    return "Image storage is not ready yet. Try again shortly.";
+  }
+  return "Could not upload that image. Try again.";
+}
 
 type UploadItem = {
   id: string;
@@ -125,7 +153,7 @@ export const MediaUploader = forwardRef<
         }
         valid.push({
           file,
-          id: crypto.randomUUID(),
+          id: newUploadId(),
           previewUrl: URL.createObjectURL(file),
         });
       }
@@ -142,26 +170,19 @@ export const MediaUploader = forwardRef<
 
       const sb = supabaseBrowser();
       for (const entry of valid) {
-        const ext = postMediaExtension(entry.file.type);
-        if (!ext) {
-          removeItem(entry.id);
-          continue;
-        }
-        const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-        void sb.storage
-          .from(POST_MEDIA_BUCKET)
-          .upload(path, entry.file, {
-            contentType: entry.file.type,
-            cacheControl: "3600",
-            upsert: false,
-          })
-          .then(({ error: uploadError }) => {
+        void (async () => {
+          try {
+            const prepared = await preparePostMediaUpload(entry.file);
+            const path = `${userId}/${newUploadId()}.${prepared.ext}`;
+            const { error: uploadError } = await sb.storage
+              .from(POST_MEDIA_BUCKET)
+              .upload(path, prepared.blob, {
+                contentType: prepared.mime,
+                cacheControl: "3600",
+                upsert: false,
+              });
             if (uploadError) {
-              setError(
-                uploadError.message.toLowerCase().includes("size")
-                  ? "Images must be 5 MB or smaller."
-                  : "Could not upload that image. Try again."
-              );
+              setError(friendlyUploadError(uploadError.message));
               URL.revokeObjectURL(entry.previewUrl);
               commit(itemsRef.current.filter((item) => item.id !== entry.id));
               return;
@@ -173,15 +194,19 @@ export const MediaUploader = forwardRef<
                   : item
               )
             );
-          })
-          .catch(() => {
-            setError("Could not upload that image. Try again.");
+          } catch (cause) {
+            setError(
+              cause instanceof Error && cause.message
+                ? cause.message
+                : "Could not upload that image. Try again."
+            );
             URL.revokeObjectURL(entry.previewUrl);
             commit(itemsRef.current.filter((item) => item.id !== entry.id));
-          });
+          }
+        })();
       }
     },
-    [commit, disabled, max, removeItem, userId]
+    [commit, disabled, max, userId]
   );
 
   const canAdd = items.length < max && !disabled;

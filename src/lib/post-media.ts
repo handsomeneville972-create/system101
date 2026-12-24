@@ -5,7 +5,7 @@
 
 export const POST_MEDIA_BUCKET = "post-media" as const;
 export const POST_MEDIA_MAX_IMAGES = 4;
-export const POST_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+export const POST_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 
 export const POST_MEDIA_MIME_TYPES = [
   "image/jpeg",
@@ -29,6 +29,29 @@ export function isPostMediaMime(value: string): value is PostMediaMime {
 
 export function postMediaExtension(mime: string): string | null {
   return isPostMediaMime(mime) ? EXTENSION_BY_MIME[mime] : null;
+}
+
+const MIME_BY_EXTENSION: Record<string, PostMediaMime> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+/**
+ * Resolve a usable MIME type. Some Android/WebView file pickers return an
+ * empty or generic type for camera/gallery images, so fall back to the
+ * filename extension before rejecting the file.
+ */
+export function normalizePostMediaMime(file: {
+  type?: string;
+  name?: string;
+}): PostMediaMime | null {
+  const raw = (file.type || "").toLowerCase().split(";")[0].trim();
+  if (isPostMediaMime(raw)) return raw;
+  const ext = (file.name || "").toLowerCase().split(".").pop() ?? "";
+  return MIME_BY_EXTENSION[ext] ?? null;
 }
 
 export function isExternalUrl(value: string): boolean {
@@ -82,12 +105,21 @@ export function mediaBucketForPath(path: string): "post-media" | "chat" {
 }
 
 export function clientMediaError(file: File, index: number): string | null {
-  if (!isPostMediaMime(file.type)) {
-    return `Image ${index + 1}: use JPEG, PNG, WebP or GIF.`;
+  const mime = normalizePostMediaMime(file);
+  const isHeic = /\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/i.test(file.type || "");
+  if (!mime) {
+    return isHeic
+      ? `Image ${index + 1}: HEIC photos cannot be read here. In your camera settings choose “Most Compatible” or export as JPEG.`
+      : `Image ${index + 1}: use JPEG, PNG, WebP or GIF.`;
   }
   if (file.size <= 0) return `Image ${index + 1} is empty.`;
-  if (file.size > POST_MEDIA_MAX_BYTES) {
-    return `Image ${index + 1} is larger than 5 MB.`;
+  // Files larger than the stored limit are resized in the browser first;
+  // only reject genuinely enormous inputs.
+  if (file.size > 60 * 1024 * 1024 && mime !== "image/gif") {
+    return `Image ${index + 1} is too large to process. Choose one under 60 MB.`;
+  }
+  if (mime === "image/gif" && file.size > POST_MEDIA_MAX_BYTES) {
+    return `Image ${index + 1}: GIFs must be ${Math.round(POST_MEDIA_MAX_BYTES / (1024 * 1024))} MB or smaller.`;
   }
   return null;
 }

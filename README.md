@@ -64,10 +64,12 @@ Recent feature migrations:
 - `20261223_home_posts.sql` — home posts, likes, replies and RLS.
 - `20261224_post_media.sql` — `home_posts.media` (≤4 images, image-only posts),
   Suggy media cap, owned-path validation trigger, private `post-media` bucket
-  (5 MB, JPEG/PNG/WebP/GIF, own-folder policies), `create_group_suggy` accepts
+  (10 MB, JPEG/PNG/WebP/GIF, own-folder policies), `create_group_suggy` accepts
   up to 4 images, performance indexes.
 - `20261224_chat_giphy_media.sql` — allows GIPHY-hosted media URLs in the
   `messages` insert policy for `kind='gif'`.
+- `20261225_post_media_limit.sql` — raises the `post-media` bucket limit to
+  10 MB (large phone photos are resized/compressed in-browser before upload).
 - Earlier migrations cover auth/profile identities, groups/votes, ebooks,
   courses, apps, notifications, analytics, payouts, chat pass 2 (replies,
   edits, pins, reactions, receipts), direct messages, Suggy showcase and group

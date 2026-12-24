@@ -141,7 +141,7 @@ export function CreateSuggySheet({
           <div className="mb-2.5 flex items-baseline justify-between gap-3">
             <span className="text-[14.5px] font-semibold text-white">Images</span>
             <span className="text-[12.5px] text-[#a3a3a3]">
-              {mediaPaths.length}/4 images · 5 MB each
+              {mediaPaths.length}/4 images · 10 MB each
             </span>
           </div>
           <MediaUploader

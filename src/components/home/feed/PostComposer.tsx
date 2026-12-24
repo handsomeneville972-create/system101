@@ -245,7 +245,7 @@ export function PostComposer({
                       Add photos
                     </span>
                     <span className="block text-xs text-zinc-500">
-                      1–4 images, 5 MB each
+                      1–4 images, 10 MB each
                     </span>
                   </span>
                 </button>
