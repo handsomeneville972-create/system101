@@ -2331,6 +2331,11 @@ create policy "messages member insert" on public.messages
         and split_part(attachment_path, '/', 2) = (select auth.uid())::text
         and split_part(attachment_path, '/', 3) <> ''
       )
+      or (
+        kind = 'gif'
+        and attachment_mime in ('image/gif', 'image/webp')
+        and attachment_path ~* '^https://(media[0-4]?|i)\.giphy\.com/'
+      )
     )
   );
 

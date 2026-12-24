@@ -121,6 +121,7 @@ export function DirectChat({
   const [attachment, setAttachment] = useState<DirectAttachmentDraft | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [attachBusyLabel, setAttachBusyLabel] = useState<string | null>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState(peerLastReadAt);
@@ -138,6 +139,7 @@ export function DirectChat({
   const meRef = useRef(me);
   const peerRef = useRef(peer);
   const attachOpenRef = useRef(attachOpen);
+  const attachBusyRef = useRef(false);
   const messagesRef = useRef<DirectMessage[]>(initialMessages);
   const hasMoreRef = useRef(initialHasMore);
   const loadedOlderRef = useRef(false);
@@ -860,11 +862,30 @@ export function DirectChat({
   /** A GIF or sticker from the picker is a reference, not an upload. */
   const handlePickGiphy = useCallback(
     async (media: GiphyMedia) => {
-      if (!conversationRef.current) return;
+      if (attachBusyRef.current) return;
+      attachBusyRef.current = true;
+      setAttachBusyLabel("Sending…");
       setAttachError(null);
       try {
+        // A fresh conversation only exists after its first message is sent.
+        let activeId = conversationRef.current;
+        if (!activeId) {
+          try {
+            const started = await startDirectConversation(peerRef.current.id);
+            if (!started.ok) {
+              setAttachError(started.error);
+              return;
+            }
+            activeId = started.conversationId;
+            conversationRef.current = activeId;
+            setConversationId(activeId);
+          } catch {
+            setAttachError("Could not start this conversation. Try again.");
+            return;
+          }
+        }
         const result = await sendDirectMessage({
-          conversationId: conversationRef.current,
+          conversationId: activeId,
           body: "",
           giphy: {
             id: media.id,
@@ -885,9 +906,12 @@ export function DirectChat({
         window.requestAnimationFrame(() => textareaRef.current?.focus());
       } catch {
         setAttachError("Could not send that GIF. Try again.");
+      } finally {
+        attachBusyRef.current = false;
+        setAttachBusyLabel(null);
       }
     },
-    [conversationRef, router, textareaRef],
+    [router, textareaRef],
   );
 
   const handlePickFile = useCallback(
@@ -1729,7 +1753,7 @@ export function DirectChat({
           onPickFile={handlePickFile}
           onPickGiphy={handlePickGiphy}
           onEmoji={handleSheetEmoji}
-          busyLabel={null}
+          busyLabel={attachBusyLabel}
           error={attachError}
           pdfHint="PDF up to 10 MB. Only the two of you can open it."
         />
