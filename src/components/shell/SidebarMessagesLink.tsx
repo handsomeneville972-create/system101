@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { refreshMessageBadge } from "@/lib/actions/messages";
 import { useSidebar } from "@/components/shell/sidebar-context";
+import { OctIcon } from "@/components/shell/oct-icon";
 
 export function SidebarMessagesLink({ count: initialCount }: { count: number }) {
   const pathname = usePathname();
@@ -62,23 +63,33 @@ export function SidebarMessagesLink({ count: initialCount }: { count: number }) 
       href="/messages"
       title={title}
       aria-current={active ? "page" : undefined}
+      data-active={active && collapsed ? "true" : undefined}
       className={cn(
-        "group relative flex h-9 items-center gap-3 overflow-hidden rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+        "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
         active
-          ? "bg-white/10 text-white"
-          : "text-zinc-300 hover:bg-white/[0.06] hover:text-white",
-        collapsed && "md:gap-0"
+          ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
+          : "text-zinc-200 hover:bg-[var(--surface-3)]",
+        collapsed &&
+          "rail-tile md:mx-0 md:h-[54px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+        collapsed && !active && "md:text-zinc-200 md:hover:text-white",
+        collapsed && active && "md:text-[var(--accent)] md:shadow-none"
       )}
     >
-      <MessageSquare className="h-[18px] w-[18px] shrink-0" aria-hidden />
-      <span
-        className={cn(
-          "truncate whitespace-nowrap transition-opacity duration-150",
-          collapsed && "md:w-0 md:opacity-0"
-        )}
-      >
-        Messages
-      </span>
+      {active && collapsed ? (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 z-10 hidden h-9 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)] md:block"
+        />
+      ) : null}
+      <OctIcon size={34} light={active} className={collapsed ? "md:hidden" : undefined}>
+        <MessageSquare className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
+      </OctIcon>
+      {collapsed ? (
+        <OctIcon size={46} accent={active} className="hidden md:inline-flex">
+          <MessageSquare className="h-6 w-6" strokeWidth={1.8} aria-hidden />
+        </OctIcon>
+      ) : null}
+      <span className={cn("truncate whitespace-nowrap", collapsed && "md:hidden")}>Messages</span>
       {count > 0 && (
         <span
           className={cn(

@@ -3,48 +3,83 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowUp, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Pin } from "lucide-react";
 import { cn } from "@/lib/cn";
-import {
-  CHAT_MAX_BODY,
-  CHAT_MAX_IMAGE_BYTES,
-  chatDayLabel,
-  chatFullTime,
-  chatImageExtension,
-  chatMessageTime,
-  isChatImageMime,
-  type ChatImageMime,
-} from "@/lib/chat";
+import { CHAT_MAX_BODY } from "@/lib/chat";
 import { profilePath } from "@/lib/urls";
+import type {
+  ChatMessage,
+  ChatReplyPreview,
+  PinnedMessage,
+} from "@/lib/data/messages";
 import type { DirectMessage, DirectPeer } from "@/lib/data/direct-messages";
 import {
+  loadOlderDirectMessagesAction,
   markDirectConversationRead,
+  refreshDirectChat,
   sendDirectMessage,
   startDirectConversation,
   syncDirectMessages,
+  type DirectAttachmentInput,
+  type RefreshDirectChatResult,
 } from "@/lib/actions/direct-messages";
+import {
+  editChatMessage,
+  pinChatMessage,
+  toggleChatReaction,
+} from "@/lib/actions/messages";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { Avatar } from "@/components/ui/avatar";
+import { ImageLightbox } from "../chat/ImageLightbox";
+import { MessageGroup } from "../chat/MessageGroup";
+import { PinnedPanel } from "../chat/PinnedPanel";
+import {
+  buildTimeline,
+  formatBytes,
+  imageSize,
+  newId,
+} from "../chat/chat-ui";
+import { AttachSheet, type AttachFileKind } from "../group/AttachSheet";
+import { isExternalChatMedia } from "@/lib/chat-media";
+import type { GiphyMedia } from "@/lib/giphy-types";
+import {
+  DirectComposer,
+  type DirectAttachmentDraft,
+  type DirectReplyPreview,
+} from "./DirectComposer";
+import {
+  applyDirectReaction,
+  directAsDeleted,
+  directMessageFromRow,
+  directPinnedFromRow,
+  directToPinned,
+  mergeDirectMessages,
+  replyPreviewFromMessage,
+  replySnippet,
+  sortDirectMessages,
+  type RealtimeDirectRow,
+} from "./direct-chat-model";
+import {
+  directUploadErrorMessage,
+  validateDirectAttachment,
+} from "./direct-attachments";
 
-type MessageRow = {
+type PendingDirect = {
   id: string;
-  conversation_id: string;
-  sender_id: string;
+  kind: DirectMessage["kind"];
   body: string;
-  attachment_path: string | null;
-  attachment_mime: string | null;
-  attachment_width: number | null;
-  attachment_height: number | null;
-  created_at: string;
-  edited_at: string | null;
-  deleted_at: string | null;
+  createdAt: string;
+  previewUrl: string | null;
+  filename: string | null;
+  bytes: number | null;
+  replyTo: DirectReplyPreview | null;
 };
 
-type Pending = {
-  id: string;
-  body: string;
-  previewUrl: string | null;
-  createdAt: string;
+type ReactionEventRow = {
+  message_id: string;
+  conversation_id: string;
+  user_id: string;
+  emoji: string;
 };
 
 type DirectChatProps = {
@@ -52,95 +87,167 @@ type DirectChatProps = {
   peer: DirectPeer;
   me: { id: string; name: string };
   initialMessages: DirectMessage[];
+  initialHasMore: boolean;
+  initialPinned: PinnedMessage[];
+  initialLastReadAt: string | null;
   peerLastReadAt: string | null;
 };
 
-function fromRow(row: MessageRow, attachmentUrl: string | null): DirectMessage {
-  const deleted = !!row.deleted_at;
-  return {
-    id: row.id,
-    conversationId: row.conversation_id,
-    senderId: row.sender_id,
-    body: deleted ? "" : row.body,
-    attachmentPath: deleted ? null : row.attachment_path,
-    attachmentUrl,
-    attachmentMime: deleted ? null : row.attachment_mime,
-    attachmentWidth: deleted ? null : row.attachment_width,
-    attachmentHeight: deleted ? null : row.attachment_height,
-    createdAt: row.created_at,
-    editedAt: deleted ? null : row.edited_at,
-    deletedAt: row.deleted_at,
-  };
-}
-
-function mergeMessages(prev: DirectMessage[], incoming: DirectMessage[]): DirectMessage[] {
-  const ids = new Set(prev.map((item) => item.id));
-  const additions = incoming.filter((item) => !ids.has(item.id));
-  if (additions.length === 0) return prev;
-  return [...prev, ...additions].sort((a, b) => {
-    const left = Date.parse(a.createdAt);
-    const right = Date.parse(b.createdAt);
-    if (left !== right) return left - right;
-    return a.id.localeCompare(b.id);
-  });
-}
-
-function newId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-async function imageSize(file: File): Promise<{ width: number | null; height: number | null }> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const size = { width: bitmap.width, height: bitmap.height };
-    bitmap.close();
-    return size;
-  } catch {
-    return { width: null, height: null };
-  }
-}
+const TYPING_THROTTLE_MS = 1_800;
+const TYPING_TTL_MS = 3_000;
 
 export function DirectChat({
   conversationId: initialConversationId,
   peer,
   me,
   initialMessages,
+  initialHasMore,
+  initialPinned,
+  initialLastReadAt,
   peerLastReadAt,
 }: DirectChatProps) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [messages, setMessages] = useState<DirectMessage[]>(initialMessages);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const [pending, setPending] = useState<PendingDirect[]>([]);
+  const [pinned, setPinned] = useState<PinnedMessage[]>(initialPinned);
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<DirectMessage | null>(null);
+  const [editing, setEditing] = useState<DirectMessage | null>(null);
+  const [attachment, setAttachment] = useState<DirectAttachmentDraft | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [composerError, setComposerError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [peerReadAt, setPeerReadAt] = useState(peerLastReadAt);
   const [connected, setConnected] = useState(false);
+  const [peerOnline, setPeerOnline] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<
+    Map<string, { name: string; at: number }>
+  >(() => new Map());
+  const [lightbox, setLightbox] = useState<ChatMessage | null>(null);
+  const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
 
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<string | null>(null);
-  const latestIsoRef = useRef(initialMessages.at(-1)?.createdAt ?? null);
-  const syncingRef = useRef(false);
-  const readTimerRef = useRef<number | null>(null);
-
   const conversationRef = useRef(conversationId);
+  const meRef = useRef(me);
+  const peerRef = useRef(peer);
+  const attachOpenRef = useRef(attachOpen);
+  const messagesRef = useRef<DirectMessage[]>(initialMessages);
+  const hasMoreRef = useRef(initialHasMore);
+  const loadedOlderRef = useRef(false);
+  const nearBottomRef = useRef(true);
+  const totalRef = useRef(initialMessages.length);
+  const prependGuardUntilRef = useRef(0);
+  const scrollGateRef = useRef(0);
+  const olderLoadingRef = useRef(false);
+  const latestIsoRef = useRef<string | null>(
+    initialMessages.at(-1)?.createdAt ?? null
+  );
+  const readTimerRef = useRef<number | null>(null);
+  const channelRef = useRef<ReturnType<
+    ReturnType<typeof supabaseBrowser>["channel"]
+  > | null>(null);
+  const subscribedRef = useRef(false);
+  const typingSentAtRef = useRef(0);
+  const sendingRef = useRef(false);
+  const busyMutationsRef = useRef(0);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const syncingRef = useRef(false);
+  const refreshingRef = useRef(false);
+  const toastSeqRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     conversationRef.current = conversationId;
   }, [conversationId]);
 
-  const scrollToBottom = useCallback((smooth = false) => {
-    const element = scrollRef.current;
-    if (!element) return;
-    element.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  useEffect(() => {
+    meRef.current = me;
+  }, [me]);
+
+  useEffect(() => {
+    peerRef.current = peer;
+  }, [peer]);
+
+  useEffect(() => {
+    attachOpenRef.current = attachOpen;
+  }, [attachOpen]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+    const last = messages.at(-1);
+    if (!last) return;
+    const lastMs = Date.parse(last.createdAt);
+    const latestMs = latestIsoRef.current
+      ? Date.parse(latestIsoRef.current)
+      : NaN;
+    if (!Number.isFinite(latestMs) || lastMs > latestMs) {
+      latestIsoRef.current = last.createdAt;
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    hasMoreRef.current = hasMore;
+  }, [hasMore]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Small helpers                                                          */
+  /* ---------------------------------------------------------------------- */
+
+  const showToast = useCallback((value: string) => {
+    toastSeqRef.current += 1;
+    setToast({ key: toastSeqRef.current, text: value });
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast(null);
+    }, 2600);
   }, []);
+
+  const trackUrl = useCallback((url: string) => {
+    objectUrlsRef.current.add(url);
+    return url;
+  }, []);
+
+  const revokeUrl = useCallback((url: string | null | undefined) => {
+    if (!url) return;
+    if (objectUrlsRef.current.delete(url)) URL.revokeObjectURL(url);
+  }, []);
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  /* ---------------------------------------------------------------------- */
+  /* Read receipts                                                          */
+  /* ---------------------------------------------------------------------- */
 
   const scheduleRead = useCallback(() => {
     const id = conversationRef.current;
     if (!id) return;
-    if (readTimerRef.current !== null) window.clearTimeout(readTimerRef.current);
+    if (readTimerRef.current !== null) {
+      window.clearTimeout(readTimerRef.current);
+    }
     readTimerRef.current = window.setTimeout(() => {
       readTimerRef.current = null;
       if (document.visibilityState !== "visible") return;
@@ -152,18 +259,80 @@ export function DirectChat({
     }, 400);
   }, []);
 
-  const receive = useCallback(async (row: MessageRow) => {
-    let attachmentUrl: string | null = null;
-    if (!row.deleted_at && row.attachment_path) {
-      const { data } = await supabaseBrowser()
-        .storage.from("chat")
-        .createSignedUrl(row.attachment_path, 3600);
-      attachmentUrl = data?.signedUrl ?? null;
+  useEffect(() => {
+    if (!conversationId) return;
+    scheduleRead();
+    return () => {
+      if (readTimerRef.current === null) return;
+      window.clearTimeout(readTimerRef.current);
+      readTimerRef.current = null;
+      const id = conversationRef.current;
+      if (!id || document.visibilityState !== "visible") return;
+      void markDirectConversationRead(id)
+        .then(() => {
+          window.dispatchEvent(new Event("ds:messages-read"));
+        })
+        .catch(() => {});
+    };
+  }, [conversationId, scheduleRead]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Realtime sync, presence and typing                                     */
+  /* ---------------------------------------------------------------------- */
+
+  const applySnapshot = useCallback(
+    (snapshot: Extract<RefreshDirectChatResult, { ok: true }>) => {
+      const meId = meRef.current.id;
+      const existingIds = new Set(messagesRef.current.map((item) => item.id));
+      const incomingFromPeer = snapshot.messages.some(
+        (item) =>
+          !existingIds.has(item.id) &&
+          item.senderId !== meId &&
+          !item.deletedAt
+      );
+
+      setMessages((prev) => mergeDirectMessages(prev, snapshot.messages));
+      setPinned(snapshot.pinned);
+      setPeerReadAt((prev) => {
+        if (!snapshot.peerLastReadAt) return prev;
+        if (!prev) return snapshot.peerLastReadAt;
+        return Date.parse(snapshot.peerLastReadAt) >= Date.parse(prev)
+          ? snapshot.peerLastReadAt
+          : prev;
+      });
+      if (!loadedOlderRef.current) {
+        hasMoreRef.current = snapshot.hasMore;
+        setHasMore(snapshot.hasMore);
+      }
+      if (incomingFromPeer && document.visibilityState === "visible") {
+        scheduleRead();
+      }
+    },
+    [scheduleRead]
+  );
+
+  const refreshNow = useCallback(async () => {
+    const id = conversationRef.current;
+    if (
+      !id ||
+      refreshingRef.current ||
+      syncingRef.current ||
+      sendingRef.current
+    ) {
+      return;
     }
-    const message = fromRow(row, attachmentUrl);
-    setMessages((prev) => mergeMessages(prev, [message]));
-    if (row.sender_id !== me.id && !row.deleted_at) scheduleRead();
-  }, [me.id, scheduleRead]);
+    refreshingRef.current = true;
+    try {
+      const result = await refreshDirectChat(id);
+      if (!result.ok) return;
+      if (busyMutationsRef.current > 0 || sendingRef.current) return;
+      applySnapshot(result);
+    } catch {
+      // A later reconnect, focus event, or poll will retry.
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [applySnapshot]);
 
   const syncNow = useCallback(async () => {
     const id = conversationRef.current;
@@ -171,22 +340,197 @@ export function DirectChat({
     syncingRef.current = true;
     try {
       const incoming = await syncDirectMessages(id, latestIsoRef.current);
-      if (incoming.length > 0) {
-        setMessages((prev) => mergeMessages(prev, incoming));
-        if (incoming.some((item) => item.senderId !== me.id && !item.deletedAt)) scheduleRead();
+      if (incoming.length > 0 && busyMutationsRef.current === 0) {
+        const meId = meRef.current.id;
+        const existingIds = new Set(messagesRef.current.map((item) => item.id));
+        const incomingFromPeer = incoming.some(
+          (item) =>
+            !existingIds.has(item.id) &&
+            item.senderId !== meId &&
+            !item.deletedAt
+        );
+        setMessages((prev) => mergeDirectMessages(prev, incoming));
+        if (incomingFromPeer && document.visibilityState === "visible") {
+          scheduleRead();
+        }
       }
     } catch {
       // Reconnect, focus, or the poll retries later.
     } finally {
       syncingRef.current = false;
     }
-  }, [me.id, scheduleRead]);
+  }, [scheduleRead]);
+
+  const receive = useCallback(
+    async (row: RealtimeDirectRow, mode: "insert" | "update" = "insert") => {
+      const { id: meId, name: meName } = meRef.current;
+      const peerNow = peerRef.current;
+      const senderName = row.sender_id === meId ? meName : peerNow.name;
+      const exists = messagesRef.current.some((item) => item.id === row.id);
+
+      const applyPinned = () => {
+        setPinned((prev) => {
+          if (row.deleted_at || !row.pinned_at) {
+            return prev.some((item) => item.id === row.id)
+              ? prev.filter((item) => item.id !== row.id)
+              : prev;
+          }
+          const next = directPinnedFromRow(row, senderName);
+          return prev.some((item) => item.id === row.id)
+            ? prev.map((item) => (item.id === row.id ? next : item))
+            : [next, ...prev];
+        });
+      };
+
+      // Updates for messages outside the loaded history still settle pins.
+      if (mode === "update" && !exists) {
+        applyPinned();
+        if (row.deleted_at) {
+          setLightbox((prev) => (prev?.id === row.id ? null : prev));
+        }
+        return;
+      }
+
+      let attachmentUrl: string | null = null;
+      if (!row.deleted_at && row.attachment_path) {
+        if (isExternalChatMedia(row.attachment_path)) {
+          attachmentUrl = row.attachment_path;
+        } else {
+          try {
+            const { data } = await supabaseBrowser()
+              .storage.from("chat")
+              .createSignedUrl(row.attachment_path, 3600);
+            attachmentUrl = data?.signedUrl ?? null;
+          } catch {
+            // The next refresh signs it.
+          }
+        }
+      }
+
+      let replyTo: ChatReplyPreview | null = null;
+      if (!row.deleted_at && row.reply_to_id) {
+        const local = messagesRef.current.find(
+          (item) => item.id === row.reply_to_id
+        );
+        if (local) {
+          replyTo = replyPreviewFromMessage(local);
+        } else {
+          try {
+            const { data } = await supabaseBrowser()
+              .from("messages")
+              .select(
+                "id, sender_id, body, attachment_path, attachment_mime, deleted_at"
+              )
+              .eq("id", row.reply_to_id)
+              .maybeSingle();
+            if (data) {
+              const deleted = !!data.deleted_at;
+              replyTo = {
+                id: data.id as string,
+                senderName: data.sender_id === meId ? meName : peerNow.name,
+                body: deleted ? "" : (data.body as string),
+                hasImage: !deleted && !!data.attachment_path,
+                deleted,
+                mediaMime: deleted
+                  ? null
+                  : ((data.attachment_mime as string | null) ?? null),
+              };
+            }
+          } catch {
+            // Reply previews are optional; the message still appears.
+          }
+        }
+      }
+
+      const message = directMessageFromRow(row, {
+        meId,
+        meName,
+        peer: peerNow,
+        attachmentUrl,
+        replyTo,
+      });
+
+      setMessages((prev) => {
+        const existing = prev.find((item) => item.id === message.id);
+        const incoming =
+          existing &&
+          existing.reactions.length > 0 &&
+          message.reactions.length === 0
+            ? { ...message, reactions: existing.reactions }
+            : message;
+        return mergeDirectMessages(prev, [incoming]);
+      });
+
+      applyPinned();
+      if (row.deleted_at) {
+        setLightbox((prev) => (prev?.id === row.id ? null : prev));
+      }
+      if (
+        mode === "insert" &&
+        row.sender_id !== meId &&
+        !row.deleted_at
+      ) {
+        scheduleRead();
+      }
+    },
+    [scheduleRead]
+  );
+
+  const applyReactionRow = useCallback(
+    (row: ReactionEventRow, add: boolean) => {
+      const { id: meId, name: meName } = meRef.current;
+      const name = row.user_id === meId ? meName : peerRef.current.name;
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === row.message_id
+            ? applyDirectReaction(
+                item,
+                row.user_id,
+                name,
+                row.emoji,
+                add,
+                meId
+              )
+            : item
+        )
+      );
+    },
+    []
+  );
+
+  const broadcastTyping = useCallback(() => {
+    const channel = channelRef.current;
+    if (!channel || !subscribedRef.current) return;
+    const stamp = Date.now();
+    if (stamp - typingSentAtRef.current < TYPING_THROTTLE_MS) return;
+    typingSentAtRef.current = stamp;
+    const { id, name } = meRef.current;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: id, name, typing: true },
+    });
+  }, []);
+
+  const stopTyping = useCallback(() => {
+    typingSentAtRef.current = 0;
+    const channel = channelRef.current;
+    if (!channel || !subscribedRef.current) return;
+    const { id, name } = meRef.current;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: id, name, typing: false },
+    });
+  }, []);
 
   useEffect(() => {
     if (!conversationId) return;
     const sb = supabaseBrowser();
     const channel = sb
-      .channel(`dm:${conversationId}`)
+      .channel(`dm:${conversationId}`, {
+        config: { presence: { key: meRef.current.id } },
+      })
       .on(
         "postgres_changes",
         {
@@ -195,7 +539,9 @@ export function DirectChat({
           table: "messages",
           filter: `conversation_id=eq.${conversationId}`,
         },
-        (payload) => void receive(payload.new as MessageRow)
+        (payload) => {
+          void receive(payload.new as RealtimeDirectRow);
+        }
       )
       .on(
         "postgres_changes",
@@ -205,7 +551,33 @@ export function DirectChat({
           table: "messages",
           filter: `conversation_id=eq.${conversationId}`,
         },
-        (payload) => void receive(payload.new as MessageRow)
+        (payload) => {
+          void receive(payload.new as RealtimeDirectRow, "update");
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "message_reactions",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          applyReactionRow(payload.new as ReactionEventRow, true);
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "message_reactions",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          applyReactionRow(payload.old as ReactionEventRow, false);
+        }
       )
       .on(
         "postgres_changes",
@@ -216,173 +588,881 @@ export function DirectChat({
           filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
-          const row = payload.new as { user_id?: string; last_read_at?: string };
+          const row = payload.new as {
+            user_id?: string;
+            last_read_at?: string;
+          };
           if (!row?.user_id || !row.last_read_at) return;
-          if (row.user_id !== me.id) setPeerReadAt(row.last_read_at);
+          if (row.user_id !== meRef.current.id) setPeerReadAt(row.last_read_at);
         }
       )
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState() as Record<
+          string,
+          Array<{ user_id?: string }>
+        >;
+        let peerThere = false;
+        for (const entries of Object.values(state)) {
+          for (const entry of entries) {
+            if (entry.user_id === peerRef.current.id) peerThere = true;
+          }
+        }
+        setPeerOnline(peerThere);
+        if (!peerThere) {
+          setTypingUsers((prev) => (prev.size === 0 ? prev : new Map()));
+        }
+      })
+      .on("broadcast", { event: "typing" }, (event) => {
+        const payload = event.payload as {
+          userId?: string;
+          name?: string;
+          typing?: boolean;
+        };
+        if (!payload.userId || payload.userId === meRef.current.id) return;
+        if (payload.userId !== peerRef.current.id) return;
+        setTypingUsers((prev) => {
+          const next = new Map(prev);
+          if (payload.typing) {
+            next.set(payload.userId as string, {
+              name: payload.name || peerRef.current.name,
+              at: Date.now(),
+            });
+          } else {
+            next.delete(payload.userId as string);
+          }
+          return next;
+        });
+      })
       .subscribe((status) => {
         const live = status === "SUBSCRIBED";
         setConnected(live);
-        if (live) void syncNow();
+        subscribedRef.current = live;
+        channelRef.current = live ? channel : null;
+        if (live) {
+          const { id, name } = meRef.current;
+          void channel.track({ user_id: id, name });
+          void refreshNow();
+        }
       });
 
     return () => {
+      subscribedRef.current = false;
+      channelRef.current = null;
       void sb.removeChannel(channel);
     };
-  }, [conversationId, me.id, receive, syncNow]);
+  }, [applyReactionRow, conversationId, receive, refreshNow]);
+
+  // Polling fallback; while connected it refreshes the recent page and pins.
+  useEffect(() => {
+    if (!conversationId) return;
+    const id = window.setInterval(
+      () => {
+        if (document.visibilityState !== "visible") return;
+        if (connected) void refreshNow();
+        else void syncNow();
+      },
+      connected ? 30_000 : 15_000
+    );
+    return () => window.clearInterval(id);
+  }, [connected, conversationId, refreshNow, syncNow]);
 
   useEffect(() => {
     if (!conversationId) return;
-    scheduleRead();
-    return () => {
-      if (readTimerRef.current !== null) window.clearTimeout(readTimerRef.current);
-      readTimerRef.current = null;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      scheduleRead();
+      if (connected) void refreshNow();
+      else void syncNow();
     };
-  }, [conversationId, scheduleRead]);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [connected, conversationId, refreshNow, scheduleRead, syncNow]);
 
+  // Expire a typing indicator if the stop event never arrives.
   useEffect(() => {
-    if (connected) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") void syncNow();
-    }, 15_000);
+      setTypingUsers((prev) => {
+        if (prev.size === 0) return prev;
+        const stamp = Date.now();
+        let changed = false;
+        const next = new Map(prev);
+        for (const [userId, entry] of next) {
+          if (stamp - entry.at > TYPING_TTL_MS) {
+            next.delete(userId);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1_000);
     return () => window.clearInterval(id);
-  }, [connected, syncNow]);
+  }, []);
+
+  /* ---------------------------------------------------------------------- */
+  /* Scrolling and older history                                            */
+  /* ---------------------------------------------------------------------- */
+
+  const scrollToBottom = useCallback((smooth = false) => {
+    const element = scrollRef.current;
+    if (!element) return;
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: smooth ? "smooth" : "auto",
+    });
+    nearBottomRef.current = true;
+  }, []);
 
   useEffect(() => {
-    const last = messages.at(-1);
-    if (last) latestIsoRef.current = last.createdAt;
-    scrollToBottom(true);
-  }, [messages, scrollToBottom]);
+    const element = scrollRef.current;
+    if (!element) return;
+    element.scrollTop = element.scrollHeight;
+    nearBottomRef.current = true;
+  }, [conversationId]);
 
   useEffect(() => {
-    return () => {
-      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    };
+    const total = messages.length + pending.length;
+    const previous = totalRef.current;
+    totalRef.current = total;
+    if (total <= previous) return;
+    if (Date.now() < prependGuardUntilRef.current) return;
+    const latest = messages.at(-1);
+    const own = pending.length > 0 || latest?.senderId === me.id;
+    if (own || nearBottomRef.current) scrollToBottom(true);
+  }, [me.id, messages, pending, scrollToBottom]);
+
+  const loadOlder = useCallback(async () => {
+    if (olderLoadingRef.current || !hasMoreRef.current) return;
+    const list = messagesRef.current;
+    const id = conversationRef.current;
+    if (list.length === 0 || !id) return;
+    const oldest = list[0];
+    olderLoadingRef.current = true;
+    setOlderLoading(true);
+    setOlderError(null);
+    const element = scrollRef.current;
+    const previousHeight = element?.scrollHeight ?? 0;
+    const previousTop = element?.scrollTop ?? 0;
+
+    try {
+      const result = await loadOlderDirectMessagesAction(id, {
+        createdAt: oldest.createdAt,
+        id: oldest.id,
+      });
+      if (!result.ok) {
+        setOlderError(result.error);
+        return;
+      }
+      loadedOlderRef.current = true;
+      hasMoreRef.current = result.hasMore;
+      setHasMore(result.hasMore);
+      const knownIds = new Set(messagesRef.current.map((item) => item.id));
+      const additions = result.messages.filter(
+        (item) => !knownIds.has(item.id)
+      );
+      if (additions.length > 0) {
+        prependGuardUntilRef.current = Date.now() + 250;
+        setMessages((prev) => {
+          const ids = new Set(prev.map((item) => item.id));
+          const fresh = additions.filter((item) => !ids.has(item.id));
+          return fresh.length > 0
+            ? sortDirectMessages([...prev, ...fresh])
+            : prev;
+        });
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const node = scrollRef.current;
+            if (!node) return;
+            node.scrollTop =
+              node.scrollHeight - previousHeight + previousTop;
+            scrollGateRef.current = Date.now() + 250;
+          });
+        });
+      }
+    } catch {
+      setOlderError("Could not load older messages.");
+    } finally {
+      olderLoadingRef.current = false;
+      setOlderLoading(false);
+      scrollGateRef.current = Math.max(
+        scrollGateRef.current,
+        Date.now() + 250
+      );
+    }
   }, []);
 
-  const clearImage = useCallback(() => {
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    previewRef.current = null;
-    setImageFile(null);
-    setImagePreview(null);
+  const handleScroll = useCallback(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const distance =
+      element.scrollHeight - element.scrollTop - element.clientHeight;
+    nearBottomRef.current = distance < 100;
+    if (olderError || !hasMoreRef.current) return;
+    if (
+      element.scrollTop < 120 &&
+      distance > 400 &&
+      Date.now() >= scrollGateRef.current
+    ) {
+      void loadOlder();
+    }
+  }, [loadOlder, olderError]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Composer state and actions                                             */
+  /* ---------------------------------------------------------------------- */
+
+  const clearAttachment = useCallback(() => {
+    setAttachment((prev) => {
+      if (prev?.previewUrl) revokeUrl(prev.previewUrl);
+      return null;
+    });
+    setAttachError(null);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [revokeUrl]);
+
+  const applyPickedFile = useCallback(
+    (kind: AttachFileKind, file: File, fromSheet: boolean) => {
+      const validation = validateDirectAttachment(kind, file);
+      if (!validation.ok) {
+        if (fromSheet) setAttachError(validation.error);
+        else setComposerError(validation.error);
+        return;
+      }
+      const previewUrl =
+        validation.kind === "pdf"
+          ? null
+          : trackUrl(URL.createObjectURL(validation.file));
+      const draft: DirectAttachmentDraft = {
+        kind: validation.kind,
+        file: validation.file,
+        mime: validation.mime,
+        filename: validation.filename,
+        previewUrl,
+        bytes: validation.file.size,
+      };
+      setAttachment((prev) => {
+        if (prev?.previewUrl) revokeUrl(prev.previewUrl);
+        return draft;
+      });
+      setComposerError(null);
+      if (fromSheet) {
+        setAttachError(null);
+        setAttachOpen(false);
+      }
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    [revokeUrl, trackUrl]
+  );
+
+  /** A GIF or sticker from the picker is a reference, not an upload. */
+  const handlePickGiphy = useCallback(
+    async (media: GiphyMedia) => {
+      if (!conversationRef.current) return;
+      setAttachError(null);
+      try {
+        const result = await sendDirectMessage({
+          conversationId: conversationRef.current,
+          body: "",
+          giphy: {
+            id: media.id,
+            url: media.url,
+            surface: media.surface,
+            width: media.width,
+            height: media.height,
+          },
+        });
+        if (!result.ok) {
+          setAttachError(result.error);
+          return;
+        }
+        setMessages((prev) => mergeDirectMessages(prev, [result.message]));
+        setAttachOpen(false);
+        setAttachError(null);
+        router.refresh();
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      } catch {
+        setAttachError("Could not send that GIF. Try again.");
+      }
+    },
+    [conversationRef, router, textareaRef],
+  );
+
+  const handlePickFile = useCallback(
+    (kind: AttachFileKind, file: File) => {
+      setAttachError(null);
+      applyPickedFile(kind, file, true);
+    },
+    [applyPickedFile]
+  );
+
+  const handlePasteImage = useCallback(
+    (file: File) => {
+      applyPickedFile(file.type === "image/gif" ? "gif" : "image", file, false);
+    },
+    [applyPickedFile]
+  );
+
+  const handleSheetEmoji = useCallback((emoji: string) => {
+    setText((prev) => (prev + emoji).slice(0, CHAT_MAX_BODY));
+    setComposerError(null);
+    setAttachError(null);
+    setAttachOpen(false);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
   }, []);
 
-  const pickImage = useCallback((file: File) => {
-    setError(null);
-    if (!isChatImageMime(file.type)) {
-      setError("Choose a JPEG, PNG, WebP, or GIF image.");
-      return;
-    }
-    if (file.size > CHAT_MAX_IMAGE_BYTES) {
-      setError("Images must be 5 MB or smaller.");
-      return;
-    }
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    const url = URL.createObjectURL(file);
-    previewRef.current = url;
-    setImageFile(file);
-    setImagePreview(url);
+  const openAttach = useCallback(() => {
+    if (editing || sendingRef.current) return;
+    setAttachError(null);
+    setAttachOpen(true);
+  }, [editing]);
+
+  const closeAttach = useCallback(() => {
+    setAttachOpen(false);
+    setAttachError(null);
   }, []);
+
+  const handleTextChange = useCallback(
+    (value: string) => {
+      setText(value);
+      if (composerError) setComposerError(null);
+      if (editing) return;
+      if (value.trim().length > 0) broadcastTyping();
+      else stopTyping();
+    },
+    [broadcastTyping, composerError, editing, stopTyping]
+  );
+
+  const startReply = useCallback(
+    (raw: ChatMessage) => {
+      if (raw.deletedAt) return;
+      setReplyTo(raw as DirectMessage);
+      if (editing) {
+        setEditing(null);
+        setText("");
+      }
+      setComposerError(null);
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+    [editing]
+  );
+
+  const cancelReply = useCallback(() => {
+    setReplyTo(null);
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
+
+  const startEdit = useCallback(
+    (raw: ChatMessage) => {
+      if (!raw.canEdit || raw.deletedAt || raw.kind !== "text") return;
+      const message = raw as DirectMessage;
+      setEditing(message);
+      setReplyTo(null);
+      setComposerError(null);
+      setText(message.body);
+      clearAttachment();
+    },
+    [clearAttachment]
+  );
+
+  const cancelEdit = useCallback(() => {
+    setEditing(null);
+    setText("");
+    setComposerError(null);
+  }, []);
+
+  const editLast = useCallback(() => {
+    const own = [...messagesRef.current]
+      .reverse()
+      .find(
+        (item) =>
+          item.senderId === meRef.current.id &&
+          item.canEdit &&
+          !item.deletedAt &&
+          item.kind === "text"
+      );
+    if (own) startEdit(own);
+  }, [startEdit]);
+
+  const handleEscape = useCallback(() => {
+    if (attachOpenRef.current) {
+      setAttachOpen(false);
+      setAttachError(null);
+      return;
+    }
+    if (lightbox) return;
+    if (editing) {
+      cancelEdit();
+      return;
+    }
+    if (replyTo) setReplyTo(null);
+  }, [cancelEdit, editing, lightbox, replyTo]);
 
   const handleSend = useCallback(async () => {
-    if (sending) return;
+    if (sendingRef.current) return;
     const body = text.trim();
-    if (!body && !imageFile) return;
-    if (body.length > CHAT_MAX_BODY) return;
 
+    if (editing) {
+      if (!body) return;
+      if (body.length > CHAT_MAX_BODY) {
+        setComposerError(
+          `Messages are limited to ${CHAT_MAX_BODY.toLocaleString()} characters.`
+        );
+        return;
+      }
+      stopTyping();
+      sendingRef.current = true;
+      setSending(true);
+      setComposerError(null);
+      try {
+        const result = await editChatMessage(editing.id, body);
+        if (!result.ok) {
+          setComposerError(result.error);
+          return;
+        }
+        const editedAt = result.editedAt ?? new Date().toISOString();
+        setMessages((prev) =>
+          prev.map((item) => {
+            if (item.id === editing.id) {
+              return { ...item, body, editedAt };
+            }
+            if (item.replyToId === editing.id && item.replyTo) {
+              return {
+                ...item,
+                replyTo: { ...item.replyTo, body, deleted: false },
+              };
+            }
+            return item;
+          })
+        );
+        setPinned((prev) =>
+          prev.map((item) =>
+            item.id === editing.id ? { ...item, body } : item
+          )
+        );
+        setEditing(null);
+        setText("");
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      } catch {
+        setComposerError("Could not save your edit. Try again.");
+      } finally {
+        sendingRef.current = false;
+        setSending(false);
+      }
+      return;
+    }
+
+    const staged = attachment;
+    const reply = replyTo;
+    if (!body && !staged) return;
+    if (body.length > CHAT_MAX_BODY) {
+      setComposerError(
+        `Messages are limited to ${CHAT_MAX_BODY.toLocaleString()} characters.`
+      );
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
-    setError(null);
+    setComposerError(null);
 
     let activeId = conversationRef.current;
     if (!activeId) {
-      const started = await startDirectConversation(peer.id);
-      if (!started.ok) {
-        setSending(false);
-        setError(started.error);
+      try {
+        const started = await startDirectConversation(peerRef.current.id);
+        if (!started.ok) {
+          setComposerError(started.error);
+          return;
+        }
+        activeId = started.conversationId;
+        conversationRef.current = activeId;
+        setConversationId(activeId);
+      } catch {
+        setComposerError("Could not start this conversation. Try again.");
         return;
+      } finally {
+        if (!activeId) {
+          sendingRef.current = false;
+          setSending(false);
+        }
       }
-      activeId = started.conversationId;
-      conversationRef.current = activeId;
-      setConversationId(activeId);
     }
+    if (!activeId) return;
 
-    const file = imageFile;
-    const preview = imagePreview;
     const tempId = `pending-${newId()}`;
+    const replyId = reply && !reply.deletedAt ? reply.id : null;
+    const originalText = text;
+    const pendingReply: DirectReplyPreview | null = reply
+      ? {
+          author: reply.senderId === me.id ? "You" : reply.senderName,
+          text: replySnippet(replyPreviewFromMessage(reply)),
+        }
+      : null;
 
     setPending((prev) => [
       ...prev,
-      { id: tempId, body, previewUrl: preview, createdAt: new Date().toISOString() },
+      {
+        id: tempId,
+        kind: staged?.kind ?? "text",
+        body,
+        createdAt: new Date().toISOString(),
+        previewUrl: staged?.previewUrl ?? null,
+        filename: staged?.filename ?? null,
+        bytes: staged?.bytes ?? null,
+        replyTo: pendingReply,
+      },
     ]);
     setText("");
-    setImageFile(null);
-    setImagePreview(null);
-    previewRef.current = null;
+    setReplyTo(null);
+    setAttachment(null);
+    stopTyping();
 
     let uploadedPath: string | null = null;
     try {
-      let attachment:
-        | { path: string; mime: string; bytes: number; width: number | null; height: number | null }
-        | null = null;
-
-      if (file) {
-        const size = await imageSize(file);
-        const path = `${activeId}/${me.id}/${newId()}.${chatImageExtension(
-          file.type as ChatImageMime
-        )}`;
-        const { error: uploadError } = await supabaseBrowser()
-          .storage.from("chat")
-          .upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
-        if (uploadError) throw new Error("Could not upload that image. Try again.");
+      let attachmentInput: DirectAttachmentInput | null = null;
+      if (staged) {
+        const ext =
+          staged.mime === "image/jpeg"
+            ? "jpg"
+            : staged.mime === "application/pdf"
+              ? "pdf"
+              : staged.mime.split("/")[1];
+        const path = `${activeId}/${me.id}/${newId()}.${ext}`;
+        const sb = supabaseBrowser();
+        const { error: uploadError } = await sb.storage
+          .from("chat")
+          .upload(path, staged.file, {
+            contentType: staged.mime,
+            cacheControl: "3600",
+            upsert: false,
+          });
+        if (uploadError) {
+          throw new Error(
+            directUploadErrorMessage(uploadError.message, staged.kind)
+          );
+        }
         uploadedPath = path;
-        attachment = {
+        let width: number | null = null;
+        let height: number | null = null;
+        if (staged.kind !== "pdf") {
+          const size = await imageSize(staged.file);
+          width = size.width;
+          height = size.height;
+        }
+        attachmentInput = {
+          kind: staged.kind,
           path,
-          mime: file.type,
-          bytes: file.size,
-          width: size.width,
-          height: size.height,
+          mime: staged.mime,
+          bytes: staged.bytes,
+          width,
+          height,
+          filename: staged.filename,
         };
       }
 
-      const result = await sendDirectMessage({ conversationId: activeId, body, attachment });
+      const result = await sendDirectMessage({
+        conversationId: activeId,
+        body,
+        replyToId: replyId,
+        attachment: attachmentInput,
+      });
       if (!result.ok) throw new Error(result.error);
 
-      if (preview) URL.revokeObjectURL(preview);
       setPending((prev) => prev.filter((item) => item.id !== tempId));
-      setMessages((prev) => mergeMessages(prev, [result.message]));
+      revokeUrl(staged?.previewUrl ?? null);
+      setMessages((prev) => mergeDirectMessages(prev, [result.message]));
       router.refresh();
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
     } catch (cause) {
       if (uploadedPath) {
-        void supabaseBrowser().storage.from("chat").remove([uploadedPath]);
+        void supabaseBrowser()
+          .storage.from("chat")
+          .remove([uploadedPath])
+          .catch(() => {});
       }
       setPending((prev) => prev.filter((item) => item.id !== tempId));
-      setText((current) => current || body);
-      if (file && preview) {
-        setImageFile(file);
-        setImagePreview(preview);
-        previewRef.current = preview;
-      }
-      setError(cause instanceof Error ? cause.message : "Could not send your message.");
+      setText((current) =>
+        current.trim().length > 0 ? current : originalText
+      );
+      setReplyTo((current) => current ?? reply);
+      if (staged) setAttachment((current) => current ?? staged);
+      setComposerError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "Could not send your message."
+      );
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
-  }, [imageFile, imagePreview, me.id, peer.id, router, sending, text]);
+  }, [attachment, editing, me.id, replyTo, revokeUrl, router, stopTyping, text]);
 
-  const lastOwnId = useMemo(
-    () =>
-      [...messages].reverse().find((item) => item.senderId === me.id && !item.deletedAt)?.id ?? null,
-    [me.id, messages]
+  /* ---------------------------------------------------------------------- */
+  /* Message actions                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  const handleReact = useCallback(
+    async (raw: ChatMessage, emoji: string) => {
+      if (raw.deletedAt) return;
+      const current = messagesRef.current.find((item) => item.id === raw.id);
+      if (!current) return;
+      const { id: meId, name: meName } = meRef.current;
+      const mine = current.reactions.some(
+        (group) =>
+          group.emoji === emoji &&
+          group.users.some((user) => user.id === meId)
+      );
+      const add = !mine;
+
+      busyMutationsRef.current += 1;
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === current.id
+            ? applyDirectReaction(item, meId, meName, emoji, add, meId)
+            : item
+        )
+      );
+
+      try {
+        const result = await toggleChatReaction(current.id, emoji);
+        if (!result.ok) {
+          setMessages((prev) =>
+            prev.map((item) =>
+              item.id === current.id
+                ? applyDirectReaction(item, meId, meName, emoji, !add, meId)
+                : item
+            )
+          );
+          showToast(result.error);
+          return;
+        }
+        if (result.added !== add) {
+          setMessages((prev) =>
+            prev.map((item) =>
+              item.id === current.id
+                ? applyDirectReaction(
+                    item,
+                    meId,
+                    meName,
+                    emoji,
+                    result.added,
+                    meId
+                  )
+                : item
+            )
+          );
+        }
+      } catch {
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === current.id
+              ? applyDirectReaction(item, meId, meName, emoji, !add, meId)
+              : item
+          )
+        );
+        showToast("Could not update that reaction. Try again.");
+      } finally {
+        busyMutationsRef.current = Math.max(0, busyMutationsRef.current - 1);
+      }
+    },
+    [showToast]
   );
 
-  const seen = useMemo(() => {
-    if (!lastOwnId || !peerReadAt) return false;
+  const handlePin = useCallback(
+    async (raw: ChatMessage) => {
+      if (raw.deletedAt) return;
+      const message = raw as DirectMessage;
+      const wasPinned = !!message.pinnedAt;
+      const optimisticAt = wasPinned ? null : new Date().toISOString();
+      const previousPinned = pinned;
+
+      busyMutationsRef.current += 1;
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === message.id
+            ? {
+                ...item,
+                pinnedAt: optimisticAt,
+                pinnedBy: wasPinned ? null : meRef.current.id,
+              }
+            : item
+        )
+      );
+      setPinned((prev) =>
+        wasPinned
+          ? prev.filter((item) => item.id !== message.id)
+          : [
+              directToPinned({ ...message, pinnedAt: optimisticAt }),
+              ...prev.filter((item) => item.id !== message.id),
+            ]
+      );
+
+      const rollback = () => {
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === message.id
+              ? {
+                  ...item,
+                  pinnedAt: message.pinnedAt,
+                  pinnedBy: message.pinnedBy,
+                }
+              : item
+          )
+        );
+        setPinned(previousPinned);
+      };
+
+      try {
+        const result = await pinChatMessage(message.id, !wasPinned);
+        if (!result.ok) {
+          rollback();
+          showToast(result.error);
+          return;
+        }
+        const finalPinnedAt = wasPinned
+          ? null
+          : (result.pinnedAt ?? optimisticAt);
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === message.id
+              ? {
+                  ...item,
+                  pinnedAt: finalPinnedAt,
+                  pinnedBy: wasPinned ? null : meRef.current.id,
+                }
+              : item
+          )
+        );
+        if (wasPinned) {
+          setPinned((prev) => prev.filter((item) => item.id !== message.id));
+        }
+      } catch {
+        rollback();
+        showToast("Could not update the pin. Try again.");
+      } finally {
+        busyMutationsRef.current = Math.max(0, busyMutationsRef.current - 1);
+      }
+    },
+    [pinned, showToast]
+  );
+
+  const handleDeleted = useCallback((id: string) => {
+    setMessages((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        if (item.id === id && !item.deletedAt) {
+          changed = true;
+          return directAsDeleted(item);
+        }
+        if (
+          item.replyToId === id &&
+          item.replyTo &&
+          !item.replyTo.deleted
+        ) {
+          changed = true;
+          return {
+            ...item,
+            replyTo: {
+              ...item.replyTo,
+              body: "",
+              hasImage: false,
+              deleted: true,
+              mediaMime: null,
+            },
+          };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+    setPinned((prev) =>
+      prev.some((item) => item.id === id)
+        ? prev.filter((item) => item.id !== id)
+        : prev
+    );
+    setLightbox((prev) => (prev?.id === id ? null : prev));
+  }, []);
+
+  const openLightbox = useCallback((message: ChatMessage) => {
+    if (!message.attachmentUrl || message.attachmentMime === "application/pdf") {
+      return;
+    }
+    setLightbox(message);
+  }, []);
+
+  const jumpToMessage = useCallback(
+    (messageId: string) => {
+      setPinnedOpen(false);
+      window.requestAnimationFrame(() => {
+        const node = document.getElementById(`message-${messageId}`);
+        if (node) {
+          node.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        showToast("That message isn’t in the loaded history yet.");
+      });
+    },
+    [showToast]
+  );
+
+  /* ---------------------------------------------------------------------- */
+  /* Derived values                                                         */
+  /* ---------------------------------------------------------------------- */
+
+  const typingNames = useMemo(
+    () =>
+      Array.from(typingUsers.values())
+        .map((entry) => entry.name)
+        .filter(Boolean),
+    [typingUsers]
+  );
+
+  const lastOwnId = useMemo(() => {
+    let best: DirectMessage | null = null;
+    for (const message of messages) {
+      if (message.senderId !== me.id || message.deletedAt) continue;
+      if (!best || Date.parse(message.createdAt) >= Date.parse(best.createdAt)) {
+        best = message;
+      }
+    }
+    return best?.id ?? null;
+  }, [me.id, messages]);
+
+  const seenLabel = useMemo(() => {
+    if (!lastOwnId || !peerReadAt) return null;
     const own = messages.find((item) => item.id === lastOwnId);
-    return own ? Date.parse(peerReadAt) >= Date.parse(own.createdAt) : false;
+    if (!own) return null;
+    return Date.parse(peerReadAt) >= Date.parse(own.createdAt) ? "Seen" : null;
   }, [lastOwnId, messages, peerReadAt]);
 
-  const canSend = (text.trim().length > 0 || !!imageFile) && !sending && text.length <= CHAT_MAX_BODY;
-  const profileHref = profilePath(peer.username);
+  const replyingToPreview = useMemo<DirectReplyPreview | null>(
+    () =>
+      replyTo
+        ? {
+            author: replyTo.senderId === me.id ? "You" : replyTo.senderName,
+            text: replySnippet(replyPreviewFromMessage(replyTo)),
+          }
+        : null,
+    [me.id, replyTo]
+  );
+
+  const unreadAfter = initialLastReadAt;
+  const timeline = useMemo(
+    () => buildTimeline(messages, me.id, unreadAfter),
+    [me.id, messages, unreadAfter]
+  );
+
+  const canSend =
+    !sending &&
+    text.length <= CHAT_MAX_BODY &&
+    (editing
+      ? text.trim().length > 0
+      : text.trim().length > 0 || !!attachment);
+
+  const profileHref = peer.username ? profilePath(peer.username) : null;
+  const statusLine = peer.username ? `@${peer.username}` : "Direct message";
 
   return (
     <div className="flex h-dvh flex-col bg-[#0F0F0F] text-[#f4f4f5]">
@@ -390,184 +1470,285 @@ export function DirectChat({
         <Link
           href="/messages"
           aria-label="Back to messages"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden />
         </Link>
         <Avatar name={peer.name} src={peer.avatarUrl} size={32} />
         <div className="min-w-0 flex-1">
           {profileHref ? (
-            <Link href={profileHref} className="block truncate text-sm font-semibold hover:underline">
+            <Link
+              href={profileHref}
+              className="block truncate text-sm font-semibold hover:underline"
+            >
               {peer.name}
             </Link>
           ) : (
             <p className="truncate text-sm font-semibold">{peer.name}</p>
           )}
-          <p className="truncate text-[11px] text-zinc-500">
-            {peer.username ? `@${peer.username}` : "Direct message"}
+          <p className="flex items-center gap-1.5 truncate text-[11px] text-zinc-500">
+            <span className="truncate">{statusLine}</span>
+            {peerOnline && (
+              <>
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"
+                  aria-hidden
+                />
+                <span className="shrink-0 text-emerald-400/90">Online</span>
+              </>
+            )}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setPinnedOpen((open) => !open)}
+          aria-label={
+            pinnedOpen ? "Hide pinned messages" : "Show pinned messages"
+          }
+          aria-pressed={pinnedOpen}
+          title="Pinned messages"
+          className={cn(
+            "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+            pinnedOpen && "bg-white/[0.08] text-white"
+          )}
+        >
+          <Pin className="h-[18px] w-[18px]" aria-hidden />
+          {pinned.length > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[9px] font-bold tabular-nums text-black">
+              {pinned.length > 9 ? "9+" : pinned.length}
+            </span>
+          )}
+        </button>
       </header>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-1.5">
-          {messages.length === 0 && pending.length === 0 && (
-            <div className="flex min-h-[45dvh] flex-col items-center justify-center px-6 text-center">
-              <Avatar name={peer.name} src={peer.avatarUrl} size={56} />
-              <p className="mt-4 text-sm font-medium text-zinc-200">{peer.name}</p>
-              <p className="mt-1 max-w-xs text-xs text-zinc-500">
-                This is the start of your private conversation. Only the two of you can read it.
-              </p>
-            </div>
-          )}
+      {pinnedOpen && (
+        <PinnedPanel
+          pinned={pinned}
+          onClose={() => setPinnedOpen(false)}
+          onJump={jumpToMessage}
+          emptyHint="No pinned messages yet. Pin a message from its action menu and it will stay here."
+        />
+      )}
 
-          {messages.map((message, index) => {
-            const mine = message.senderId === me.id;
-            const day = chatDayLabel(message.createdAt);
-            const previous = messages[index - 1];
-            const showDay = !previous || chatDayLabel(previous.createdAt) !== day;
-
-            return (
-              <div key={message.id}>
-                {showDay && (
-                  <p className="my-3 text-center text-[11px] font-medium text-zinc-500">{day}</p>
-                )}
-                <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                  <div
-                    className={cn(
-                      "max-w-[82%] rounded-2xl px-3.5 py-2 text-sm sm:max-w-[70%]",
-                      mine
-                        ? "rounded-br-md bg-[#f4f4f5] text-black"
-                        : "rounded-bl-md border border-white/[0.08] bg-[#171717] text-zinc-100"
-                    )}
-                  >
-                    {message.deletedAt ? (
-                      <p className="italic text-zinc-500">This message was removed.</p>
-                    ) : (
-                      <>
-                        {message.attachmentUrl && (
-                          <a
-                            href={message.attachmentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mb-1.5 block overflow-hidden rounded-xl"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={message.attachmentUrl}
-                              alt="Shared image"
-                              width={message.attachmentWidth ?? undefined}
-                              height={message.attachmentHeight ?? undefined}
-                              className="max-h-80 w-auto max-w-full object-contain"
-                            />
-                          </a>
-                        )}
-                        {message.body && <p className="whitespace-pre-wrap break-words">{message.body}</p>}
-                      </>
-                    )}
-                    <p
-                      title={chatFullTime(message.createdAt)}
-                      className={cn(
-                        "mt-0.5 text-right text-[10px] tabular-nums",
-                        mine ? "text-black/50" : "text-zinc-500"
-                      )}
-                    >
-                      {chatMessageTime(message.createdAt)}
-                      {message.editedAt ? " · edited" : ""}
-                    </p>
-                  </div>
-                </div>
-                {mine && message.id === lastOwnId && seen && (
-                  <p className="mt-0.5 pr-1 text-right text-[10px] text-zinc-500">Seen</p>
-                )}
-              </div>
-            );
-          })}
-
-          {pending.map((item) => (
-            <div key={item.id} className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-md bg-[#f4f4f5]/70 px-3.5 py-2 text-sm text-black sm:max-w-[70%]">
-                {item.previewUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.previewUrl} alt="" className="mb-1.5 max-h-80 rounded-xl object-contain" />
-                )}
-                {item.body && <p className="whitespace-pre-wrap break-words">{item.body}</p>}
-                <p className="mt-0.5 text-right text-[10px] text-black/40">Sending…</p>
-              </div>
-            </div>
-          ))}
-
-        </div>
-      </div>
-
-      <div className="shrink-0 border-t border-[#1E1E1E] bg-[#0F0F0F] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6">
-        <div className="mx-auto w-full max-w-2xl">
-          {error && (
-            <p role="alert" className="mb-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
-              {error}
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-4 sm:px-6"
+      >
+        <div className="mx-auto flex w-full max-w-2xl flex-col">
+          {olderLoading && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-center justify-center gap-2 py-2 text-[11px] text-zinc-500"
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              Loading older messages…
             </p>
           )}
-
-          {imagePreview && (
-            <div className="relative mb-2 inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imagePreview} alt="Selected image" className="h-20 rounded-lg object-cover" />
+          {olderError && (
+            <div
+              role="alert"
+              className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-red-500/20 bg-red-500/[0.06] px-2.5 py-1.5 text-[11px] text-red-300"
+            >
+              <span>{olderError}</span>
               <button
                 type="button"
-                onClick={clearImage}
-                aria-label="Remove image"
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-[#333] bg-[#1c1c1c] text-zinc-300"
+                onClick={() => {
+                  setOlderError(null);
+                  void loadOlder();
+                }}
+                className="shrink-0 font-medium text-red-200 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                Try again
+              </button>
+            </div>
+          )}
+          {hasMore && messages.length > 0 && !olderLoading && !olderError && (
+            <div className="flex justify-center pb-1 pt-1">
+              <button
+                type="button"
+                onClick={() => void loadOlder()}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                Load older messages
               </button>
             </div>
           )}
 
-          <div className="flex items-end gap-2 rounded-2xl border border-[#262626] bg-[#141414] px-2 py-1.5">
-            <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.06] hover:text-white">
-              <ImagePlus className="h-5 w-5" aria-hidden />
-              <span className="sr-only">Attach an image</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                className="sr-only"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) pickImage(file);
-                  event.target.value = "";
-                }}
+          {messages.length === 0 && pending.length === 0 && (
+            <div className="flex min-h-[45dvh] flex-col items-center justify-center px-6 text-center">
+              <Avatar name={peer.name} src={peer.avatarUrl} size={56} />
+              <p className="mt-4 text-sm font-medium text-zinc-200">
+                {peer.name}
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-zinc-500">
+                This is the start of your private conversation. Only the two of
+                you can read it.
+              </p>
+            </div>
+          )}
+
+          {timeline.map((entry) => {
+            if (entry.kind === "day") {
+              return (
+                <div
+                  key={entry.key}
+                  className="my-3 flex items-center gap-3"
+                >
+                  <span className="h-px flex-1 bg-white/[0.06]" aria-hidden />
+                  <span className="text-[11px] font-medium text-zinc-500">
+                    {entry.label}
+                  </span>
+                  <span className="h-px flex-1 bg-white/[0.06]" aria-hidden />
+                </div>
+              );
+            }
+            if (entry.kind === "unread") {
+              return (
+                <div
+                  key={entry.key}
+                  className="my-3 flex items-center gap-3"
+                >
+                  <span className="h-px flex-1 bg-white/15" aria-hidden />
+                  <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
+                    New
+                  </span>
+                  <span className="h-px flex-1 bg-white/15" aria-hidden />
+                </div>
+              );
+            }
+            return (
+              <MessageGroup
+                key={entry.key}
+                cluster={entry.cluster}
+                highlight=""
+                lastOwnId={lastOwnId}
+                seenLabel={seenLabel}
+                isLeader
+                onOpenImage={openLightbox}
+                onDeleted={handleDeleted}
+                onReply={startReply}
+                onEdit={startEdit}
+                onReact={handleReact}
+                onPin={handlePin}
+                onJumpTo={jumpToMessage}
               />
-            </label>
-            <textarea
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                if (error) setError(null);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  if (canSend) void handleSend();
-                }
-              }}
-              rows={1}
-              placeholder={`Message ${peer.name}`}
-              aria-label={`Message ${peer.name}`}
-              className="max-h-32 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
-            />
-            <button
-              type="button"
-              onClick={() => void handleSend()}
-              disabled={!canSend}
-              aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity disabled:opacity-40"
-            >
-              <ArrowUp className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-          <p className="mt-1 text-right text-[10px] text-zinc-600">Enter sends · Shift+Enter new line</p>
+            );
+          })}
+
+          {pending.map((item) => (
+            <div key={item.id} className="mt-4 flex justify-end">
+              <div className="flex max-w-[85%] flex-col items-end gap-1 sm:max-w-[75%]">
+                <div
+                  className={cn(
+                    "w-fit max-w-full overflow-hidden rounded-2xl rounded-br-md bg-[#F4F4F5]/85 text-[#09090B]",
+                    item.kind === "text" ? "px-3.5 py-2.5" : "p-1.5"
+                  )}
+                >
+                  {item.replyTo && (
+                    <div className="mb-1.5 rounded-md border-l-2 border-black/30 bg-black/[0.06] px-2 py-1 text-left">
+                      <p className="truncate text-[11px] font-semibold leading-4 text-black/75">
+                        {item.replyTo.author}
+                      </p>
+                      <p className="truncate text-[11px] leading-4 text-black/60">
+                        {item.replyTo.text}
+                      </p>
+                    </div>
+                  )}
+                  {item.kind === "pdf" ? (
+                    <div className="flex w-[240px] max-w-full items-center gap-2.5 rounded-xl bg-[#151515] px-3 py-2.5 text-white">
+                      <FileText
+                        className="h-4 w-4 shrink-0 text-zinc-300"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium">
+                          {item.filename ?? "Document.pdf"}
+                        </span>
+                        <span className="block text-[10px] text-zinc-400">
+                          PDF
+                          {typeof item.bytes === "number"
+                            ? ` · ${formatBytes(item.bytes)}`
+                            : ""}
+                        </span>
+                      </span>
+                    </div>
+                  ) : item.previewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.previewUrl}
+                      alt=""
+                      className="block max-h-80 max-w-full rounded-xl object-contain"
+                    />
+                  ) : null}
+                  {item.kind !== "text" && item.body && (
+                    <p className="whitespace-pre-wrap break-words px-1.5 pb-1 pt-1.5 text-sm">
+                      {item.body}
+                    </p>
+                  )}
+                  {item.kind === "text" && item.body && (
+                    <p className="whitespace-pre-wrap break-words text-sm">
+                      {item.body}
+                    </p>
+                  )}
+                </div>
+                <p className="pr-1 text-[10px] text-zinc-500">Sending…</p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
+
+      <DirectComposer
+        peerName={peer.name}
+        text={text}
+        onTextChange={handleTextChange}
+        textareaRef={textareaRef}
+        onSend={() => void handleSend()}
+        sending={sending}
+        canSend={canSend}
+        editing={!!editing}
+        onCancelEdit={cancelEdit}
+        replyingTo={replyingToPreview}
+        onCancelReply={cancelReply}
+        typingNames={typingNames}
+        error={composerError}
+        attachment={attachment}
+        onOpenAttach={openAttach}
+        onClearAttachment={clearAttachment}
+        onEscape={handleEscape}
+        onEditLast={editLast}
+        onStopTyping={stopTyping}
+        onPasteImage={handlePasteImage}
+      />
+
+      {attachOpen && (
+        <AttachSheet
+          onClose={closeAttach}
+          onPickFile={handlePickFile}
+          onPickGiphy={handlePickGiphy}
+          onEmoji={handleSheetEmoji}
+          busyLabel={null}
+          error={attachError}
+          pdfHint="PDF up to 10 MB. Only the two of you can open it."
+        />
+      )}
+
+      {toast && (
+        <div
+          key={toast.key}
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-28 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 truncate rounded-full border border-white/10 bg-[#1f1f1f] px-4 py-2 text-xs font-medium text-white shadow-2xl"
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {lightbox && (
+        <ImageLightbox message={lightbox} onClose={() => setLightbox(null)} />
+      )}
     </div>
   );
 }

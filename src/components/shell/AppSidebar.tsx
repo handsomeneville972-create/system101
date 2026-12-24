@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { ArrowUpRight, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { NAV_LINKS, WORK_NAV, type NavItem } from "@/lib/nav";
+import { NAV_LINKS, type NavItem } from "@/lib/nav";
+import { OctIcon } from "@/components/shell/oct-icon";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { useSidebar } from "@/components/shell/sidebar-context";
@@ -34,30 +35,39 @@ function SidebarLink({
   const isMail = item.href.startsWith("mailto:");
   const isExternal = item.external === true || item.href.startsWith("http");
   const className = cn(
-    "group flex h-9 items-center gap-3 overflow-hidden rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+    "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition",
     active
-      ? "bg-white/10 text-white"
-      : "text-zinc-300 hover:bg-white/[0.06] hover:text-white",
-    collapsed && "md:gap-0",
+      ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
+      : "text-zinc-200 hover:bg-[var(--surface-3)]",
+    collapsed &&
+      "rail-tile md:mx-0 md:h-[54px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+    collapsed && !active && "md:text-zinc-200 md:hover:text-white",
+    collapsed && active && "md:text-[var(--accent)] md:shadow-none",
   );
   const title = collapsed ? item.label : undefined;
+  const activeAttr = active && collapsed ? "true" : undefined;
   const content = (
     <>
-      <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
-      <span
-        className={cn(
-          "truncate whitespace-nowrap transition-opacity duration-150",
-          collapsed && "md:w-0 md:opacity-0",
-        )}
-      >
+      {collapsed && active ? (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 z-10 hidden h-9 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)] md:block"
+        />
+      ) : null}
+      <OctIcon size={34} light={active} className={collapsed ? "md:hidden" : undefined}>
+        <Icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
+      </OctIcon>
+      {collapsed ? (
+        <OctIcon size={46} accent={active} className="hidden md:inline-flex">
+          <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden />
+        </OctIcon>
+      ) : null}
+      <span className={cn("truncate whitespace-nowrap", collapsed && "md:hidden")}>
         {item.label}
       </span>
       {isExternal ? (
         <ArrowUpRight
-          className={cn(
-            "ml-auto h-3.5 w-3.5 shrink-0 text-zinc-500",
-            collapsed && "md:hidden",
-          )}
+          className={cn("ml-auto h-3.5 w-3.5 shrink-0 opacity-70", collapsed && "md:hidden")}
           aria-hidden
         />
       ) : null}
@@ -71,6 +81,7 @@ function SidebarLink({
         target="_blank"
         rel="noreferrer"
         title={title}
+        data-active={activeAttr}
         className={className}
       >
         {content}
@@ -80,7 +91,7 @@ function SidebarLink({
 
   if (isMail) {
     return (
-      <a href={item.href} title={title} className={className}>
+      <a href={item.href} title={title} data-active={activeAttr} className={className}>
         {content}
       </a>
     );
@@ -91,6 +102,7 @@ function SidebarLink({
       href={item.href}
       title={title}
       aria-current={active ? "page" : undefined}
+      data-active={activeAttr}
       className={className}
     >
       {content}
@@ -117,15 +129,8 @@ function SidebarSection({
 }) {
   return (
     <section className={cn(divider && "mt-2 border-t border-white/[0.06] pt-2")}>
-      <h2
-        className={cn(
-          "h-6 overflow-hidden px-2.5 pb-1 text-[11px] font-medium uppercase tracking-widest text-zinc-400 transition-all duration-200",
-          collapsed && "md:h-0 md:pb-0 md:opacity-0",
-        )}
-      >
-        {title}
-      </h2>
-      <ul className="space-y-0.5">
+      <h2 className="sr-only">{title}</h2>
+      <ul className="space-y-1">
         {links.map((item) => {
           const inert =
             item.external === true ||
@@ -284,20 +289,13 @@ export function AppSidebar({
           </button>
         </div>
 
-        <div className="sidebar-scroll flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-1.5 py-2">
+        <div className="sidebar-scroll flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-1.5 py-2 data-[collapsed=true]:md:px-0">
           <nav aria-label="Primary" className="shrink-0">
             <SidebarSection
               title="Explore"
               links={NAV_LINKS}
               pathname={pathname}
               collapsed={collapsed}
-            />
-            <SidebarSection
-              title="Your work"
-              links={WORK_NAV}
-              pathname={pathname}
-              collapsed={collapsed}
-              divider
               messages={messages}
               inbox={inbox}
             />

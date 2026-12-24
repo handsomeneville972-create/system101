@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { getUser } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
+import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
+import type { GiphyPickInput } from "@/lib/giphy-types";
 import { CHAT_MAX_BODY, CHAT_MAX_IMAGE_BYTES, isChatImageMime, type ChatImageMime } from "@/lib/chat";
 import { SUGGY_RULES } from "@/lib/suggy";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -147,7 +149,12 @@ export type SendGroupMessageInput = {
   body: string;
   replyToId?: string | null;
   attachment?: GroupAttachmentInput | null;
+  /** A GIF or sticker chosen in the GIPHY picker. Nothing is uploaded. */
+  giphy?: GiphyPickInput | null;
 };
+
+/** Nominal byte value: GIPHY does not report a file size and Storage is not used. */
+const GIPHY_NOMINAL_BYTES = 1024;
 
 export type SendGroupMessageResult =
   | { ok: true; message: GroupChatMessage }
@@ -248,7 +255,13 @@ export async function sendGroupMessage(
   }
 
   const attachment = input.attachment ?? null;
-  if (!body && !attachment) return { ok: false, error: "Write something or attach a file." };
+  const giphy = input.giphy ?? null;
+  if (!body && !attachment && !giphy) {
+    return { ok: false, error: "Write something or attach a file." };
+  }
+  if (giphy && (!giphy.id || !isGiphyMediaUrl(giphy.url))) {
+    return { ok: false, error: "That GIF is not valid." };
+  }
 
   const accessResult = await memberAccess(input.slug);
   if (!accessResult.ok) return { ok: false, error: accessResult.error };
@@ -257,7 +270,10 @@ export async function sendGroupMessage(
 
   let kind: GroupChatMessage["kind"] = "text";
   let meta: Record<string, unknown> = {};
-  if (attachment) {
+  if (giphy) {
+    kind = "gif";
+    meta = { giphy: { provider: "giphy", id: giphy.id, surface: giphy.surface } };
+  } else if (attachment) {
     // PDF and GIF need the typed-message migration; retry without kind if it
     // has not been applied and the base schema can carry the upload.
     let allowPdf = true;
@@ -310,11 +326,15 @@ export async function sendGroupMessage(
     sender_id: user.id,
     body,
     reply_to_id: replyToId,
-    attachment_path: attachment?.path ?? null,
-    attachment_mime: (attachment?.mime as ChatImageMime | "application/pdf" | undefined) ?? null,
-    attachment_bytes: attachment?.bytes ?? null,
-    attachment_width: attachment?.width ?? null,
-    attachment_height: attachment?.height ?? null,
+    attachment_path: giphy?.url ?? attachment?.path ?? null,
+    attachment_mime: giphy
+      ? giphy.url.toLowerCase().includes(".webp")
+        ? "image/webp"
+        : "image/gif"
+      : ((attachment?.mime as ChatImageMime | "application/pdf" | undefined) ?? null),
+    attachment_bytes: giphy ? GIPHY_NOMINAL_BYTES : (attachment?.bytes ?? null),
+    attachment_width: giphy ? (giphy.width ?? null) : (attachment?.width ?? null),
+    attachment_height: giphy ? (giphy.height ?? null) : (attachment?.height ?? null),
   };
 
   const selectColumns =
@@ -383,9 +403,9 @@ export async function sendGroupMessage(
             .eq("id", replyTarget.sender_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
-      row.attachment_path
+      row.attachment_path && !isExternalChatMedia(row.attachment_path as string)
         ? admin.storage.from("chat").createSignedUrl(row.attachment_path as string, 3600)
-        : Promise.resolve({ data: null }),
+        : Promise.resolve({ data: isExternalChatMedia(row.attachment_path as string) ? { signedUrl: row.attachment_path as string } : null }),
       sb
         .from("profiles")
         .select("avatar_url")

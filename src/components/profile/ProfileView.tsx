@@ -1,80 +1,212 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, LayoutGrid, Users } from "lucide-react";
+import { ArrowRight, BarChart3, BookOpen, LayoutGrid, Users } from "lucide-react";
 import { EbookCard } from "@/components/ebooku/EbookCard";
+import { NetworkButton } from "@/components/findem/network-button";
+import { MessageButton } from "@/components/network/message-button";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/ui/share-button";
-import { ctr, type analyticsFor } from "@/lib/data/analytics";
 import type { PublicProfile } from "@/lib/data/profiles";
 import { profilePath } from "@/lib/urls";
-
-type Analytics = Awaited<ReturnType<typeof analyticsFor>> | null;
+import { cn } from "@/lib/cn";
 
 export function profileName(profile: { display_name: string | null; username: string }) {
   return profile.display_name ?? (profile.username ? `@${profile.username}` : "Member");
 }
 
-function joined(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+/** Honeycomb motif from the export's profile banner. */
+function Honeycomb({ className = "" }: { className?: string }) {
+  return (
+    <div className={cn("honeycomb pointer-events-none absolute", className)} aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <span
+          key={i}
+          className="oct absolute border border-white/10 bg-white/[0.025]"
+          style={{
+            width: 54,
+            height: 54,
+            left: ((i % 4) * 46) + (((Math.floor(i / 4) % 2) * 23) as number),
+            top: Math.floor(i / 4) * 42,
+            opacity: 1 - i * 0.07,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
+
+/** Two silver spider webs drawn over the banner. */
+function BannerWeb({ overImage = false }: { overImage?: boolean }) {
+  const web = (cx: number, cy: number, maxR: number, key: string) => {
+    const spokes = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
+    const pt = (r: number, a: number) => `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
+    return (
+      <g key={key}>
+        {[1, 0.78, 0.56, 0.36, 0.18].map((f) => (
+          <polygon
+            key={f}
+            points={spokes.map((a) => pt(maxR * f, a)).join(" ")}
+            fill="none"
+            stroke="rgba(232,232,238,.6)"
+            strokeWidth="1.3"
+          />
+        ))}
+        {spokes.map((a, i) => (
+          <line
+            key={i}
+            x1={cx}
+            y1={cy}
+            x2={cx + maxR * Math.cos(a)}
+            y2={cy + maxR * Math.sin(a)}
+            stroke="rgba(232,232,238,.55)"
+            strokeWidth="1.2"
+          />
+        ))}
+        <circle cx={cx} cy={cy} r="3" fill="rgba(244,244,246,.8)" />
+      </g>
+    );
+  };
+
+  return (
+    <svg
+      viewBox="0 0 800 280"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      style={{ opacity: overImage ? 0.3 : 0.5 }}
+    >
+      {web(712, -24, 300, "main")}
+      {web(52, 306, 170, "corner")}
+    </svg>
+  );
+}
+
+/** Banner: charcoal gradient, honeycomb plates, silver webs, faded bottom. */
+function ProfileBanner({
+  imageUrl,
+  children,
+  className = "h-[200px] sm:h-[260px]",
+}: {
+  imageUrl?: string | null;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#26262e] via-[#141416] to-black",
+        className,
+      )}
+    >
+      {imageUrl ? (
+        // Signed Supabase URLs are short-lived, so next/image is not a fit.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <>
+          <Honeycomb className="-right-6 -top-4 opacity-80" />
+          <Honeycomb className="left-[38%] top-8 opacity-40" />
+          <Honeycomb className="bottom-2 left-6 opacity-30" />
+        </>
+      )}
+      <BannerWeb overImage={!!imageUrl} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent"
+      />
+      {children}
+    </div>
+  );
+}
+
+const LINK_PILL =
+  "inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-4 py-2.5 text-[14px] font-bold text-[var(--text)] transition hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
 
 export function ProfileView({
   profile,
   isOwn,
-  analytics,
+  networked = false,
 }: {
   profile: PublicProfile;
   isOwn: boolean;
-  analytics: Analytics;
+  /** True when the signed-in member is networked with this profile. */
+  networked?: boolean;
 }) {
   const name = profileName(profile);
   const path = profilePath(profile.username);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <div className="flex items-start gap-5">
-        <Avatar
-          name={profile.display_name}
-          src={profile.avatar_url}
-          alt={name}
-          loading="eager"
-          size="2xl"
-        />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold">{name}</h1>
-          {profile.username && (
-            <p className="mt-0.5 text-sm text-zinc-500">@{profile.username}</p>
-          )}
-          <p className="mt-1 text-sm text-zinc-400">
-            {profile.interest_label ?? "No interest set"}
-          </p>
-          <p className="mt-1 text-xs text-zinc-500">Member since {joined(profile.created_at)}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {isOwn && (
-              <Link
-                href="/settings"
-                className="btn-pill inline-block border hairline px-4 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
-              >
-                Edit profile
+    <div className="mx-auto w-full max-w-3xl px-2 py-4 sm:px-4 sm:py-6">
+      <section className="relative">
+        <ProfileBanner />
+
+        <div className="relative z-10 px-2 pb-2 sm:px-4">
+          <div className="-mt-12 flex items-end gap-3 sm:-mt-14">
+            <Avatar
+              name={profile.display_name}
+              src={profile.avatar_url}
+              alt={name}
+              loading="eager"
+              size={104}
+              className="shrink-0"
+            />
+            <div className="relative ml-auto flex flex-wrap items-center justify-end gap-2 pb-1">
+              {!isOwn && (
+                <>
+                  <NetworkButton personId={profile.id} name={name} initial={networked} />
+                  <MessageButton personId={profile.id} username={profile.username} name={name} />
+                </>
+              )}
+              {isOwn && (
+                <Link
+                  href="/settings"
+                  className="inline-flex items-center rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-black transition hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                >
+                  Edit profile
+                </Link>
+              )}
+              <Link href="/dashboard" className={LINK_PILL} aria-label="Dashboard">
+                <span className="relative inline-flex h-7 w-7 items-center justify-center">
+                  <span className="oct oct-frame absolute inset-0 bg-gradient-to-br from-zinc-300 via-zinc-600 to-zinc-800" />
+                  <span className="oct absolute bg-[#17171a]" style={{ inset: 1.5 }} />
+                  <BarChart3 size={15} className="relative z-10" aria-hidden />
+                </span>
+                <span>Dashboard</span>
               </Link>
+            </div>
+          </div>
+
+          <h1 className="mt-5 text-[34px] font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-[42px]">
+            {name}
+          </h1>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {profile.username && (
+              <p className="text-[15px] font-semibold text-[var(--silver)]">@{profile.username}</p>
             )}
+            <span className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-3 py-1 text-[12px] font-bold text-zinc-100">
+              {profile.interest_label ?? "No interest set"}
+            </span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             {path ? <ShareButton path={path} title={name} label="Share profile" /> : null}
           </div>
         </div>
-      </div>
+      </section>
 
       {(profile.bio || profile.goals) && (
         <div className="card mt-6 space-y-4 p-6">
           {profile.bio && (
             <div>
               <h2 className="text-sm font-medium">Bio</h2>
-              <p className="mt-1 whitespace-pre-line text-sm text-zinc-400">{profile.bio}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-[var(--silver)]">{profile.bio}</p>
             </div>
           )}
           {profile.goals && (
             <div>
               <h2 className="text-sm font-medium">Goals</h2>
-              <p className="mt-1 whitespace-pre-line text-sm text-zinc-400">{profile.goals}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-[var(--silver)]">{profile.goals}</p>
             </div>
           )}
         </div>
@@ -85,7 +217,7 @@ export function ProfileView({
           <Users size={15} /> Groups
         </h2>
         {profile.groups.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">No groups yet.</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">No groups yet.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {profile.groups.map((g) => (
@@ -95,7 +227,7 @@ export function ProfileView({
                   className="flex items-center justify-between text-sm hover:text-white"
                 >
                   <span>{g.name}</span>
-                  <span className="text-xs text-zinc-500">{g.active ? "active" : "forming"}</span>
+                  <span className="text-xs text-[var(--muted)]">{g.active ? "active" : "forming"}</span>
                 </Link>
               </li>
             ))}
@@ -109,15 +241,15 @@ export function ProfileView({
             <LayoutGrid size={15} /> Apps
           </h2>
           <Link
-            href={isOwn ? "/dashboard/apps" : "/apps"}
-            className="text-xs text-zinc-500 hover:text-zinc-300"
+            href={isOwn ? "/dashboard" : "/apps"}
+            className="text-xs text-[var(--muted)] hover:text-zinc-200"
           >
-            {isOwn ? "Analytics" : "All apps"}
+            {isOwn ? "Dashboard" : "All apps"}
           </Link>
         </div>
 
         {profile.apps.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-[var(--muted)]">
             {isOwn ? "No published apps yet." : "No published apps."}
           </p>
         ) : (
@@ -126,9 +258,9 @@ export function ProfileView({
               <li key={app.id}>
                 <Link
                   href={`/apps/${app.slug ?? app.id}`}
-                  className="-mx-2 flex items-center gap-3 rounded-md p-2 hover:bg-white/[0.03]"
+                  className="hover-row -mx-2 flex items-center gap-3 p-2"
                 >
-                  <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border hairline bg-white/5">
+                  <span className="oct relative h-9 w-9 shrink-0 overflow-hidden bg-white/5">
                     {app.icon_url ? (
                       <Image
                         src={app.icon_url}
@@ -139,19 +271,15 @@ export function ProfileView({
                         className="object-cover"
                       />
                     ) : (
-                      <span className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
+                      <span className="flex h-full w-full items-center justify-center text-xs text-[var(--muted)]">
                         {app.title.charAt(0).toUpperCase()}
                       </span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-zinc-200">
-                      {app.title}
-                    </span>
+                    <span className="block truncate text-sm text-zinc-200">{app.title}</span>
                     {app.tagline && (
-                      <span className="block truncate text-xs text-zinc-500">
-                        {app.tagline}
-                      </span>
+                      <span className="block truncate text-xs text-[var(--muted)]">{app.tagline}</span>
                     )}
                   </span>
                   <ArrowRight size={14} className="text-zinc-600" aria-hidden />
@@ -164,42 +292,13 @@ export function ProfileView({
         {isOwn && (
           <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
             {profile.apps.length === 0 && (
-              <Link href="/apps/publish" className="text-zinc-400 hover:text-white">
+              <Link href="/apps/publish" className="text-[var(--silver)] hover:text-white">
                 Share your app
               </Link>
             )}
-            <Link href="/dashboard/apps" className="text-zinc-400 hover:text-white">
+            <Link href="/dashboard/apps" className="text-[var(--silver)] hover:text-white">
               Manage listings
             </Link>
-          </div>
-        )}
-
-        {isOwn && analytics && (
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t hairline pt-4">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                Views 30d
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                {analytics.totals.views.toLocaleString("en-US")}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                Clicks 30d
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                {analytics.totals.clicks.toLocaleString("en-US")}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                CTR 30d
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                {ctr(analytics.totals.clicks, analytics.totals.views).toFixed(1)}%
-              </p>
-            </div>
           </div>
         )}
       </div>
@@ -209,7 +308,7 @@ export function ProfileView({
           <BookOpen size={15} /> Books
         </h2>
         {profile.ebooks.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500">No published books.</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">No published books.</p>
         ) : (
           <div className="mt-4 grid gap-3">
             {profile.ebooks.map((b) => (

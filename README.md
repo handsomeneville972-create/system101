@@ -33,6 +33,31 @@ Sign-in and sign-up live at `/auth/sign-in` and `/auth/sign-up` and are
 `noindex`. Product areas use the sidebar shell under `(app)`. Protected routes
 redirect to `/auth/sign-in?next=…` from `src/proxy.ts`.
 
+## Design layer
+
+The visual language comes from the De'System Home export and lives in
+`src/app/globals.css` under "De'System Home design layer": tokens (`--bg`,
+`--surface*`, `--line*`, `--silver`, `--muted`, `--green`, bubbles), the octagon
+tile (`.rail-tile`), the octagon clip (`.oct`), the card, the composer bar, the
+hover motion system and the Network button.
+
+`src/components/shell/oct-icon.tsx` draws the octagon icon frame used by the
+sidebar rail and the profile buttons. The rail shows octagon tiles when it is
+collapsed on a desktop screen; the mobile drawer keeps the labelled pills.
+
+## Profile dashboard
+
+The sidebar holds the product areas only. A member's apps and earnings live in
+their dashboard, opened from the profile (`/@username` → **Dashboard**) or from
+the account menu at the bottom of the sidebar.
+
+- `/dashboard` — apps and earnings summary for the signed-in member
+- `/dashboard/apps` — full app analytics
+- `/dashboard/earnings` — sales and payouts
+
+All three are protected by `src/proxy.ts`. Data comes from `analyticsFor()` in
+`src/lib/data/analytics.ts` and `sellerEarnings()` in `src/lib/data/earnings.ts`.
+
 SEO resources: `/robots.txt` (`src/app/robots.ts`), `/sitemap.xml`
 (`src/app/sitemap.ts`), `/llms.txt` and `/llms-full.txt` (route handlers in
 `src/app/llms*.txt/route.ts`, plain text for AI agents). One JSON-LD `@graph`

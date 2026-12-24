@@ -2,32 +2,43 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
+import { ChevronsDown, ChevronsUp } from "lucide-react";
 import type { GroupSignal } from "@/lib/data/suggy";
 import { voteSuggy, type FormState } from "@/lib/actions/suggy";
 
 const initial: FormState = {};
 
-function VoteButtons() {
+function VoteButtons({ myVote }: { myVote: boolean | null }) {
   const { pending } = useFormStatus();
+  const base =
+    "inline-flex h-8 w-9 items-center justify-center rounded-full transition disabled:opacity-50";
   return (
-    <div className="flex items-center gap-2">
+    <span className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-black/40 p-0.5">
       <button
         name="vote"
         value="up"
-        disabled={pending}
-        className="btn-pill bg-white px-4 py-1.5 text-xs font-medium text-black disabled:opacity-50"
+        aria-label="Vote for this signal"
+        aria-pressed={myVote === true}
+        disabled={pending || myVote !== null}
+        className={`${base} ${
+          myVote === true ? "bg-white text-zinc-950" : "text-zinc-200 hover:bg-[var(--surface-3)]"
+        }`}
       >
-        Yes
+        <ChevronsUp size={17} strokeWidth={2.6} aria-hidden />
       </button>
       <button
         name="vote"
         value="down"
-        disabled={pending}
-        className="btn-pill border hairline px-4 py-1.5 text-xs text-zinc-200 disabled:opacity-50"
+        aria-label="Vote against this signal"
+        aria-pressed={myVote === false}
+        disabled={pending || myVote !== null}
+        className={`${base} ${
+          myVote === false ? "bg-white text-zinc-950" : "text-zinc-200 hover:bg-[var(--surface-3)]"
+        }`}
       >
-        No
+        <ChevronsDown size={17} strokeWidth={2.6} aria-hidden />
       </button>
-    </div>
+    </span>
   );
 }
 
@@ -42,7 +53,7 @@ function SignalRow({ slug, signal }: { slug: string; signal: GroupSignal }) {
   const voting = signal.status === "voting";
 
   return (
-    <form action={action} className="rounded-lg border hairline p-4">
+    <form action={action} className="card p-4">
       <input type="hidden" name="suggy_id" value={signal.id} />
       <input type="hidden" name="slug" value={slug} />
       <div className="flex items-start justify-between gap-4">
@@ -66,7 +77,7 @@ function SignalRow({ slug, signal }: { slug: string; signal: GroupSignal }) {
 
       {voting && (
         <div className="mt-3 flex items-center gap-3">
-          <VoteButtons />
+          <VoteButtons myVote={signal.my_vote} />
           <input
             name="reason"
             placeholder="Reason if no (required to downvote)"

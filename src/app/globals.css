@@ -5047,3 +5047,564 @@ body {
     opacity: 0;
   }
 }
+
+/* =========================================================================
+   De'System Home design layer
+   Ported from the export's src/index.css: design tokens plus the shared class
+   language (octagon rail tiles, octagon frames, cards, hover motion, the
+   network button, chat scroll and the motion set).
+   ========================================================================= */
+
+:root {
+  --bg: #050505;
+  --surface: #111113;
+  --surface-2: #17171a;
+  --surface-3: #1e1e22;
+  --line: rgba(232, 232, 238, 0.14);
+  --line-strong: rgba(232, 232, 238, 0.28);
+  --text: #f4f4f6;
+  --silver: #b9b9c2;
+  --muted: #8a8a94;
+  --green: #2ee06f;
+  --sidebar: #0a0a0c;
+  --accent: #ffffff;
+  --accent-text: #0a0a0c;
+  --own-bubble: #26262c;
+  --other-bubble: #1a1a1e;
+  --glow: 0.4;
+  --honey: rgba(255, 255, 255, 0.18);
+}
+
+::selection {
+  background: #f4f4f6;
+  color: #050505;
+}
+
+/* Fixed rail: the rail itself never scrolls; the nav list inside it scrolls. */
+.sidebar-scroll {
+  overflow: visible;
+}
+
+/* Collapsed rail tiles: full-width octagon-cut blocks that fill the rail.
+   Hover/focus fills the whole tile; the active tile keeps a soft
+   charcoal/accent tint with an accent icon and integrated indicator. */
+.rail-tile {
+  clip-path: polygon(
+    14px 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    14px 100%,
+    0 calc(100% - 14px),
+    0 14px
+  );
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.rail-tile:hover,
+.rail-tile:focus-visible {
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+}
+
+.rail-tile:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.rail-tile[data-active="true"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 24%, var(--surface-3)),
+    color-mix(in srgb, var(--accent) 13%, var(--surface-2))
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.rail-avatar {
+  transition: width 0.3s ease, height 0.3s ease, transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (hover: hover) {
+  .spin-hover:hover .rail-avatar {
+    transform: scale(1.07);
+  }
+}
+
+/* The app card: charcoal gradient, silver hairline, 20px corners. */
+.card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45),
+    0 0 calc(var(--glow) * 26px) color-mix(in srgb, var(--accent) 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Regular octagon used by the rail tiles, avatar frames and glyph plates. */
+.oct {
+  clip-path: polygon(
+    29.3% 0,
+    70.7% 0,
+    100% 29.3%,
+    100% 70.7%,
+    70.7% 100%,
+    29.3% 100%,
+    0 70.7%,
+    0 29.3%
+  );
+}
+
+/* Composer type bar: charcoal fill, silver hairline, soft glow on focus. */
+.composer-input {
+  min-height: 56px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+  padding: 15px 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.composer-input:focus,
+.composer-input:focus-visible {
+  outline: none;
+  border-color: rgba(232, 232, 238, 0.62);
+  box-shadow: 0 0 0 3px rgba(232, 232, 238, 0.14),
+    0 0 22px rgba(232, 232, 238, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Octagon frame turns one step on hover; the icon stays upright. */
+.oct-frame {
+  transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.plane {
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (hover: hover) {
+  .spin-hover:hover .oct-frame {
+    transform: rotate(45deg);
+  }
+
+  .post-btn:hover .plane {
+    transform: translate(2px, -2px) rotate(10deg);
+  }
+}
+
+@keyframes webBuffer {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.online-web {
+  animation: webBuffer 1.6s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet-in {
+  animation: sheetIn 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.drawer-in {
+  animation: drawerIn 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes drawerRightIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.drawer-right {
+  animation: drawerRightIn 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.toast-in {
+  animation: toastIn 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menu-in {
+  animation: menuIn 0.16s ease-out;
+  transform-origin: top right;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scrollbar-gutter: auto;
+}
+
+/* Chat screens: no visible scrollbar sticks anywhere; scrolling is unchanged. */
+.chat-scroll,
+.chat-scroll * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-gutter: auto !important;
+}
+
+.chat-scroll::-webkit-scrollbar,
+.chat-scroll *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Profile Network button: charcoal black with a silver-white swirling edge. */
+@property --swirl {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.network-btn {
+  background: linear-gradient(180deg, #1b1b1f, #0a0a0c) padding-box,
+    conic-gradient(
+        from var(--swirl),
+        #f4f4f6,
+        #55555e 25%,
+        #e8e8ee 50%,
+        #3a3a42 75%,
+        #f4f4f6
+      )
+      border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: swirlEdge 5s linear infinite;
+}
+
+.network-btn:hover {
+  filter: brightness(1.18);
+}
+
+@keyframes swirlEdge {
+  to {
+    --swirl: 360deg;
+  }
+}
+
+/* Clockwise swirling spider web. */
+.web-spin {
+  animation: webSpin 14s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes webSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Settings: appearance and accessibility switches. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.no-spin .spin-hover:hover .oct-frame {
+  transform: none;
+}
+
+.high-contrast {
+  --silver: #e4e4ea;
+  --muted: #c6c6d0;
+  --line: rgba(232, 232, 238, 0.3);
+  --line-strong: rgba(232, 232, 238, 0.55);
+}
+
+select option {
+  background: #1a1a1e;
+  color: #f4f4f6;
+}
+
+/* Card hover motion: opt in with .hover-card (grid cards) or .hover-row
+   (list rows). Transform-only lift, no layout shift. */
+.hover-card,
+.hover-row {
+  position: relative;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out,
+    background-color 0.2s ease-out, background 0.2s ease-out;
+}
+
+.hover-card .card-media,
+.hover-row .card-media {
+  transition: transform 0.22s ease-out;
+}
+
+.hover-card .card-title,
+.hover-row .card-title {
+  transition: color 0.18s ease-out;
+}
+
+.hover-card .card-stats,
+.hover-row .card-stats {
+  transition: transform 0.2s ease-out;
+}
+
+.hover-card .cta-arrow,
+.hover-row .cta-arrow {
+  transition: transform 0.2s ease-out;
+}
+
+.card-avatar {
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-card:hover {
+    transform: translateY(-5px) scale(1.012);
+    z-index: 5;
+    background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+    box-shadow: 0 28px 56px rgba(0, 0, 0, 0.62),
+      0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+      0 0 calc(var(--glow) * 44px) color-mix(in srgb, var(--accent) 24%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+
+  .hover-row:hover {
+    transform: translateY(-2px);
+    z-index: 5;
+    background: linear-gradient(180deg, #202027, #16161a);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.55),
+      0 0 0 1px rgba(232, 232, 238, 0.18), 0 0 20px rgba(232, 232, 238, 0.08);
+  }
+
+  .hover-card:hover .card-media,
+  .hover-row:hover .card-media {
+    transform: scale(1.04);
+  }
+
+  .hover-card:hover .oct-frame,
+  .hover-row:hover .oct-frame {
+    transform: rotate(14deg);
+  }
+
+  .hover-card:hover .card-avatar,
+  .hover-row:hover .card-avatar {
+    transform: rotate(14deg);
+  }
+
+  .hover-card:hover .card-title,
+  .hover-row:hover .card-title {
+    color: var(--accent);
+  }
+
+  .hover-card:hover .card-stats,
+  .hover-row:hover .card-stats {
+    transform: translateX(2px);
+  }
+
+  .hover-card:hover .cta-arrow,
+  .hover-row:hover .cta-arrow {
+    transform: translateX(3px) rotate(-8deg);
+  }
+
+  .view-app-btn:hover .cta-arrow {
+    transform: translateX(3px) rotate(-8deg);
+  }
+}
+
+.hover-card:focus-visible,
+.hover-row:focus-visible,
+.hover-card:has(:focus-visible),
+.hover-row:has(:focus-visible) {
+  transform: translateY(-5px) scale(1.012);
+  z-index: 5;
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+  box-shadow: 0 28px 56px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(232, 232, 238, 0.28), 0 0 26px rgba(232, 232, 238, 0.12);
+}
+
+.hover-row:focus-visible,
+.hover-row:has(:focus-visible) {
+  transform: translateY(-2px);
+}
+
+.hover-card:focus-visible .card-title,
+.hover-row:focus-visible .card-title,
+.hover-card:has(:focus-visible) .card-title,
+.hover-row:has(:focus-visible) .card-title {
+  color: var(--accent);
+}
+
+.no-spin .hover-card:hover .oct-frame,
+.no-spin .hover-row:hover .oct-frame,
+.no-spin .hover-card:hover .card-avatar,
+.no-spin .hover-row:hover .card-avatar {
+  transform: none;
+}
+
+/* Posts and Suggy never expand or move on hover. */
+.card.static-card,
+.card.static-card:hover,
+.card.static-card:focus-visible,
+.card.static-card:focus-within,
+.card.static-card:has(:focus-visible) {
+  transform: none !important;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface)) !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45),
+    0 0 calc(var(--glow) * 26px) color-mix(in srgb, var(--accent) 10%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  z-index: auto !important;
+}
+
+.static-card:hover .card-media,
+.static-card:hover .card-avatar,
+.static-card:hover .oct-frame,
+.static-card:hover .card-stats,
+.static-card:hover .cta-arrow,
+.static-card .spin-hover:hover .oct-frame,
+.static-card .spin-hover:hover .rail-avatar {
+  transform: none !important;
+}
+
+.static-card:hover .card-title {
+  color: inherit !important;
+}
+
+.bubble-own {
+  background: var(--own-bubble);
+  box-shadow: 0 0 calc(var(--glow) * 18px) color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.bubble-other {
+  background: var(--other-bubble);
+}
+
+.honeycomb > span {
+  border-color: var(--honey) !important;
+  background-color: color-mix(in srgb, var(--accent) 4%, transparent) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-card,
+  .hover-row,
+  .hover-card .card-media,
+  .hover-row .card-media,
+  .hover-card .card-stats,
+  .hover-row .card-stats,
+  .hover-card .cta-arrow,
+  .hover-row .cta-arrow,
+  .card-avatar,
+  .oct-frame,
+  .rail-avatar {
+    transition: color 0.18s ease-out, background-color 0.18s ease-out;
+  }
+
+  .hover-card:hover,
+  .hover-row:hover,
+  .hover-card:focus-visible,
+  .hover-row:focus-visible,
+  .hover-card:has(:focus-visible),
+  .hover-row:has(:focus-visible),
+  .hover-card:hover .card-media,
+  .hover-row:hover .card-media,
+  .hover-card:hover .oct-frame,
+  .hover-row:hover .oct-frame,
+  .hover-card:hover .card-avatar,
+  .hover-row:hover .card-avatar,
+  .hover-card:hover .card-stats,
+  .hover-row:hover .card-stats,
+  .hover-card:hover .cta-arrow,
+  .hover-row:hover .cta-arrow {
+    transform: none;
+  }
+
+  .network-btn,
+  .web-spin,
+  .online-web,
+  .sheet-in,
+  .drawer-in,
+  .drawer-right,
+  .toast-in,
+  .menu-in,
+  .fade-in {
+    animation: none;
+  }
+}
+
+/* The rail tiles only bite when the rail is collapsed on a desktop screen.
+   On the mobile drawer the same rows keep the full-width pill with a label. */
+@media (max-width: 767.98px) {
+  .rail-tile {
+    clip-path: none;
+    background: transparent;
+    box-shadow: none;
+  }
+}

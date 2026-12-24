@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ProfileView, profileName } from "@/components/profile/ProfileView";
 import { getUser } from "@/lib/auth";
-import { analyticsFor } from "@/lib/data/analytics";
+import { networkedWith } from "@/lib/data/network";
 import { profileFromHandle } from "@/lib/data/profiles";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
@@ -67,12 +67,12 @@ export default async function PublicProfilePage({
   if (canonical !== `/@${wanted}`) permanentRedirect(canonical);
 
   const isOwn = user?.id === profile.id;
-  const analytics = isOwn ? await analyticsFor(null, 30) : null;
+  const networked = !isOwn && user ? await networkedWith(profile.id) : false;
 
   return (
     <>
       <JsonLd data={profileGraph(profile)} />
-      <ProfileView profile={profile} isOwn={isOwn} analytics={analytics} />
+      <ProfileView profile={profile} isOwn={isOwn} networked={networked} />
     </>
   );
 }

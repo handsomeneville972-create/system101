@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogIn, LogOut, Settings, UserPlus } from "lucide-react";
+import { BarChart3, LogIn, LogOut, Settings, UserPlus } from "lucide-react";
 import { getProfile, getUser } from "@/lib/auth";
 import { signedAvatar } from "@/lib/data/profiles";
 import { Avatar } from "@/components/ui/avatar";
@@ -42,6 +42,10 @@ export async function SidebarAccount() {
       >
         <Avatar name={name} src={avatarUrl} alt="" size="xs" />
         <span className={LABEL}>{name}</span>
+      </Link>
+      <Link href="/dashboard" className={ROW} title="Dashboard">
+        <BarChart3 className={ICON} aria-hidden />
+        <span className={LABEL}>Dashboard</span>
       </Link>
       <Link href="/settings" className={ROW} title="Settings">
         <Settings className={ICON} aria-hidden />

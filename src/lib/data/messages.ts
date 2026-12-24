@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
+import { isExternalChatMedia } from "@/lib/chat-media";
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getUser } from "@/lib/auth";
@@ -24,6 +25,8 @@ export type ChatReplyPreview = {
   body: string;
   hasImage: boolean;
   deleted: boolean;
+  /** MIME of the replied-to attachment, when known. */
+  mediaMime?: string | null;
 };
 
 export type PinnedMessage = {
@@ -72,6 +75,8 @@ export type ChatMessage = {
   attachmentMime: string | null;
   attachmentWidth: number | null;
   attachmentHeight: number | null;
+  /** Byte size for non-image attachments (PDF) and typed chat messages. */
+  attachmentBytes?: number | null;
   createdAt: string;
   deletedAt: string | null;
   editedAt: string | null;
@@ -82,6 +87,9 @@ export type ChatMessage = {
   reactions: ChatReaction[];
   canEdit: boolean;
   canDelete: boolean;
+  /** Optional typed-chat payload used by direct and group messages. */
+  kind?: string;
+  meta?: Record<string, unknown>;
 };
 
 export type ChatGroup = {
@@ -195,15 +203,14 @@ async function signedPaths(bucket: "chat" | "avatars", paths: string[]): Promise
   const admin = supabaseAdmin();
   const signed = new Map<string, string>();
 
-  // OAuth avatars are already public https URLs. Storage paths are signed.
-  const storagePaths =
-    bucket === "avatars"
-      ? unique.filter((path) => {
-          if (!isExternalAvatarUrl(path)) return true;
-          signed.set(path, path);
-          return false;
-        })
-      : unique;
+  // OAuth avatars and GIPHY media are already public https URLs. Only
+  // Storage paths are signed.
+  const storagePaths = unique.filter((path) => {
+    const external = bucket === "avatars" ? isExternalAvatarUrl(path) : isExternalChatMedia(path);
+    if (!external) return true;
+    signed.set(path, path);
+    return false;
+  });
 
   if (storagePaths.length === 0) return signed;
 

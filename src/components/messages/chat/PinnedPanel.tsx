@@ -8,9 +8,15 @@ type PinnedPanelProps = {
   pinned: PinnedMessage[];
   onClose: () => void;
   onJump: (id: string) => void;
+  emptyHint?: string;
 };
 
-export function PinnedPanel({ pinned, onClose, onJump }: PinnedPanelProps) {
+export function PinnedPanel({
+  pinned,
+  onClose,
+  onJump,
+  emptyHint,
+}: PinnedPanelProps) {
   return (
     <div className="shrink-0 border-b border-[#1E1E1E] bg-[#121212]">
       <div className="mx-auto w-full max-w-3xl px-3 py-2 sm:px-6">
@@ -37,8 +43,8 @@ export function PinnedPanel({ pinned, onClose, onJump }: PinnedPanelProps) {
 
         {pinned.length === 0 ? (
           <p className="px-1 py-3 text-xs text-[#71717A]">
-            No pinned messages yet. The group leader can pin a message from its
-            action menu.
+            {emptyHint ??
+              "No pinned messages yet. The group leader can pin a message from its action menu."}
           </p>
         ) : (
           <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pb-1">

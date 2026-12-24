@@ -2,8 +2,17 @@ import { handleOf } from "@/lib/urls";
 import { getUser, getProfile } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isExternalChatMedia } from "@/lib/chat-media";
 import { signedAvatar } from "@/lib/data/profiles";
 import { signedChatPaths } from "@/lib/data/group-chat";
+import type {
+  ChatMessage,
+  ChatReaction,
+  ChatReplyPreview,
+  PinnedMessage,
+} from "@/lib/data/messages";
+
+export const DIRECT_MESSAGE_PAGE_SIZE = 100;
 
 export type InboxThread = {
   id: string;
@@ -30,20 +39,15 @@ export type DirectPeer = {
   avatarUrl: string | null;
 };
 
-export type DirectMessage = {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  body: string;
-  attachmentPath: string | null;
-  attachmentUrl: string | null;
-  attachmentMime: string | null;
-  attachmentWidth: number | null;
-  attachmentHeight: number | null;
-  createdAt: string;
-  editedAt: string | null;
-  deletedAt: string | null;
+export type DirectMessageKind = "text" | "image" | "gif" | "pdf";
+
+export type DirectMessage = ChatMessage & {
+  kind: DirectMessageKind;
+  meta: Record<string, unknown>;
+  attachmentBytes: number | null;
 };
+
+export type DirectChatCursor = { createdAt: string; id: string };
 
 export type DirectThread =
   | {
@@ -52,6 +56,8 @@ export type DirectThread =
       peer: DirectPeer;
       me: { id: string; name: string };
       messages: DirectMessage[];
+      hasMore: boolean;
+      pinned: PinnedMessage[];
       lastReadAt: string | null;
       peerLastReadAt: string | null;
     }
@@ -83,15 +89,66 @@ type DirectMessageRow = {
   body: string;
   attachment_path: string | null;
   attachment_mime: string | null;
+  attachment_bytes?: number | null;
   attachment_width: number | null;
   attachment_height: number | null;
   created_at: string;
   edited_at: string | null;
   deleted_at: string | null;
+  reply_to_id?: string | null;
+  pinned_at?: string | null;
+  pinned_by?: string | null;
+  kind?: string | null;
+  meta?: unknown;
 };
 
-const DIRECT_MESSAGE_COLUMNS =
-  "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_width, attachment_height, created_at, edited_at, deleted_at";
+type DirectReplyRow = {
+  id: string;
+  sender_id: string;
+  body: string;
+  attachment_path: string | null;
+  attachment_mime?: string | null;
+  deleted_at: string | null;
+};
+
+type DirectReactionRow = {
+  message_id: string;
+  user_id: string;
+  emoji: string;
+};
+
+type DirectPinnedRow = {
+  id: string;
+  sender_id: string;
+  body: string;
+  attachment_path: string | null;
+  deleted_at: string | null;
+  created_at: string;
+};
+
+type DirectParticipant = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
+type DbError = { code?: string; message?: string } | null;
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DIRECT_MESSAGE_COLUMNS_BASE =
+  "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by";
+
+const DIRECT_MESSAGE_COLUMNS_EXTENDED = `${DIRECT_MESSAGE_COLUMNS_BASE}, kind, meta`;
+
+const REPLY_COLUMNS =
+  "id, sender_id, body, attachment_path, attachment_mime, deleted_at";
+
+const PINNED_COLUMNS =
+  "id, sender_id, body, attachment_path, deleted_at, created_at";
+
+const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf"];
 
 /** True when the direct-message migration has not been applied yet. */
 export function isMissingDirectMessagesError(error: {
@@ -106,29 +163,343 @@ export function isMissingDirectMessagesError(error: {
   );
 }
 
-async function hydrate(rows: DirectMessageRow[]): Promise<DirectMessage[]> {
-  const attachments = await signedChatPaths(
-    rows.filter((row) => !row.deleted_at && row.attachment_path).map((row) => row.attachment_path)
+function isMissingColumn(error: DbError): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .* does not exist/i.test(error.message ?? "") ||
+    /could not find the '[a-z_]+' column/i.test(error.message ?? "")
   );
+}
+
+function metaOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function resolveRowKind(row: DirectMessageRow): DirectMessageKind {
+  if (row.kind && (DIRECT_KINDS as string[]).includes(row.kind)) {
+    return row.kind as DirectMessageKind;
+  }
+  if (!row.deleted_at) {
+    if (row.attachment_mime === "application/pdf") return "pdf";
+    if (row.attachment_mime === "image/gif") return "gif";
+    if (row.attachment_mime?.startsWith("image/")) return "image";
+  }
+  return "text";
+}
+
+function aggregateReactions(
+  rows: DirectReactionRow[],
+  participants: Map<string, DirectParticipant>,
+  meId: string
+): Map<string, ChatReaction[]> {
+  const byMessage = new Map<string, Map<string, { id: string; name: string }[]>>();
+
+  for (const row of rows) {
+    let byEmoji = byMessage.get(row.message_id);
+    if (!byEmoji) {
+      byEmoji = new Map();
+      byMessage.set(row.message_id, byEmoji);
+    }
+    const users = byEmoji.get(row.emoji) ?? [];
+    if (!users.some((user) => user.id === row.user_id)) {
+      users.push({
+        id: row.user_id,
+        name: participants.get(row.user_id)?.name ?? "Member",
+      });
+      byEmoji.set(row.emoji, users);
+    }
+  }
+
+  const result = new Map<string, ChatReaction[]>();
+  for (const [messageId, byEmoji] of byMessage) {
+    result.set(
+      messageId,
+      Array.from(byEmoji.entries())
+        .map(([emoji, users]) => ({
+          emoji,
+          count: users.length,
+          mine: users.some((user) => user.id === meId),
+          users,
+        }))
+        .sort((a, b) => b.count - a.count || a.emoji.localeCompare(b.emoji))
+    );
+  }
+  return result;
+}
+
+async function hydrate(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  rows: DirectMessageRow[],
+  participants: Map<string, DirectParticipant>,
+  meId: string
+): Promise<DirectMessage[]> {
+  const ids = rows.map((row) => row.id);
+  const replyIds = Array.from(
+    new Set(
+      rows
+        .map((row) => row.reply_to_id)
+        .filter((id): id is string => !!id)
+    )
+  );
+  const missingReplyIds = replyIds.filter((id) => !ids.includes(id));
+
+  const attachments = await signedChatPaths(
+    rows
+      .filter((row) => !row.deleted_at && row.attachment_path)
+      .map((row) => row.attachment_path)
+  );
+
+  const [reactionResult, replyResult] = await Promise.all([
+    ids.length
+      ? sb
+          .from("message_reactions")
+          .select("message_id, user_id, emoji")
+          .in("message_id", ids)
+      : Promise.resolve({ data: [] as DirectReactionRow[], error: null }),
+    missingReplyIds.length
+      ? sb.from("messages").select(REPLY_COLUMNS).in("id", missingReplyIds)
+      : Promise.resolve({ data: [] as DirectReplyRow[], error: null }),
+  ]);
+
+  if (reactionResult.error) {
+    console.error("hydrate direct reactions", reactionResult.error.message);
+  }
+  if (replyResult.error) {
+    console.error("hydrate direct replies", replyResult.error.message);
+  }
+
+  const reactions = aggregateReactions(
+    (reactionResult.data ?? []) as DirectReactionRow[],
+    participants,
+    meId
+  );
+
+  const replyById = new Map<string, DirectReplyRow>();
+  for (const row of rows) {
+    replyById.set(row.id, {
+      id: row.id,
+      sender_id: row.sender_id,
+      body: row.body,
+      attachment_path: row.attachment_path,
+      attachment_mime: row.attachment_mime,
+      deleted_at: row.deleted_at,
+    });
+  }
+  for (const row of (replyResult.data ?? []) as DirectReplyRow[]) {
+    replyById.set(row.id, row);
+  }
 
   return rows.map((row) => {
     const deleted = !!row.deleted_at;
+    const sender = participants.get(row.sender_id);
+    const replyRow = row.reply_to_id ? replyById.get(row.reply_to_id) : null;
+    const replyTo: ChatReplyPreview | null =
+      !deleted && replyRow
+        ? {
+            id: replyRow.id,
+            senderName:
+              participants.get(replyRow.sender_id)?.name ?? "Member",
+            body: replyRow.deleted_at ? "" : replyRow.body,
+            hasImage: !replyRow.deleted_at && !!replyRow.attachment_path,
+            deleted: !!replyRow.deleted_at,
+            mediaMime: replyRow.deleted_at ? null : replyRow.attachment_mime ?? null,
+          }
+        : null;
+
+    const kind: DirectMessageKind = deleted ? "text" : resolveRowKind(row);
+
     return {
       id: row.id,
       conversationId: row.conversation_id,
       senderId: row.sender_id,
+      senderName: sender?.name ?? "Member",
+      senderAvatarUrl: sender?.avatarUrl ?? null,
       body: deleted ? "" : row.body,
       attachmentPath: deleted ? null : row.attachment_path,
       attachmentUrl:
-        !deleted && row.attachment_path ? attachments.get(row.attachment_path) ?? null : null,
+        !deleted && row.attachment_path
+          ? attachments.get(row.attachment_path) ?? null
+          : null,
       attachmentMime: deleted ? null : row.attachment_mime,
       attachmentWidth: deleted ? null : row.attachment_width,
       attachmentHeight: deleted ? null : row.attachment_height,
+      attachmentBytes: deleted ? null : row.attachment_bytes ?? null,
       createdAt: row.created_at,
-      editedAt: deleted ? null : row.edited_at,
       deletedAt: row.deleted_at,
+      editedAt: deleted ? null : row.edited_at,
+      pinnedAt: deleted ? null : row.pinned_at ?? null,
+      pinnedBy: deleted ? null : row.pinned_by ?? null,
+      replyToId: deleted ? null : row.reply_to_id ?? null,
+      replyTo,
+      reactions: deleted ? [] : reactions.get(row.id) ?? [],
+      canEdit: !deleted && row.sender_id === meId && kind === "text",
+      canDelete: !deleted && row.sender_id === meId,
+      kind,
+      meta: deleted ? {} : metaOf(row.meta),
     };
   });
+}
+
+type RawMode =
+  | { kind: "recent"; limit: number }
+  | { kind: "after"; afterIso: string | null; limit: number }
+  | { kind: "older"; cursor: DirectChatCursor; limit: number };
+
+async function loadRawMessages(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  conversationId: string,
+  mode: RawMode
+): Promise<{ rows: DirectMessageRow[]; hasMore: boolean }> {
+  const run = async (schema: "extended" | "base") => {
+    const columns =
+      schema === "extended"
+        ? DIRECT_MESSAGE_COLUMNS_EXTENDED
+        : DIRECT_MESSAGE_COLUMNS_BASE;
+    let query = sb
+      .from("messages")
+      .select(columns)
+      .eq("conversation_id", conversationId);
+
+    if (mode.kind === "after") {
+      if (mode.afterIso) query = query.gte("created_at", mode.afterIso);
+      // Fetch the newest rows after the cursor, then reverse to chronological.
+      const afterResult = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(mode.limit);
+      return afterResult;
+    }
+
+    if (mode.kind === "older") {
+      const { createdAt, id } = mode.cursor;
+      query = query.or(
+        `created_at.lt."${createdAt}",and(created_at.eq."${createdAt}",id.lt.${id})`
+      );
+      return query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(mode.limit + 1);
+    }
+
+    return query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(mode.limit + 1);
+  };
+
+  let result = await run("extended");
+  if (result.error && isMissingColumn(result.error)) {
+    result = await run("base");
+  }
+  if (result.error) {
+    console.error("direct messages query", result.error.message);
+    return { rows: [], hasMore: false };
+  }
+
+  let rows = (result.data ?? []) as unknown as DirectMessageRow[];
+  if (mode.kind === "after") {
+    rows.reverse();
+    return { rows, hasMore: false };
+  }
+
+  const hasMore = rows.length > mode.limit;
+  if (hasMore) rows = rows.slice(0, mode.limit);
+  rows.reverse();
+  return { rows, hasMore };
+}
+
+async function loadPinned(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  conversationId: string,
+  participants: Map<string, DirectParticipant>
+): Promise<PinnedMessage[]> {
+  const { data, error } = await sb
+    .from("messages")
+    .select(PINNED_COLUMNS)
+    .eq("conversation_id", conversationId)
+    .not("pinned_at", "is", null)
+    .order("pinned_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    if (!isMissingColumn(error)) console.error("direct pinned", error.message);
+    return [];
+  }
+  return ((data ?? []) as DirectPinnedRow[]).map((row) => ({
+    id: row.id,
+    senderId: row.sender_id,
+    senderName: participants.get(row.sender_id)?.name ?? "Member",
+    body: row.deleted_at ? "" : row.body,
+    hasImage: !row.deleted_at && !!row.attachment_path,
+    createdAt: row.created_at,
+    deletedAt: row.deleted_at,
+  }));
+}
+
+/**
+ * Load the two participants of a direct conversation. Selecting the
+ * conversation doubles as the membership check through RLS.
+ */
+async function loadDirectRoster(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  conversationId: string,
+  userId: string
+): Promise<Map<string, DirectParticipant> | null> {
+  const { data, error } = await sb
+    .from("conversations")
+    .select("id, kind, direct_a, direct_b")
+    .eq("id", conversationId)
+    .eq("kind", "direct")
+    .maybeSingle();
+  if (error) {
+    if (!isMissingDirectMessagesError(error)) {
+      console.error("direct roster conversation", error.message);
+    }
+    return null;
+  }
+  const row = data as
+    | {
+        id: string;
+        kind: string;
+        direct_a: string | null;
+        direct_b: string | null;
+      }
+    | null;
+  if (!row || !row.direct_a || !row.direct_b) return null;
+  if (row.direct_a !== userId && row.direct_b !== userId) return null;
+  const peerId = row.direct_a === userId ? row.direct_b : row.direct_a;
+
+  const { data: profileRows } = await sb
+    .from("profiles")
+    .select("id, display_name, username, avatar_url")
+    .in("id", [userId, peerId]);
+  const rows = (profileRows ?? []) as {
+    id: string;
+    display_name: string | null;
+    username: string | null;
+    avatar_url: string | null;
+  }[];
+
+  const participants = new Map<string, DirectParticipant>();
+  await Promise.all(
+    rows.map(async (profile) => {
+      participants.set(profile.id, {
+        id: profile.id,
+        name: profile.display_name?.trim() || profile.username || "Member",
+        avatarUrl: await signedAvatar(profile.avatar_url),
+      });
+    })
+  );
+  if (!participants.has(userId)) {
+    participants.set(userId, { id: userId, name: "You", avatarUrl: null });
+  }
+  if (!participants.has(peerId)) {
+    participants.set(peerId, { id: peerId, name: "Member", avatarUrl: null });
+  }
+  return participants;
 }
 
 /** Every conversation the viewer can read, groups and direct chats. */
@@ -249,11 +620,12 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
   if (!profile) return { status: "not_found" };
   if (profile.id === user.id) return { status: "self" };
 
+  const peerAvatarUrl = await signedAvatar(profile.avatar_url);
   const peer: DirectPeer = {
     id: profile.id,
     name: profile.display_name?.trim() || profile.username || "Member",
     username: profile.username,
-    avatarUrl: await signedAvatar(profile.avatar_url),
+    avatarUrl: peerAvatarUrl,
   };
 
   const meProfile = await getProfile();
@@ -267,29 +639,33 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
       peer,
       me: { id: user.id, name: meName },
       messages: [],
+      hasMore: false,
+      pinned: [],
       lastReadAt: null,
       peerLastReadAt: null,
     };
   }
 
-  const [messageResult, readResult] = await Promise.all([
-    sb
-      .from("messages")
-      .select(DIRECT_MESSAGE_COLUMNS)
-      .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(100),
+  const meAvatarUrl = await signedAvatar(meProfile?.avatar_url ?? null);
+  const participants = new Map<string, DirectParticipant>([
+    [user.id, { id: user.id, name: meName, avatarUrl: meAvatarUrl }],
+    [peer.id, { id: peer.id, name: peer.name, avatarUrl: peerAvatarUrl }],
+  ]);
+
+  const [raw, readResult, pinned] = await Promise.all([
+    loadRawMessages(sb, conversationId, {
+      kind: "recent",
+      limit: DIRECT_MESSAGE_PAGE_SIZE,
+    }),
     sb
       .from("conversation_reads")
       .select("user_id, last_read_at")
       .eq("conversation_id", conversationId),
+    loadPinned(sb, conversationId, participants),
   ]);
 
-  if (messageResult.error) console.error("directThread messages", messageResult.error.message);
   if (readResult.error) console.error("directThread reads", readResult.error.message);
 
-  const rows = ((messageResult.data ?? []) as DirectMessageRow[]).reverse();
   const reads = (readResult.data ?? []) as { user_id: string; last_read_at: string }[];
 
   return {
@@ -297,7 +673,9 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
     conversationId,
     peer,
     me: { id: user.id, name: meName },
-    messages: await hydrate(rows),
+    messages: await hydrate(sb, raw.rows, participants, user.id),
+    hasMore: raw.hasMore,
+    pinned,
     lastReadAt: reads.find((read) => read.user_id === user.id)?.last_read_at ?? null,
     peerLastReadAt: reads.find((read) => read.user_id === peer.id)?.last_read_at ?? null,
   };
@@ -309,28 +687,105 @@ export async function directMessagesAfter(
   afterIso: string | null
 ): Promise<DirectMessage[]> {
   const user = await getUser();
-  if (!user || !conversationId) return [];
+  if (!user || !conversationId || !UUID_RE.test(conversationId)) return [];
 
   const sb = await supabaseServer();
+  const participants = await loadDirectRoster(sb, conversationId, user.id);
+  if (!participants) return [];
+
   const after = afterIso && !Number.isNaN(Date.parse(afterIso)) ? afterIso : null;
+  const raw = await loadRawMessages(sb, conversationId, {
+    kind: "after",
+    afterIso: after,
+    limit: 150,
+  });
+  return hydrate(sb, raw.rows, participants, user.id);
+}
 
-  let query = sb
-    .from("messages")
-    .select(DIRECT_MESSAGE_COLUMNS)
-    .eq("conversation_id", conversationId);
-
-  if (after) query = query.gte("created_at", after);
-
-  const { data, error } = await query
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true })
-    .limit(150);
-
-  if (error) {
-    console.error("directMessagesAfter", error.message);
-    return [];
+/** One page of messages older than the cursor, newest-first request reversed. */
+export async function directMessagesOlder(
+  conversationId: string,
+  cursor: DirectChatCursor
+): Promise<{ messages: DirectMessage[]; hasMore: boolean }> {
+  const user = await getUser();
+  if (!user || !conversationId || !UUID_RE.test(conversationId)) {
+    return { messages: [], hasMore: false };
   }
-  return hydrate((data ?? []) as DirectMessageRow[]);
+  if (
+    !cursor ||
+    typeof cursor.id !== "string" ||
+    !UUID_RE.test(cursor.id) ||
+    typeof cursor.createdAt !== "string" ||
+    Number.isNaN(Date.parse(cursor.createdAt))
+  ) {
+    return { messages: [], hasMore: false };
+  }
+
+  const sb = await supabaseServer();
+  const participants = await loadDirectRoster(sb, conversationId, user.id);
+  if (!participants) return { messages: [], hasMore: false };
+
+  const raw = await loadRawMessages(sb, conversationId, {
+    kind: "older",
+    cursor: {
+      createdAt: new Date(cursor.createdAt).toISOString(),
+      id: cursor.id,
+    },
+    limit: DIRECT_MESSAGE_PAGE_SIZE,
+  });
+  return {
+    messages: await hydrate(sb, raw.rows, participants, user.id),
+    hasMore: raw.hasMore,
+  };
+}
+
+export type DirectChatSnapshot = {
+  messages: DirectMessage[];
+  hasMore: boolean;
+  pinned: PinnedMessage[];
+  peerLastReadAt: string | null;
+};
+
+/** Recent page + pinned list for reconnect and focus reconciliation. */
+export async function directChatSnapshot(
+  conversationId: string
+): Promise<DirectChatSnapshot | null> {
+  const user = await getUser();
+  if (!user || !conversationId || !UUID_RE.test(conversationId)) return null;
+
+  const sb = await supabaseServer();
+  const participants = await loadDirectRoster(sb, conversationId, user.id);
+  if (!participants) return null;
+
+  const peer = Array.from(participants.values()).find(
+    (participant) => participant.id !== user.id
+  );
+  const [raw, readResult, pinned] = await Promise.all([
+    loadRawMessages(sb, conversationId, {
+      kind: "recent",
+      limit: DIRECT_MESSAGE_PAGE_SIZE,
+    }),
+    sb
+      .from("conversation_reads")
+      .select("user_id, last_read_at")
+      .eq("conversation_id", conversationId),
+    loadPinned(sb, conversationId, participants),
+  ]);
+  if (readResult.error) {
+    console.error("directChatSnapshot reads", readResult.error.message);
+  }
+  const reads = (readResult.data ?? []) as {
+    user_id: string;
+    last_read_at: string;
+  }[];
+  return {
+    messages: await hydrate(sb, raw.rows, participants, user.id),
+    hasMore: raw.hasMore,
+    pinned,
+    peerLastReadAt: peer
+      ? reads.find((read) => read.user_id === peer.id)?.last_read_at ?? null
+      : null,
+  };
 }
 
 /** Networked members the viewer can start a direct conversation with. */
@@ -386,6 +841,8 @@ export async function directMessageCandidates(): Promise<DirectPeer[]> {
 
 /** Sign one attachment for the send action's optimistic result. */
 export async function signedAttachment(path: string): Promise<string | null> {
+  // GIPHY media is a public URL; only Storage paths are signed.
+  if (isExternalChatMedia(path)) return path;
   const { data } = await supabaseAdmin().storage.from("chat").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }

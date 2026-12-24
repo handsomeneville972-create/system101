@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   BookOpen,
   GraduationCap,
   House,
@@ -7,7 +6,6 @@ import {
   Lightbulb,
   Network,
   UsersRound,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -31,11 +29,6 @@ export const NAV_LINKS: NavItem[] = [
   { href: "/suggy", label: "Suggy", icon: Lightbulb },
   { href: "/decourse", label: "De-Course", icon: GraduationCap },
   { href: "/apps", label: "Apps", icon: LayoutGrid },
-];
-
-export const WORK_NAV: NavItem[] = [
-  { href: "/dashboard/apps", label: "My apps", icon: BarChart3 },
-  { href: "/dashboard/earnings", label: "Earnings", icon: Wallet },
 ];
 
 export const COMPANY_LINKS: TextLink[] = [

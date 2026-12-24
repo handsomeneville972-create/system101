@@ -1,4 +1,5 @@
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
+import { isExternalChatMedia } from "@/lib/chat-media";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -300,7 +301,9 @@ async function signedMap(
   const paths: string[] = [];
   for (const value of values) {
     if (!value) continue;
-    if (isExternalAvatarUrl(value)) {
+    // Avatars from OAuth and chat media from GIPHY are already public https
+    // URLs. Only Storage paths need signing.
+    if (isExternalAvatarUrl(value) || isExternalChatMedia(value)) {
       map.set(value, value);
       continue;
     }

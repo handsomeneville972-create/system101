@@ -59,6 +59,25 @@ async function signAvatars(people: NetworkPerson[]): Promise<void> {
   }
 }
 
+/** True when the signed-in member is networked with this member. */
+export async function networkedWith(peerId: string): Promise<boolean> {
+  const user = await getUser();
+  if (!user || !peerId || peerId === user.id) return false;
+  const sb = await supabaseServer();
+  const { data, error } = await sb
+    .from("connections")
+    .select("a")
+    .or(
+      `and(a.eq.${user.id},b.eq.${peerId}),and(b.eq.${user.id},a.eq.${peerId})`
+    )
+    .maybeSingle();
+  if (error) {
+    console.error("[network] connection read failed", error.message);
+    return false;
+  }
+  return Boolean(data);
+}
+
 export type NetworkPeople = {
   userId: string | null;
   connections: NetworkPerson[];

@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { FileText, Film, ImageIcon, Smile, Upload, X } from "lucide-react";
 import { CHAT_EMOJIS } from "@/components/messages/chat/chat-ui";
+import { GiphyPicker } from "@/components/messages/giphy/GiphyPicker";
+import type { GiphyMedia } from "@/lib/giphy-types";
 import { BottomSheet } from "./BottomSheet";
 import { Honeycomb, OctFrame } from "./group-ui";
 
@@ -47,15 +49,19 @@ const PANEL_COPY: Record<
 export function AttachSheet({
   onClose,
   onPickFile,
+  onPickGiphy,
   onEmoji,
   busyLabel,
   error,
+  pdfHint,
 }: {
   onClose: () => void;
   onPickFile: (kind: AttachFileKind, file: File) => void;
+  onPickGiphy: (media: GiphyMedia) => void;
   onEmoji: (emoji: string) => void;
   busyLabel: string | null;
   error: string | null;
+  pdfHint?: string;
 }) {
   const [tab, setTab] = useState<AttachPanel>("images");
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -150,7 +156,13 @@ export function AttachSheet({
           </p>
         ) : null}
 
-        {tab !== "emoji" ? (
+        {tab === "gif" ? (
+          <GiphyPicker
+            onPick={onPickGiphy}
+            busy={busy}
+            error={error}
+          />
+        ) : tab !== "emoji" ? (
           <div className="fade-in relative mt-6">
             <input
               ref={inputFor(tab)}
@@ -160,8 +172,9 @@ export function AttachSheet({
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 event.target.value = "";
-                const kind: AttachFileKind =
-                  tab === "pdf" ? "pdf" : tab === "gif" ? "gif" : "image";
+                // GIFs come from the GIPHY picker above, so this panel only
+                // uploads images and PDFs.
+                const kind: AttachFileKind = tab === "pdf" ? "pdf" : "image";
                 handleFile(kind, file);
               }}
             />
@@ -185,7 +198,7 @@ export function AttachSheet({
                 {busyLabel ?? PANEL_COPY[tab].cta}
               </span>
               <span className="block max-w-[280px] text-[12.5px] leading-relaxed text-[#a3a3a3]">
-                {PANEL_COPY[tab].hint}
+                {tab === "pdf" && pdfHint ? pdfHint : PANEL_COPY[tab].hint}
               </span>
             </button>
           </div>

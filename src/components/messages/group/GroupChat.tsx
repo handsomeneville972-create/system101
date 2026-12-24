@@ -49,6 +49,8 @@ import type {
 } from "@/lib/data/group-chat";
 import { imageSize, newId } from "@/components/messages/chat/chat-ui";
 import { AttachSheet, type AttachFileKind } from "./AttachSheet";
+import { isExternalChatMedia } from "@/lib/chat-media";
+import type { GiphyMedia } from "@/lib/giphy-types";
 import { BottomSheet } from "./BottomSheet";
 import {
   CreateSuggySheet,
@@ -770,10 +772,13 @@ export function GroupChat({
       if (message.attachmentPath && !row.deleted_at) {
         try {
           const sb = supabaseBrowser();
-          const { data } = await sb.storage
-            .from("chat")
-            .createSignedUrl(message.attachmentPath, 3600);
-          const signedUrl = data?.signedUrl;
+          const signedUrl = isExternalChatMedia(message.attachmentPath)
+            ? message.attachmentPath
+            : (
+                await sb.storage
+                  .from("chat")
+                  .createSignedUrl(message.attachmentPath, 3600)
+              ).data?.signedUrl;
           if (signedUrl) {
             setMessages((prev) =>
               prev.map((item) =>
@@ -1663,6 +1668,42 @@ export function GroupChat({
   /* Attachments, Suggy and votes                                          */
   /* -------------------------------------------------------------------- */
 
+  const handlePickGiphy = useCallback(
+    async (media: GiphyMedia) => {
+      if (attachBusyRef.current) return;
+      attachBusyRef.current = true;
+      setAttachError(null);
+      setAttachBusyLabel("Sending…");
+      try {
+        const result = await sendGroupMessage({
+          slug,
+          body: "",
+          giphy: {
+            id: media.id,
+            url: media.url,
+            surface: media.surface,
+            width: media.width,
+            height: media.height,
+          },
+        });
+        if (!result.ok) {
+          setAttachError(result.error);
+          return;
+        }
+        mergeCanonical(result.message);
+        setSheet(null);
+        setAttachError(null);
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      } catch {
+        setAttachError("Could not send that GIF. Try again.");
+      } finally {
+        attachBusyRef.current = false;
+        setAttachBusyLabel(null);
+      }
+    },
+    [mergeCanonical, slug, textareaRef],
+  );
+
   const handlePickFile = useCallback(
     async (kind: AttachFileKind, file: File) => {
       if (attachBusyRef.current) return;
@@ -2370,6 +2411,7 @@ export function GroupChat({
             setAttachError(null);
           }}
           onPickFile={(kind, file) => void handlePickFile(kind, file)}
+          onPickGiphy={(media) => void handlePickGiphy(media)}
           onEmoji={handleEmoji}
           busyLabel={attachBusyLabel}
           error={attachError}

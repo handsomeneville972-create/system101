@@ -22,10 +22,14 @@ export default async function DirectMessagePage({ params }: DirectPageProps) {
 
   return (
     <DirectChat
+      key={thread.peer.id}
       conversationId={thread.conversationId}
       peer={thread.peer}
       me={thread.me}
       initialMessages={thread.messages}
+      initialHasMore={thread.hasMore}
+      initialPinned={thread.pinned}
+      initialLastReadAt={thread.lastReadAt}
       peerLastReadAt={thread.peerLastReadAt}
     />
   );

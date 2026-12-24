@@ -8,6 +8,7 @@ import type { ChatMessage } from "@/lib/data/messages";
 import { deleteChatMessage } from "@/lib/actions/messages";
 import { MediaAttachment } from "./MediaAttachment";
 import { MessageHoverActions } from "./MessageHoverActions";
+import { PdfCard } from "../group/RichCards";
 
 function bubbleRadius(mine: boolean, first: boolean, last: boolean): string {
   if (first && last) {
@@ -23,7 +24,22 @@ function replySnippet(reply: NonNullable<ChatMessage["replyTo"]>): string {
   if (reply.deleted) return "Message removed";
   const body = reply.body.trim();
   if (body) return body;
-  return reply.hasImage ? "Photo" : "Message";
+  if (reply.mediaMime === "application/pdf") return "PDF";
+  if (reply.hasImage) {
+    return reply.mediaMime === "image/gif" ? "GIF" : "Photo";
+  }
+  return "Message";
+}
+
+function pdfFileName(message: ChatMessage): string {
+  const fromMeta =
+    message.meta && typeof message.meta.filename === "string"
+      ? message.meta.filename.trim()
+      : "";
+  if (fromMeta) return fromMeta.slice(0, 180);
+  const clean = message.attachmentPath?.split("/").pop();
+  if (clean) return clean.replace(/^[0-9a-f-]{36}\./i, "File.").slice(0, 96);
+  return "Document.pdf";
 }
 
 function ReplyQuote({
@@ -151,7 +167,10 @@ export function MessageBubble({
 
   const deleted = !!message.deletedAt;
   const hasBody = message.body.trim().length > 0;
-  const hasImage = !!message.attachmentUrl;
+  const isPdf = message.attachmentMime === "application/pdf";
+  const hasPdf =
+    !deleted && isPdf && (!!message.attachmentPath || !!message.attachmentUrl);
+  const hasImage = !deleted && !isPdf && !!message.attachmentUrl;
   const mediaOnly = hasImage && !hasBody;
   const hasActions = !deleted;
   const hasReactions = !deleted && message.reactions.length > 0;
@@ -219,6 +238,32 @@ export function MessageBubble({
             <MediaAttachment message={message} mine={mine} bare onOpen={onOpenImage} />
             {hasBody && (
               <p className="whitespace-pre-wrap break-words px-3 pb-2.5 pt-2 text-[14px] leading-[1.5]">
+                <HighlightedText text={message.body} query={highlight} mine={mine} />
+              </p>
+            )}
+          </div>
+        ) : hasPdf ? (
+          <div
+            className={cn(
+              "w-fit max-w-full overflow-hidden rounded-2xl border p-1.5",
+              mine
+                ? "border-black/10 bg-[#F4F4F5] text-[#09090B]"
+                : "border-[#262626] bg-[#181818] text-[#F4F4F5]",
+              bubbleRadius(mine, first, last)
+            )}
+          >
+            {message.replyTo && (
+              <div className="px-0.5 pb-1.5 pt-0.5">
+                <ReplyQuote message={message} mine={mine} onJumpTo={onJumpTo} />
+              </div>
+            )}
+            <PdfCard
+              filename={pdfFileName(message)}
+              bytes={message.attachmentBytes ?? null}
+              url={message.attachmentUrl}
+            />
+            {hasBody && (
+              <p className="whitespace-pre-wrap break-words px-1.5 pb-1.5 pt-2 text-[14px] leading-[1.5]">
                 <HighlightedText text={message.body} query={highlight} mine={mine} />
               </p>
             )}

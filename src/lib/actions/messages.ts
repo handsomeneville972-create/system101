@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
+import { isExternalChatMedia } from "@/lib/chat-media";
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getUser } from "@/lib/auth";
@@ -264,9 +265,13 @@ export async function sendChatMessage(
   const avatarPath = profileResult.data?.avatar_url ?? null;
   const externalAvatar = isExternalAvatarUrl(avatarPath) ? avatarPath : null;
   const [attachmentSigned, avatarSigned] = await Promise.all([
-    row.attachment_path
+    row.attachment_path && !isExternalChatMedia(row.attachment_path)
       ? admin.storage.from("chat").createSignedUrl(row.attachment_path, 3600)
-      : Promise.resolve({ data: null }),
+      : Promise.resolve({
+          data: isExternalChatMedia(row.attachment_path)
+            ? { signedUrl: row.attachment_path }
+            : null,
+        }),
     avatarPath && !externalAvatar
       ? admin.storage.from("avatars").createSignedUrl(avatarPath, 3600)
       : Promise.resolve({ data: null }),
