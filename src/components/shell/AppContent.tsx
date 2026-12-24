@@ -18,7 +18,7 @@ export function AppContent({ children }: { children: React.ReactNode }) {
           ? "bg-black"
           : cn(
               mounted
-                ? "md:transition-[padding-left] md:duration-200 md:ease-out"
+                ? "md:transition-[padding-left] md:duration-300 md:ease-out"
                 : "md:transition-none",
               collapsed
                 ? "md:pl-[64px] lg:pl-[76px]"

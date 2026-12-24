@@ -36,9 +36,9 @@ courses. A project of C. Levi Company.
 | Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`) |
 | Home feed | `/home` | `home_posts`, `home_post_likes`, `home_post_replies` + `post-media` bucket; `src/lib/data/home-posts.ts`, `src/lib/actions/home-posts.ts`, `src/components/home/*` |
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
-| Messages | `/messages`, `/messages/[slug]`, `/messages/dm/[username]` | `conversations`, `messages`, `conversation_reads`, `message_reactions`; realtime, attachments, pins, reactions, GIF picker (`GIPHY_API_KEY`) |
+| Messages | `/messages`, `/messages/[slug]`, `/messages/dm/[username]` | `conversations`, `messages`, `conversation_reads`, `message_reactions`; reference three-column Messages shell (`src/lib/messages-reference.ts`, `src/components/messages/inbox/*`) with real DB profile picker/thread send, reference-contact overlay, GIF picker (`GIPHY_API_KEY`); full-screen group/DM rooms keep realtime, attachments, pins, reactions |
 | Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
-| Find'em / groups | `/findem`, `/findem/[interest]`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `request_votes`, `group_invites` |
+| Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `request_votes`, `group_invites` |
 | Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish` | `apps`, `app_events`, `payments`; Paystack checkout |
 | Ebooku | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | `ebooks`, `reviews`, `payments`; private `ebook-files` / `ebook-covers` |
 | De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
@@ -47,9 +47,12 @@ courses. A project of C. Levi Company.
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | profile/avatar/username/payout details |
 
-The sidebar rail is part of the shared shell (`src/components/shell/*`). The
-Home page is a 3-zone layout on desktop (feed + collapsible "Your web" rail)
-and stacks cards below the feed on smaller screens. Chat (DM and group) uses
+The sidebar rail is part of the shared shell (`src/components/shell/*`). It
+starts expanded at 248px on desktop and collapses to a 64/76px octagon rail
+from the logo, with hover/focus tooltips. The Home page is a 3-zone layout on
+desktop (feed + collapsible "Your web" rail) and stacks cards below the feed on
+smaller screens. `/messages` is the three-column Messages shell (sidebar +
+conversation list + chat/details); group rooms and legacy DM deep links stay
 full-screen standalone surfaces (`shell-visibility.ts`).
 
 ## Database & migrations

@@ -1,54 +1,96 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   useEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ArrowUpRight, PanelLeftClose, X } from "lucide-react";
-import { NAV_LINKS, type NavItem } from "@/lib/nav";
-import { OctIcon } from "@/components/shell/oct-icon";
-import { SITE } from "@/lib/site";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createPortal } from "react-dom";
+import {
+  Bell,
+  BookOpen,
+  Compass,
+  House,
+  LayoutGrid,
+  Lightbulb,
+  LogOut,
+  MessageSquare,
+  Settings,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/cn";
+import {
+  MESSAGES_LOGO,
+  MESSAGES_OWN_AVATAR,
+} from "@/lib/messages-reference";
+import { OctIcon } from "@/components/shell/oct-icon";
+import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
+import { SignOutButton } from "@/components/SignOutButton";
 import { useSidebar } from "@/components/shell/sidebar-context";
 import { isStandaloneShellPath } from "@/components/shell/shell-visibility";
 
-function isActive(pathname: string, href: string) {
+type SidebarProps = {
+  profileHref: string;
+  unreadMessages: number;
+  unreadNotifications: number;
+  signedIn: boolean;
+};
+
+const LEGAL_LINKS = [
+  { href: "/terms", label: "Terms" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/about", label: "About" },
+  { href: "/how-it-works", label: "Help" },
+];
+
+function matchesPath(pathname: string, href: string) {
   if (href === "/home") return pathname === "/home";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function SidebarLink({
-  item,
-  active,
-  collapsed,
-}: {
-  item: NavItem;
-  active: boolean;
-  collapsed: boolean;
-}) {
-  const Icon = item.icon;
-  const isMail = item.href.startsWith("mailto:");
-  const isExternal = item.external === true || item.href.startsWith("http");
-  const className = cn(
-    "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition",
+function rowClass(active: boolean, collapsed: boolean, compact = false) {
+  const collapsedHeight = compact ? "md:h-[42px]" : "md:h-[48px]";
+  return cn(
+    "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
     active
       ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
       : "text-zinc-200 hover:bg-[var(--surface-3)]",
     collapsed &&
-      "rail-tile md:mx-0 md:h-[52px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+      cn(
+        "rail-tile md:mx-0 md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+        collapsedHeight
+      ),
     collapsed && !active && "md:text-zinc-200 md:hover:text-white",
-    collapsed &&
-      active &&
-      "md:bg-transparent md:text-[var(--accent)] md:shadow-none",
+    collapsed && active && "md:bg-transparent md:text-[var(--accent)] md:shadow-none"
   );
-  const title = collapsed ? item.label : undefined;
-  const activeAttr = active && collapsed ? "true" : undefined;
-  const content = (
+}
+
+function RowBody({
+  label,
+  active,
+  collapsed,
+  icon,
+  expandedIcon,
+  collapsedIcon,
+  badge = 0,
+  compact = false,
+}: {
+  label: string;
+  active: boolean;
+  collapsed: boolean;
+  icon: ReactNode;
+  expandedIcon?: ReactNode;
+  collapsedIcon?: ReactNode;
+  badge?: number;
+  compact?: boolean;
+}) {
+  return (
     <>
       {collapsed && active ? (
         <span
@@ -56,116 +98,184 @@ function SidebarLink({
           className="absolute left-0 top-1/2 z-10 hidden h-9 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)] md:block"
         />
       ) : null}
-      <OctIcon size={34} light={active} className={collapsed ? "md:hidden" : undefined}>
-        <Icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
-      </OctIcon>
+      <span className={cn(collapsed && "md:hidden")}>
+        {expandedIcon ?? (
+          <OctIcon size={34} light={active}>
+            {icon}
+          </OctIcon>
+        )}
+      </span>
       {collapsed ? (
-        <OctIcon size={46} accent={active} className="hidden md:inline-flex">
-          <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden />
-        </OctIcon>
+        <span
+          className={cn(
+            "hidden md:inline-flex",
+            !collapsedIcon && "[&_svg]:!h-[26px] [&_svg]:!w-[26px]",
+            !collapsedIcon && compact && "[&_svg]:!h-[19px] [&_svg]:!w-[19px]"
+          )}
+        >
+          {collapsedIcon ?? (
+            <OctIcon size={compact ? 34 : 46} accent={active}>
+              {icon}
+            </OctIcon>
+          )}
+        </span>
       ) : null}
       <span className={cn("truncate whitespace-nowrap", collapsed && "md:hidden")}>
-        {item.label}
+        {label}
       </span>
-      {isExternal ? (
-        <ArrowUpRight
-          className={cn("ml-auto h-3.5 w-3.5 shrink-0 opacity-70", collapsed && "md:hidden")}
-          aria-hidden
-        />
+      {badge > 0 && !active ? (
+        <span
+          className={cn(
+            "ml-auto min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] font-bold leading-5 text-black",
+            collapsed && "md:hidden"
+          )}
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
+      ) : null}
+      {badge > 0 && !active && collapsed ? (
+        <span className="absolute right-1.5 top-1.5 hidden h-1.5 w-1.5 rounded-full bg-white md:block" />
       ) : null}
     </>
   );
+}
 
-  if (isExternal) {
-    return (
-      <a
-        href={item.href}
-        target="_blank"
-        rel="noreferrer"
-        title={title}
-        data-active={activeAttr}
-        className={className}
-      >
-        {content}
-      </a>
-    );
-  }
-
-  if (isMail) {
-    return (
-      <a href={item.href} title={title} data-active={activeAttr} className={className}>
-        {content}
-      </a>
-    );
-  }
-
-  return (
-    <Link
-      href={item.href}
-      title={title}
-      aria-current={active ? "page" : undefined}
-      data-active={activeAttr}
-      className={className}
+function Tooltip({
+  label,
+  left,
+  top,
+}: {
+  label: string;
+  left: number;
+  top: number;
+}) {
+  return createPortal(
+    <span
+      role="tooltip"
+      className="pointer-events-none fixed z-[110] -translate-y-1/2 whitespace-nowrap rounded-full border border-[var(--line-strong)] bg-[#1a1a1e] px-3 py-1.5 text-[12px] font-medium text-white shadow-2xl"
+      style={{ left, top }}
     >
-      {content}
-    </Link>
+      {label}
+    </span>,
+    document.body
   );
 }
 
-function SidebarSection({
-  title,
-  links,
-  pathname,
+function SidebarLinkRow({
+  href,
+  label,
+  active,
   collapsed,
-  divider,
-  messages,
-  inbox,
+  showTooltip,
+  icon,
+  expandedIcon,
+  collapsedIcon,
+  badge = 0,
+  compact = false,
+  onNavigate,
 }: {
-  title: string;
-  links: NavItem[];
-  pathname: string;
+  href: string;
+  label: string;
+  active: boolean;
   collapsed: boolean;
-  divider?: boolean;
-  messages?: ReactNode;
-  inbox?: ReactNode;
+  showTooltip: boolean;
+  icon: ReactNode;
+  expandedIcon?: ReactNode;
+  collapsedIcon?: ReactNode;
+  badge?: number;
+  compact?: boolean;
+  onNavigate?: () => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const show = () => {
+    if (!showTooltip) return;
+    const rect = rowRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setCoords({ left: rect.right + 12, top: rect.top + rect.height / 2 });
+  };
+  const hide = () => setCoords(null);
   return (
-    <section className={cn(divider && "mt-2 border-t border-white/[0.06] pt-2")}>
-      <h2 className="sr-only">{title}</h2>
-      <ul className="space-y-1">
-        {links.map((item) => {
-          const inert =
-            item.external === true ||
-            item.href.startsWith("http") ||
-            item.href.startsWith("mailto:");
-          return (
-            <li key={item.href}>
-              <SidebarLink
-                item={item}
-                active={!inert && isActive(pathname, item.href)}
-                collapsed={collapsed}
-              />
-            </li>
-          );
-        })}
-        {messages ? <li>{messages}</li> : null}
-        {inbox ? <li>{inbox}</li> : null}
-      </ul>
-    </section>
+    <div
+      ref={rowRef}
+      className="relative w-full"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
+      <Link
+        href={href}
+        aria-current={active ? "page" : undefined}
+        data-active={active && collapsed ? "true" : undefined}
+        onClick={onNavigate}
+        className={rowClass(active, collapsed, compact)}
+      >
+        <RowBody
+          label={label}
+          active={active}
+          collapsed={collapsed}
+          icon={icon}
+          expandedIcon={expandedIcon}
+          collapsedIcon={collapsedIcon}
+          badge={badge}
+          compact={compact}
+        />
+      </Link>
+      {coords ? (
+        <Tooltip label={label} left={coords.left} top={coords.top} />
+      ) : null}
+    </div>
+  );
+}
+
+function SidebarSignOutRow({
+  collapsed,
+  showTooltip,
+}: {
+  collapsed: boolean;
+  showTooltip: boolean;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const show = () => {
+    if (!showTooltip) return;
+    const rect = rowRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setCoords({ left: rect.right + 12, top: rect.top + rect.height / 2 });
+  };
+  const hide = () => setCoords(null);
+  return (
+    <div
+      ref={rowRef}
+      className="relative w-full"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
+      <SignOutButton className={rowClass(false, collapsed, true)}>
+        <RowBody
+          label="Sign out"
+          active={false}
+          collapsed={collapsed}
+          compact
+          icon={<LogOut className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />}
+        />
+      </SignOutButton>
+      {coords ? (
+        <Tooltip label="Sign out" left={coords.left} top={coords.top} />
+      ) : null}
+    </div>
   );
 }
 
 export function AppSidebar({
-  account,
-  company,
-  messages,
-  inbox,
-}: {
-  account: ReactNode;
-  company: ReactNode;
-  messages?: ReactNode;
-  inbox?: ReactNode;
-}) {
+  profileHref,
+  unreadMessages,
+  unreadNotifications,
+  signedIn,
+}: SidebarProps) {
   const {
     collapsed,
     mounted,
@@ -186,10 +296,33 @@ export function AppSidebar({
     };
   }, [mobileOpen]);
 
+  if (isStandaloneShellPath(pathname)) return null;
+
+  const settingsActive =
+    pathname === "/settings" || pathname.startsWith("/settings/");
+  const profileActive =
+    profileHref.startsWith("/@") &&
+    (pathname === profileHref || pathname.startsWith(`${profileHref}/`));
+  const showTooltip = collapsed && isDesktop;
+  const brandLabel = isDesktop
+    ? collapsed
+      ? "Expand sidebar"
+      : "Collapse sidebar"
+    : "Close navigation";
+  const handleBrandClick = () => {
+    if (isDesktop) toggleCollapsed();
+    else closeMobile();
+  };
+
+  const iconClass = "h-[19px] w-[19px]";
+  const navIcon = (Icon: typeof House) => (
+    <Icon className={iconClass} strokeWidth={1.8} aria-hidden />
+  );
+
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!mobileOpen || event.key !== "Tab") return;
     const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
@@ -203,18 +336,14 @@ export function AppSidebar({
     }
   };
 
-  // A group chat is a full-screen surface: no sidebar, mobile header or
-  // content offset. The inbox at /messages keeps the regular shell.
-  if (isStandaloneShellPath(pathname)) return null;
-
   return (
     <>
       <div
-        aria-hidden
+        aria-hidden="true"
         onClick={closeMobile}
         className={cn(
           "fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] transition-opacity duration-200 md:hidden",
-          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
+          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
         )}
       />
       <aside
@@ -230,97 +359,295 @@ export function AppSidebar({
         }}
         onSubmitCapture={closeMobile}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[85vw] flex-col overflow-hidden border-r hairline bg-[var(--sidebar,#0a0a0c)] text-zinc-200 md:max-w-none",
+          "sidebar-surface fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[85vw] flex-col overflow-hidden border-r border-[var(--line)] text-[var(--text)] md:max-w-none",
           "max-md:transition-transform max-md:duration-300 max-md:ease-[cubic-bezier(0.4,0,0.2,1)]",
           mounted
             ? "md:transition-[width] md:duration-300 md:ease-out"
             : "md:transition-none",
           collapsed ? "md:w-[64px] lg:w-[76px]" : "md:w-[248px]",
-          mobileOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
+          mobileOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full"
         )}
       >
         <div
-          className={cn(
-            "flex h-14 shrink-0 items-center gap-1 px-2.5",
-            collapsed && "md:justify-center md:px-0",
-          )}
+          aria-hidden="true"
+          className="honeycomb-wrap pointer-events-none absolute inset-x-0 bottom-0 h-[330px] overflow-hidden"
         >
-          <Link
-            href="/"
-            onClick={closeMobile}
-            aria-label={`${SITE.name} home`}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1.5 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
-              collapsed && "md:hidden",
-            )}
-          >
-            <Image
-              src={SITE.logo}
-              alt={SITE.name}
-              width={406}
-              height={396}
-              className="h-7 w-7 shrink-0"
-              priority
-            />
-            <span className="truncate text-sm font-semibold tracking-tight">
-              {SITE.name}
-            </span>
-          </Link>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={closeMobile}
-            aria-label="Close navigation"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:hidden"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            aria-controls="app-sidebar"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={cn(
-              "hidden shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:inline-flex",
-              collapsed
-                ? "rail-tile h-[54px] w-full text-zinc-200"
-                : "h-9 w-9 rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white"
-            )}
-          >
-            {collapsed ? (
-              <Image
-                src={SITE.logo}
-                alt=""
-                width={406}
-                height={396}
-                className="h-9 w-9 shrink-0"
-              />
-            ) : (
-              <PanelLeftClose className="h-5 w-5" aria-hidden />
-            )}
-          </button>
+          <Honeycomb cell={34} className="inset-0 h-full w-full opacity-90" />
         </div>
 
-        <div className="sidebar-scroll flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-1.5 py-2 data-[collapsed=true]:md:px-0">
-          <nav aria-label="Primary" className="shrink-0">
-            <SidebarSection
-              title="Explore"
-              links={NAV_LINKS}
-              pathname={pathname}
-              collapsed={collapsed}
-              messages={messages}
-              inbox={inbox}
-            />
-          </nav>
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+          <div
+            className={cn(
+              "relative flex h-[84px] shrink-0 items-start px-4 pt-5",
+              collapsed && "md:justify-center md:px-0"
+            )}
+          >
+            {!collapsed ? (
+              <button
+                type="button"
+                onClick={handleBrandClick}
+                aria-expanded={!collapsed}
+                aria-controls="app-sidebar"
+                aria-label={brandLabel}
+                className="flex min-w-0 items-center gap-3 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-black">
+                  <Image
+                    src={MESSAGES_LOGO}
+                    alt=""
+                    width={88}
+                    height={88}
+                    className="h-full w-full object-cover"
+                    priority
+                  />
+                </span>
+                <span className="truncate text-[20px] font-bold tracking-tight text-white">
+                  De&apos;System
+                </span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleBrandClick}
+                  aria-expanded={!collapsed}
+                  aria-controls="app-sidebar"
+                  aria-label={brandLabel}
+                  title="Expand sidebar"
+                  className="hidden min-w-0 items-center gap-3 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:flex"
+                >
+                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[12px] bg-black">
+                    <Image
+                      src={MESSAGES_LOGO}
+                      alt=""
+                      width={96}
+                      height={96}
+                      className="h-full w-full object-cover"
+                      priority
+                    />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBrandClick}
+                  aria-label={brandLabel}
+                  className="flex min-w-0 items-center gap-3 rounded-[12px] md:hidden"
+                >
+                  <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[12px] bg-black">
+                    <Image
+                      src={MESSAGES_LOGO}
+                      alt=""
+                      width={88}
+                      height={88}
+                      className="h-full w-full object-cover"
+                      priority
+                    />
+                  </span>
+                  <span className="truncate text-[20px] font-bold tracking-tight text-white">
+                    De&apos;System
+                  </span>
+                </button>
+              </>
+            )}
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={closeMobile}
+              aria-label="Close navigation"
+              className="absolute right-3 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:hidden"
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
 
-          <div className={cn("mt-auto shrink-0", collapsed && "md:hidden")}>
-            {company}
+          <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+            <nav
+              aria-label="Primary"
+              className={cn("shrink-0 px-4", collapsed && "md:px-0")}
+            >
+              <ul className={cn("flex flex-col gap-2", collapsed && "md:gap-1.5")}>
+                <li>
+                  <SidebarLinkRow
+                    href="/home"
+                    label="Home"
+                    active={matchesPath(pathname, "/home")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(House)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href={profileHref}
+                    label="Profile"
+                    active={profileActive}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={null}
+                    expandedIcon={
+                      <OctAvatar
+                        src={MESSAGES_OWN_AVATAR}
+                        name="Profile"
+                        size={34}
+                      />
+                    }
+                    collapsedIcon={
+                      <OctAvatar
+                        src={MESSAGES_OWN_AVATAR}
+                        name="Profile"
+                        size={46}
+                      />
+                    }
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/findem"
+                    label="Find'em"
+                    active={matchesPath(pathname, "/findem")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(Compass)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/suggy"
+                    label="Suggy"
+                    active={matchesPath(pathname, "/suggy")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(Lightbulb)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/groups"
+                    label="Group Chat"
+                    active={matchesPath(pathname, "/groups")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(UsersRound)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/messages"
+                    label="Messages"
+                    active={matchesPath(pathname, "/messages")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(MessageSquare)}
+                    badge={unreadMessages}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/notifications"
+                    label="Notifications"
+                    active={matchesPath(pathname, "/notifications")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(Bell)}
+                    badge={unreadNotifications}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/ebooku"
+                    label="Ebooku"
+                    active={matchesPath(pathname, "/ebooku")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(BookOpen)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+                <li>
+                  <SidebarLinkRow
+                    href="/apps"
+                    label="Apps"
+                    active={matchesPath(pathname, "/apps")}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    icon={navIcon(LayoutGrid)}
+                    onNavigate={closeMobile}
+                  />
+                </li>
+              </ul>
+            </nav>
+          </div>
+
+          <div
+            className={cn(
+              "shrink-0 px-4 pb-[max(28px,env(safe-area-inset-bottom))]",
+              collapsed && "md:px-0 md:pb-4"
+            )}
+          >
+            <ul className={cn("flex flex-col gap-2", collapsed && "md:gap-1.5")}>
+              <li>
+                <SidebarLinkRow
+                  href="/settings"
+                  label="Settings"
+                  active={settingsActive}
+                  collapsed={collapsed}
+                  showTooltip={showTooltip}
+                  compact
+                  icon={navIcon(Settings)}
+                  onNavigate={closeMobile}
+                />
+              </li>
+              <li>
+                {signedIn ? (
+                  <SidebarSignOutRow
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                  />
+                ) : (
+                  <SidebarLinkRow
+                    href="/auth/sign-in"
+                    label="Sign in"
+                    active={false}
+                    collapsed={collapsed}
+                    showTooltip={showTooltip}
+                    compact
+                    icon={navIcon(LogOut)}
+                    onNavigate={closeMobile}
+                  />
+                )}
+              </li>
+            </ul>
+
+            <nav
+              aria-label="Company"
+              className={cn("mt-3", collapsed && "md:hidden")}
+            >
+              <ul className="flex items-center justify-between px-1.5 text-[11px] font-medium text-[var(--muted)]">
+                {LEGAL_LINKS.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      onClick={closeMobile}
+                      className="rounded-sm transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2.5 px-1.5 text-[11px] text-[var(--muted)]">
+                © 2026 De&apos;System
+              </p>
+            </nav>
           </div>
         </div>
-
-        <div className="shrink-0 border-t hairline p-1.5">{account}</div>
       </aside>
     </>
   );

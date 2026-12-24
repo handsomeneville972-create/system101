@@ -839,6 +839,33 @@ export async function directMessageCandidates(): Promise<DirectPeer[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Profile ids for reference contact usernames that exist in Supabase. */
+export async function directPeerIdsByUsername(
+  usernames: string[]
+): Promise<Record<string, string>> {
+  const handles = Array.from(
+    new Set(usernames.map((name) => handleOf(name)).filter(Boolean))
+  );
+  if (handles.length === 0) return {};
+
+  const sb = await supabaseServer();
+  const { data, error } = await sb
+    .from("profiles")
+    .select("id, username")
+    .in("username", handles);
+  if (error) {
+    if (!isMissingDirectMessagesError(error)) {
+      console.error("directPeerIdsByUsername", error.message);
+    }
+    return {};
+  }
+  const map: Record<string, string> = {};
+  for (const row of (data ?? []) as { id: string; username: string | null }[]) {
+    if (row.username) map[row.username] = row.id;
+  }
+  return map;
+}
+
 /** Sign one attachment for the send action's optimistic result. */
 export async function signedAttachment(path: string): Promise<string | null> {
   // GIPHY media is a public URL; only Storage paths are signed.

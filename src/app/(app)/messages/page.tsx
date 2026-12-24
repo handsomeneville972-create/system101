@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
-import { directMessageCandidates, inboxThreads } from "@/lib/data/direct-messages";
-import { InboxClient } from "@/components/messages/inbox/InboxClient";
+import { getUser, getProfile } from "@/lib/auth";
+import {
+  directMessageCandidates,
+  directPeerIdsByUsername,
+  directThreadByUsername,
+} from "@/lib/data/direct-messages";
+import { myGroups } from "@/lib/data/groups";
+import { REFERENCE_PEOPLE, referencePersonByUsername } from "@/lib/messages-reference";
+import { MessagesClient } from "@/components/messages/inbox/MessagesClient";
+import type { RealThreadPayload } from "@/components/messages/inbox/types";
 
 export const instant = false;
 
@@ -10,20 +17,55 @@ export const metadata: Metadata = {
   title: "Messages",
 };
 
-export default async function MessagesPage() {
+type MessagesPageProps = {
+  searchParams: Promise<{ dm?: string }>;
+};
+
+export default async function MessagesPage({ searchParams }: MessagesPageProps) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/messages");
 
-  const [{ threads, directMessagesReady }, candidates] = await Promise.all([
-    inboxThreads(),
-    directMessageCandidates(),
-  ]);
+  const { dm } = await searchParams;
+  const referenceUsernames = Object.values(REFERENCE_PEOPLE).map(
+    (person) => person.username
+  );
+  const [profile, candidates, referencePeerIds, memberships, realThread] =
+    await Promise.all([
+      getProfile(),
+      directMessageCandidates(),
+      directPeerIdsByUsername(referenceUsernames),
+      myGroups(),
+      dm && !referencePersonByUsername(dm)
+        ? directThreadByUsername(dm)
+        : Promise.resolve(null),
+    ]);
+
+  const groups = memberships.flatMap(({ group }) =>
+    group ? [{ id: group.id, name: group.name, slug: group.slug }] : []
+  );
+
+  let initialRealThread: RealThreadPayload | null = null;
+  if (realThread && realThread.status === "ok") {
+    const key = `real:${realThread.peer.username ?? realThread.peer.id}`;
+    initialRealThread = {
+      key,
+      conversationId: realThread.conversationId,
+      peer: realThread.peer,
+      me: realThread.me,
+      messages: realThread.messages,
+    };
+  }
 
   return (
-    <InboxClient
-      threads={threads}
-      candidates={directMessagesReady ? candidates : []}
-      directMessagesReady={directMessagesReady}
+    <MessagesClient
+      me={{
+        id: user.id,
+        name: profile?.display_name?.trim() || profile?.username || "Captain Levi",
+      }}
+      initialRealThread={initialRealThread}
+      candidates={candidates}
+      referencePeerIds={referencePeerIds}
+      groups={groups}
     />
   );
 }

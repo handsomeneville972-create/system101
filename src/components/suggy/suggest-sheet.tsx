@@ -17,15 +17,19 @@ export function SuggestSheet({
   viewerId,
   onClose,
   onSent,
+  initialTitle = "",
+  initialBody = "",
 }: {
   groups: SuggestGroup[];
   viewerId?: string;
   onClose: () => void;
   onSent: (groupName: string) => void;
+  initialTitle?: string;
+  initialBody?: string;
 }) {
   const [groupId, setGroupId] = useState<string>(groups[0]?.id ?? "");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [title, setTitle] = useState(initialTitle);
+  const [body, setBody] = useState(initialBody);
   const [hashtags, setHashtags] = useState("");
   const [mediaPaths, setMediaPaths] = useState<string[]>([]);
   const [uploadKey, setUploadKey] = useState(0);

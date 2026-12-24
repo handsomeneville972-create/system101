@@ -4952,7 +4952,7 @@ body {
   transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .spin-hover:hover .oct-frame {
     transform: rotate(45deg);
   }
@@ -5904,3 +5904,53 @@ select option {
     animation: none;
   }
 }
+
+/* Messages + Sidebar reference surface ------------------------------------ */
+
+.sidebar-surface {
+  background: linear-gradient(180deg, #0a0a0c 0%, rgba(10, 10, 12, 0) 92%),
+    var(--bg);
+}
+
+.sidebar-surface .honeycomb-wrap {
+  -webkit-mask-image: linear-gradient(to top, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 58%, transparent 100%);
+}
+
+.chat-composer-input {
+  min-height: 44px;
+  max-height: 140px;
+  resize: none;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--surface-2);
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--text);
+  box-shadow: none;
+  transition: border-color 0.2s ease;
+  scrollbar-width: none;
+}
+
+.chat-composer-input::-webkit-scrollbar {
+  display: none;
+}
+
+.chat-composer-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.chat-composer-input:focus,
+.chat-composer-input:focus-visible {
+  outline: none;
+  border-color: rgba(232, 232, 238, 0.55);
+}
+
+.messages-page {
+  overscroll-behavior: none;
+}
+
+

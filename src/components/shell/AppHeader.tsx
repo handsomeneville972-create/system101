@@ -12,6 +12,8 @@ export function AppHeader() {
 
   // The inbox draws its own header row, including the menu button.
   if (pathname === "/notifications") return null;
+  // Messages is a full-height surface that draws its own mobile header row.
+  if (pathname === "/messages") return null;
   // Suggy draws its own app bar (avatar, title, search).
   if (pathname === "/suggy") return null;
   // Chat is a full-screen surface with its own header and back chevron.

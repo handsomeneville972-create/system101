@@ -17,6 +17,7 @@ import {
   directChatSnapshot,
   directMessagesAfter,
   directMessagesOlder,
+  directThreadByUsername,
   isMissingDirectMessagesError,
   type DirectChatCursor,
   type DirectChatSnapshot,
@@ -239,6 +240,38 @@ export async function startDirectConversation(peerId: string): Promise<StartDire
     conversationId: data,
     username: (profile?.username as string | undefined) ?? null,
   };
+}
+
+export type OpenDirectThreadResult =
+  | {
+      ok: true;
+      thread: Extract<
+        Awaited<ReturnType<typeof directThreadByUsername>>,
+        { status: "ok" }
+      >;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Open (or lazily create) a real direct conversation from the Messages profile
+ * picker and return its persisted thread for the inline chat panel.
+ */
+export async function openDirectThreadAction(
+  peerId: string
+): Promise<OpenDirectThreadResult> {
+  const started = await startDirectConversation(peerId);
+  if (!started.ok) return started;
+  if (!started.username) {
+    return { ok: false, error: "This member has no username yet." };
+  }
+  const thread = await directThreadByUsername(started.username);
+  if (thread.status === "not_found") {
+    return { ok: false, error: "Member not found." };
+  }
+  if (thread.status === "self") {
+    return { ok: false, error: "That is you." };
+  }
+  return { ok: true, thread };
 }
 
 export async function sendDirectMessage(
