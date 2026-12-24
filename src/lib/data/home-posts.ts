@@ -13,6 +13,7 @@ import {
   type HomeFeedPage,
   type HomeFeedPerson,
   type HomePost,
+  type ProfilePost,
 } from "@/lib/home-feed";
 
 export type {
@@ -194,6 +195,45 @@ export async function listHomePosts(
   });
 
   return { items, nextCursor };
+}
+
+/** Recent posts for a member profile (visible to signed-in members via RLS). */
+export async function homePostsByAuthor(
+  authorId: string,
+  limit = 12
+): Promise<ProfilePost[]> {
+  const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
+  if (!user || !authorId) return [];
+
+  const { data, error } = await sb
+    .from("home_posts")
+    .select("id,body,hashtags,media,created_at")
+    .eq("author_id", authorId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+
+  const rows = data as unknown as PostRow[];
+  const mediaPaths = rows.flatMap((row) =>
+    Array.isArray(row.media)
+      ? row.media.filter((value): value is string => typeof value === "string")
+      : []
+  );
+  const mediaSigned =
+    mediaPaths.length > 0
+      ? await cachedSignedUrls("post-media", mediaPaths)
+      : ({} as Record<string, string>);
+
+  return rows.map((row) => ({
+    id: row.id,
+    body: row.body,
+    hashtags: row.hashtags ?? [],
+    media: (Array.isArray(row.media) ? row.media : [])
+      .map((path) => mediaSigned[path])
+      .filter((url): url is string => !!url)
+      .slice(0, 4),
+    createdAt: row.created_at,
+  }));
 }
 
 /** The composer avatar and name. */

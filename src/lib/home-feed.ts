@@ -41,6 +41,14 @@ export type HomeFeedPage = {
   nextCursor: string | null;
 };
 
+export type ProfilePost = {
+  id: string;
+  body: string;
+  hashtags: string[];
+  media: string[];
+  createdAt: string;
+};
+
 export function extractHashtags(body: string): string[] {
   const found = body.match(/#[\p{L}\p{N}_-]+/gu) ?? [];
   const tags = found

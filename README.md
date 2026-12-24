@@ -1,136 +1,157 @@
 # De\`System
 
 Find your people. Build. Grow. De\`System is a members' network of small,
-member-run rooms for builders, with a member ebook library, free courses and an
-app directory. A project of C. Levi Company.
+member-run rooms for builders, with a member home feed, realtime messages,
+passed-signal showcase (Suggy), an app directory, an ebook library and free
+courses. A project of C. Levi Company.
 
 - Production: https://system101.network
 - Setup & deployment: [docs/setup/deploy.md](docs/setup/deploy.md)
 - Feature briefs: [docs/features](docs/features)
 - Database schema: [supabase/schema.sql](supabase/schema.sql)
+- Android release notes: [docs/android-release.md](docs/android-release.md)
 
-## Getting started
+## Architecture
+
+- **Framework:** Next.js 16 App Router (Cache Components), React 19, TypeScript strict.
+- **Styling:** Tailwind CSS v4 + design tokens in `src/app/globals.css`
+  ("De'System Home design layer": `--bg`, `--surface*`, `--line*`, `--silver`,
+  `--muted`, `--green`, octagon `.oct`/`.rail-tile`/`.oct-frame`, cards, hover
+  motion, composer and pill inputs).
+- **Backend:** Supabase Postgres with row-level security, Supabase Auth (email
+  password, Google OAuth, recovery), Supabase Realtime, and private Supabase
+  Storage buckets. Server Actions under `src/lib/actions/*` are the API layer;
+  every action authenticates, validates input, applies ownership/membership
+  checks and uses the RLS-scoped server client (or service role only after an
+  explicit check). There is **no** file-based records API or local JSON database.
+- **Data layer:** `src/lib/data/*` reads through request-scoped Supabase
+  clients; public feeds use Next `"use cache"` (`src/lib/cache.ts`); signed
+  Storage URLs are generated server-side (`src/lib/media-signing.ts`).
+- **Package manager / scripts:** npm. See `package.json` scripts below.
+
+## Modules
+
+| Area | Route | Data / actions |
+| --- | --- | --- |
+| Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`) |
+| Home feed | `/home` | `home_posts`, `home_post_likes`, `home_post_replies` + `post-media` bucket; `src/lib/data/home-posts.ts`, `src/lib/actions/home-posts.ts`, `src/components/home/*` |
+| Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
+| Messages | `/messages`, `/messages/[slug]`, `/messages/dm/[username]` | `conversations`, `messages`, `conversation_reads`, `message_reactions`; realtime, attachments, pins, reactions, GIF picker (`GIPHY_API_KEY`) |
+| Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
+| Find'em / groups | `/findem`, `/findem/[interest]`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `request_votes`, `group_invites` |
+| Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish` | `apps`, `app_events`, `payments`; Paystack checkout |
+| Ebooku | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | `ebooks`, `reviews`, `payments`; private `ebook-files` / `ebook-covers` |
+| De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
+| Profile | `/@username` (legacy `/u/*` 308) | profile, posts, groups, apps, books; network + message actions |
+| Notifications | `/notifications` | `notifications`, join-request/review actions |
+| Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
+| Settings | `/settings`, `/settings/payouts` | profile/avatar/username/payout details |
+
+The sidebar rail is part of the shared shell (`src/components/shell/*`). The
+Home page is a 3-zone layout on desktop (feed + collapsible "Your web" rail)
+and stacks cards below the feed on smaller screens. Chat (DM and group) uses
+full-screen standalone surfaces (`shell-visibility.ts`).
+
+## Database & migrations
+
+All database changes live in `supabase/migrations/` and are idempotent. Apply
+new migrations through the Supabase dashboard SQL editor or Management API
+before deploying code that depends on them, and mirror standing changes into
+`supabase/schema.sql` where appropriate.
+
+Recent feature migrations:
+
+- `20261223_home_posts.sql` — home posts, likes, replies and RLS.
+- `20261224_post_media.sql` — `home_posts.media` (≤4 images, image-only posts),
+  Suggy media cap, owned-path validation trigger, private `post-media` bucket
+  (5 MB, JPEG/PNG/WebP/GIF, own-folder policies), `create_group_suggy` accepts
+  up to 4 images, performance indexes.
+- `20261224_chat_giphy_media.sql` — allows GIPHY-hosted media URLs in the
+  `messages` insert policy for `kind='gif'`.
+- Earlier migrations cover auth/profile identities, groups/votes, ebooks,
+  courses, apps, notifications, analytics, payouts, chat pass 2 (replies,
+  edits, pins, reactions, receipts), direct messages, Suggy showcase and group
+  chat.
+
+There is **no production seed step**. Live member data is real; QA scripts only
+create temporary users/rows and clean them up afterwards. Storage buckets are
+private and served through short-lived signed URLs.
+
+## Environment
+
+Copy `.env.example` to `.env.local` and fill in the values. Never commit real
+keys.
 
 ```bash
-npm install
-cp .env.example .env.local   # fill Supabase + Paystack keys
-npm run dev
+cp .env.example .env.local
 ```
 
-Open http://localhost:3000.
+Required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`,
+`NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `NEXT_PUBLIC_SITE_URL`.
+Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
+`PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
+`GIPHY_API_KEY`.
 
-## Routes
-
-`/` is the login-first home: it renders the auth card (`src/app/page.tsx`) and
-sends a signed-in member to `/home`.
-
-Public, indexable pages live under `(marketing)` or beside the login shell:
-
-`/about`, `/contact`, `/how-it-works`, `/findem`, `/ebooku`, `/decourse`,
-`/apps`, `/suggy`, `/privacy`, `/terms`.
-
-Sign-in and sign-up live at `/auth/sign-in` and `/auth/sign-up` and are
-`noindex`. Product areas use the sidebar shell under `(app)`. Protected routes
-redirect to `/auth/sign-in?next=…` from `src/proxy.ts`.
-
-## Design layer
-
-The visual language comes from the De'System Home export and lives in
-`src/app/globals.css` under "De'System Home design layer": tokens (`--bg`,
-`--surface*`, `--line*`, `--silver`, `--muted`, `--green`, bubbles), the octagon
-tile (`.rail-tile`), the octagon clip (`.oct`), the card, the composer bar, the
-hover motion system and the Network button.
-
-`src/components/shell/oct-icon.tsx` draws the octagon icon frame used by the
-sidebar rail and the profile buttons. The rail shows octagon tiles when it is
-collapsed on a desktop screen; the mobile drawer keeps the labelled pills.
-
-## Profile dashboard
-
-The sidebar holds the product areas only. A member's apps and earnings live in
-their dashboard, opened from the profile (`/@username` → **Dashboard**) or from
-the account menu at the bottom of the sidebar.
-
-- `/dashboard` — apps and earnings summary for the signed-in member
-- `/dashboard/apps` — full app analytics
-- `/dashboard/earnings` — sales and payouts
-
-All three are protected by `src/proxy.ts`. Data comes from `analyticsFor()` in
-`src/lib/data/analytics.ts` and `sellerEarnings()` in `src/lib/data/earnings.ts`.
-
-SEO resources: `/robots.txt` (`src/app/robots.ts`), `/sitemap.xml`
-(`src/app/sitemap.ts`), `/llms.txt` and `/llms-full.txt` (route handlers in
-`src/app/llms*.txt/route.ts`, plain text for AI agents). One JSON-LD `@graph`
-(WebSite, Organization, WebApplication/SoftwareApplication) lives in
-`src/lib/structured-data.ts`.
-
-## Home feed
-
-`/home` is the signed-in home: the "Needs you" panel, the network feed and the
-right rail (your rooms, passed signals with pass rate, new books).
-
-The feed is real and stored in Postgres:
-
-- `public.home_posts` — author, body, hashtags, created at
-- `public.home_post_likes` — one row per member per post
-- `public.home_post_replies` — threaded replies, three shown per post
-
-Data lives in `src/lib/data/home-posts.ts`, writes in
-`src/lib/actions/home-posts.ts` (server actions with rate limits and an
-ownership check), and the UI in `src/components/home/feed/`. Row level security
-lets any signed-in member read the feed and only the author write or delete a
-post, like as themselves, or reply as themselves.
-
-Apply `supabase/migrations/20261223_home_posts.sql` before the first deploy of
-this feature. The page also fails soft: with no migration it shows an empty
-feed instead of an error.
+On Vercel the project `system101` has its serverless function region set to
+`cdg1` (Paris), colocated with the Supabase project in `eu-west-3`.
 
 ## Commands
 
 ```bash
-npm run dev      # dev server
-npm run build    # production build (set NEXT_PUBLIC_SITE_URL first)
-npm run lint     # eslint
-npx tsc --noEmit # typecheck
+npm install
+npm run dev                    # dev server (http://localhost:3000)
+npm run build                  # production build
+npm run start                  # serve production build
+npm run lint                   # eslint
+node node_modules/typescript/bin/tsc --noEmit   # typecheck
 ```
 
-## Brand assets
+Android shell (Capacitor WebView loading the live site):
 
-`scripts/generate-brand-assets.py` regenerates `public/favicon.ico`,
-`favicon-16/32/48.png`, `icon-192.png`, `icon-512.png`,
-`icon-maskable-512.png`, `apple-touch-icon.png` and `og-image.png` from
-`public/logo.png`. The script is idempotent and reads the brand name, tagline
-and domain from `src/lib/site.ts`. Run it from the repo root with Python 3 and
-Pillow (`python -m pip install Pillow`).
+```bash
+npm run android:sync           # npx cap sync android
+npm run android:apk            # gradle assembleRelease (see docs/android-release.md)
+```
 
-Brand constants (name, legal name, canonical URL, description, support email)
-live in `src/lib/site.ts`. Page metadata helpers live in `src/lib/seo.ts`, and
-JSON-LD builders in `src/lib/structured-data.ts`.
+The signed APK served at `/downloads/app-release.apk` is committed under
+`public/downloads/`; rebuild notes (including the local Android toolchain) are
+in `docs/android-release.md`.
 
-## Public URLs
+## Routes & URLs
 
-All public link building lives in `src/lib/urls.ts`. Share buttons, copy-link
-actions, canonical tags and the sitemap use it, so no component builds its own
-URL. The origin comes from `NEXT_PUBLIC_SITE_URL` and falls back to
-`https://system101.network`.
+`/` is the login-first home: it renders the auth card (`src/app/page.tsx`) and
+sends a signed-in member to `/home`. Sign-in/sign-up live at `/auth/sign-in`
+and `/auth/sign-up` and are `noindex`.
 
-| Resource | Canonical URL | Legacy URL |
-| --- | --- | --- |
-| Profile | `/@username` | `/u/<id>` and `/u/<username>` redirect (308) |
-| App listing | `/apps/<slug>` | `/apps/<uuid>` redirects (308) |
-| Room | `/groups/<slug>` | none |
-| Ebook | `/ebooku/<id>` | none |
-| Course | `/decourse/<id>` | none |
+Protected routes redirect to `/auth/sign-in?next=…` from `src/proxy.ts`, which
+also verifies Supabase sessions locally (`auth.getClaims()` with cached JWKS for
+ES256 tokens) and forwards trusted identity headers to server components and
+actions.
 
-Profile handles are lowercase, 3–20 characters, letters, numbers and
-underscores. Reserved words cover the public URL space (`login`, `register`,
-`support`, `settings`, `api`, `about`, `post`, `product`, `company`, `listing`,
-and others). A username change keeps the old handle as an alias in
-`public.username_aliases`; the proxy sends the old link to the current handle
-with a 308 and refuses the name to other members. Apply
-`supabase/migrations/20261219_public_identities.sql` to enable aliases and the
-extended reserved list. Without it, current usernames still resolve.
+Public, indexable pages live under `(marketing)` or beside the login shell:
+`/about`, `/contact`, `/how-it-works`, `/findem`, `/ebooku`, `/decourse`,
+`/apps`, `/suggy`, `/privacy`, `/terms`.
 
-Internal ids stay in the database. They are never required in a shared link.
-Signed storage URLs stay private and short-lived; share the resource page
-instead.
+All public link building lives in `src/lib/urls.ts`. Profile handles are
+lowercase, 3–20 characters, letters, numbers and underscores; username changes
+keep aliases in `public.username_aliases` and old `/u/*` links 308-redirect to
+`/@username`. Internal ids stay in the database and are never required in
+shared links.
+
+SEO resources: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`,
+JSON-LD in `src/lib/structured-data.ts`, brand assets regenerated with
+`python scripts/generate-brand-assets.py` (Pillow).
+
+## Verification
+
+There is no unit-test runner in this repository; verification is done with:
+
+1. `tsc --noEmit`, ESLint (pre-existing baseline issues live in a few untouched
+   legacy files), and a production `next build`.
+2. Temporary QA accounts + headless-browser (CDP) flows against a local
+   production build for auth, Home posts and 4-image uploads, Network, Suggy,
+   Messages/DM/group chat, profile, settings and responsive breakpoints
+   (390×844 and 1440×900), with QA rows/storage objects deleted afterwards.
+3. Live smoke checks after Vercel deployment (protected routes 307, public
+   routes 200, APK download headers/hash).

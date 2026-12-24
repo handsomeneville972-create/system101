@@ -1,62 +1,6 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  BookOpen,
-  LayoutGrid,
-  Lightbulb,
-  Search,
-} from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-
-const ACTION =
-  "inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 transition-colors hover:border-white/[0.2] hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
-
-export function HomeHeader({
-  name,
-  date,
-}: {
-  name: string | null;
-  date: string;
-}) {
-  const greeting = name ? `Welcome back, ${name}.` : "Welcome back.";
-
-  return (
-    <header>
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
-        Your rooms
-      </p>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-[1.9rem] font-semibold leading-[1.05] tracking-[-0.045em] text-balance sm:text-3xl">
-          {greeting}
-        </h1>
-        <p className="text-xs text-zinc-500">{date}</p>
-      </div>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">
-        What needs you today, what your rooms are building, and what the
-        network is reading.
-      </p>
-
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Link href="/findem" className={ACTION}>
-          <Search className="h-3.5 w-3.5" aria-hidden />
-          Find your people
-        </Link>
-        <Link href="/apps" className={ACTION}>
-          <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
-          Browse apps
-        </Link>
-        <Link href="/suggy" className={ACTION}>
-          <Lightbulb className="h-3.5 w-3.5" aria-hidden />
-          Suggy
-        </Link>
-        <Link href="/ebooku" className={ACTION}>
-          <BookOpen className="h-3.5 w-3.5" aria-hidden />
-          Library
-        </Link>
-      </div>
-    </header>
-  );
-}
 
 export function HomeCardHeader({
   icon: Icon,

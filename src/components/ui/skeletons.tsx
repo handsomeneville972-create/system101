@@ -61,23 +61,6 @@ export function CourseCardSkeleton() {
   );
 }
 
-export function SuggyCardSkeleton() {
-  return (
-    <div className="card flex min-h-[96px] items-center gap-4 p-4" aria-hidden="true">
-      <div className="flex flex-col items-center gap-1">
-        <Skeleton className="h-5 w-5" />
-        <Skeleton className="h-4 w-6" />
-        <Skeleton className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1 space-y-2">
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-3 w-3/4" />
-        <Skeleton className="h-3 w-2/5" />
-      </div>
-    </div>
-  );
-}
-
 export function GroupCardSkeleton() {
   return (
     <div className="card min-h-[88px] p-6" aria-hidden="true">

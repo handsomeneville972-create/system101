@@ -3,6 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ProfileView, profileName } from "@/components/profile/ProfileView";
 import { getUser } from "@/lib/auth";
+import { homePostsByAuthor } from "@/lib/data/home-posts";
 import { networkedWith } from "@/lib/data/network";
 import { profileFromHandle } from "@/lib/data/profiles";
 import { clampDescription, pageMetadata } from "@/lib/seo";
@@ -67,12 +68,20 @@ export default async function PublicProfilePage({
   if (canonical !== `/@${wanted}`) permanentRedirect(canonical);
 
   const isOwn = user?.id === profile.id;
-  const networked = !isOwn && user ? await networkedWith(profile.id) : false;
+  const [networked, posts] = await Promise.all([
+    !isOwn && user ? networkedWith(profile.id) : Promise.resolve(false),
+    user ? homePostsByAuthor(profile.id) : Promise.resolve([]),
+  ]);
 
   return (
     <>
       <JsonLd data={profileGraph(profile)} />
-      <ProfileView profile={profile} isOwn={isOwn} networked={networked} />
+      <ProfileView
+        profile={profile}
+        isOwn={isOwn}
+        networked={networked}
+        posts={posts}
+      />
     </>
   );
 }

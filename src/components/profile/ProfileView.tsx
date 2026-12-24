@@ -3,10 +3,12 @@ import Link from "next/link";
 import { ArrowRight, BarChart3, BookOpen, LayoutGrid, Users } from "lucide-react";
 import { EbookCard } from "@/components/ebooku/EbookCard";
 import { NetworkButton } from "@/components/findem/network-button";
+import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { MessageButton } from "@/components/network/message-button";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/ui/share-button";
 import type { PublicProfile } from "@/lib/data/profiles";
+import type { ProfilePost } from "@/lib/home-feed";
 import { profilePath } from "@/lib/urls";
 import { cn } from "@/lib/cn";
 
@@ -126,11 +128,14 @@ export function ProfileView({
   profile,
   isOwn,
   networked = false,
+  posts = [],
 }: {
   profile: PublicProfile;
   isOwn: boolean;
   /** True when the signed-in member is networked with this profile. */
   networked?: boolean;
+  /** Recent Home posts by this member (empty for signed-out visitors). */
+  posts?: ProfilePost[];
 }) {
   const name = profileName(profile);
   const path = profilePath(profile.username);
@@ -211,6 +216,71 @@ export function ProfileView({
           )}
         </div>
       )}
+
+      <section className="mt-4" aria-labelledby="profile-posts">
+        <div className="card static-card p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="profile-posts" className="flex items-center gap-2 text-sm font-semibold text-white">
+              Posts
+              {posts.length > 0 ? (
+                <span className="rounded-full border border-[var(--line)] px-1.5 py-0.5 text-[10px] leading-none text-[var(--muted)]">
+                  {posts.length}
+                </span>
+              ) : null}
+            </h2>
+            {isOwn ? (
+              <Link href="/home" className="text-xs font-medium text-[var(--muted)] hover:text-white">
+                Share a post
+              </Link>
+            ) : null}
+          </div>
+          {posts.length === 0 ? (
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              {isOwn
+                ? "No posts yet. Share something from the Home feed."
+                : "No posts yet."}
+            </p>
+          ) : (
+            <ul className="mt-4 flex flex-col gap-5">
+              {posts.map((post) => (
+                <li
+                  key={post.id}
+                  className="border-b border-[var(--line)] pb-5 last:border-b-0 last:pb-0"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                      {new Date(post.createdAt).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </p>
+                    {post.hashtags.length > 0 ? (
+                      <p className="truncate text-xs font-medium text-[var(--silver)]">
+                        {post.hashtags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}
+                      </p>
+                    ) : null}
+                  </div>
+                  {post.body ? (
+                    <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
+                      {post.body}
+                    </p>
+                  ) : null}
+                  {post.media.length > 0 ? (
+                    <div className="mt-3">
+                      <PostMediaGrid
+                        media={post.media}
+                        alt={`Photo from ${name}`}
+                        title={`${name}'s post`}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <div className="card mt-4 p-6">
         <h2 className="flex items-center gap-2 text-sm font-medium">
