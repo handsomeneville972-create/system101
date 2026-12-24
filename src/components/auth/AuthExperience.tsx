@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -20,9 +21,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AuthField } from "@/components/auth/AuthField";
-import { AndroidDownload } from "@/components/download/AndroidDownload";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { ANDROID_RELEASE } from "@/lib/release";
 import { authCallbackUrl, authEmailRedirectUrl } from "@/lib/auth-urls";
 import { SITE } from "@/lib/site";
 import {
@@ -48,7 +49,7 @@ const COPY: Record<
   { eyebrow: string; title: string; sub: string; submit: string; busy: string }
 > = {
   signin: {
-    eyebrow: "Members' access",
+    eyebrow: "",
     title: "Welcome back.",
     sub: "Sign in to your rooms, your work, and the decisions you're part of.",
     submit: "Sign in",
@@ -446,18 +447,33 @@ export function AuthExperience({
           />
         ) : (
           <div key={mode} className="auth-panel">
-            <p className="auth-eyebrow">
-              <span className="auth-eyebrow-dot" aria-hidden="true" />
-              {copy.eyebrow}
-            </p>
-            <h1
-              id="auth-title"
-              ref={headingRef}
-              tabIndex={-1}
-              className="auth-title"
-            >
-              {copy.title}
-            </h1>
+            {copy.eyebrow ? (
+              <p className="auth-eyebrow">
+                <span className="auth-eyebrow-dot" aria-hidden="true" />
+                {copy.eyebrow}
+              </p>
+            ) : null}
+            <div className="auth-title-row">
+              <h1
+                id="auth-title"
+                ref={headingRef}
+                tabIndex={-1}
+                className="auth-title"
+              >
+                {copy.title}
+              </h1>
+              {mode === "signin" ? (
+                <a
+                  href={ANDROID_RELEASE.apkPath}
+                  download="app-release.apk"
+                  className="auth-download"
+                  aria-label="Download the Android APK"
+                >
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  Download APK
+                </a>
+              ) : null}
+            </div>
             <p className="auth-sub">{copy.sub}</p>
 
             <form onSubmit={handleSubmit} noValidate className="auth-form">
@@ -735,8 +751,6 @@ export function AuthExperience({
           </div>
         )}
       </section>
-
-        <AndroidDownload />
       </div>
     </AuthShell>
   );

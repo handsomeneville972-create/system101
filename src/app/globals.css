@@ -346,6 +346,23 @@ body {
   background: rgba(255, 255, 255, 0.55);
 }
 
+.auth-title-row {
+  margin-top: 1.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.6rem;
+}
+
+.auth-title-row:first-child {
+  margin-top: 0;
+}
+
+.auth-title-row .auth-title {
+  margin-top: 0;
+}
+
 .auth-title {
   margin-top: 1.1rem;
   font-size: clamp(1.75rem, 5vw, 2.1rem);
@@ -354,6 +371,38 @@ body {
   letter-spacing: -0.048em;
   text-wrap: balance;
   outline: none;
+}
+
+.auth-download {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--auth-line-strong);
+  border-radius: 999px;
+  padding: 0.36rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--auth-text);
+  white-space: nowrap;
+  transition: background 0.2s var(--auth-ease), border-color 0.2s var(--auth-ease),
+    transform 0.15s var(--auth-ease);
+}
+
+.auth-download:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.auth-download:active {
+  transform: scale(0.98);
+}
+
+.auth-download:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 3px;
 }
 
 .auth-sub {
@@ -925,7 +974,7 @@ body {
   }
 }
 
-/* Android download ------------------------------------------------------- */
+/* Auth stack ------------------------------------------------------------- */
 
 .auth-stack {
   display: flex;
@@ -933,290 +982,6 @@ body {
   max-width: 430px;
   flex-direction: column;
   gap: 0.9rem;
-}
-
-.dl-card {
-  position: relative;
-  border: 1px solid var(--auth-line);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(16, 16, 16, 0.9), rgba(6, 6, 6, 0.9));
-  padding: clamp(1rem, 4vw, 1.25rem);
-  color: var(--auth-text);
-  backdrop-filter: blur(18px) saturate(0.7);
-  animation: auth-card-in 0.72s var(--auth-ease) both;
-  animation-delay: 0.08s;
-}
-
-.dl-title {
-  margin-top: 0.7rem;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.3;
-}
-
-.dl-copy {
-  margin-top: 0.4rem;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--auth-muted);
-  text-wrap: pretty;
-}
-
-.dl-actions {
-  margin-top: 0.95rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 0.8rem;
-}
-
-.dl-button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1px solid var(--auth-line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  padding: 0 0.95rem;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--auth-text);
-  transition: background 0.2s var(--auth-ease), border-color 0.2s var(--auth-ease),
-    transform 0.15s var(--auth-ease);
-}
-
-.dl-button:hover {
-  border-color: var(--auth-line-strong);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.dl-button:active {
-  transform: scale(0.992);
-}
-
-.dl-button:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.75);
-  outline-offset: 3px;
-}
-
-.dl-button--primary {
-  border-color: transparent;
-  background: #f5f5f5;
-  color: #080808;
-  font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-.dl-button--primary:hover {
-  border-color: transparent;
-  background: #ffffff;
-}
-
-/* The APK is the main action only on Android. Elsewhere it stays secondary. */
-@media (max-width: 420px) {
-  .dl-button {
-    width: 100%;
-  }
-}
-
-.dl-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--auth-quiet);
-}
-
-.dl-note {
-  margin-top: 0.8rem;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.4rem;
-  border-top: 1px solid var(--auth-line);
-  padding-top: 0.75rem;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--auth-muted);
-}
-
-.dl-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.dl-note strong {
-  color: var(--auth-text);
-  font-weight: 500;
-}
-
-.dl-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  overflow-y: auto;
-  justify-items: center;
-  background: rgba(0, 0, 0, 0.72);
-  padding: 1rem;
-  backdrop-filter: blur(6px);
-  animation: auth-panel-in 0.25s var(--auth-ease) both;
-}
-
-.dl-modal {
-  width: 100%;
-  max-width: 420px;
-  border: 1px solid var(--auth-line);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #121212, #070707);
-  padding: clamp(1.1rem, 4vw, 1.5rem);
-  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.95);
-  animation: auth-card-in 0.32s var(--auth-ease) both;
-}
-
-.dl-modal-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.dl-modal-title {
-  margin-top: 0.6rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-}
-
-.dl-close {
-  display: grid;
-  height: 34px;
-  width: 34px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 1px solid var(--auth-line);
-  border-radius: 8px;
-  color: var(--auth-muted);
-  transition: color 0.2s var(--auth-ease), background 0.2s var(--auth-ease);
-}
-
-.dl-close:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--auth-text);
-}
-
-.dl-close:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.75);
-  outline-offset: 2px;
-}
-
-.dl-facts {
-  margin-top: 1.1rem;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--auth-line);
-  border-radius: 10px;
-  background: var(--auth-line);
-}
-
-.dl-facts > div {
-  background: #0a0a0a;
-  padding: 0.6rem 0.65rem;
-}
-
-.dl-facts dt {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 8.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--auth-quiet);
-}
-
-.dl-facts dd {
-  margin-top: 0.3rem;
-  font-size: 12.5px;
-  color: var(--auth-text);
-  word-break: break-word;
-}
-
-.dl-steps {
-  margin-top: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  list-style: none;
-}
-
-.dl-steps li {
-  display: flex;
-  gap: 0.7rem;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--auth-muted);
-  text-wrap: pretty;
-}
-
-.dl-steps strong {
-  color: var(--auth-text);
-  font-weight: 600;
-}
-
-.dl-steps code {
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  padding: 0.05rem 0.25rem;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 11px;
-  color: var(--auth-text);
-}
-
-.dl-step-num {
-  display: grid;
-  height: 22px;
-  width: 22px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 1px solid var(--auth-line-strong);
-  border-radius: 999px;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 10px;
-  color: var(--auth-text);
-}
-
-.dl-modal-actions {
-  margin-top: 1.35rem;
-}
-
-.dl-modal-actions .dl-button {
-  width: 100%;
-  min-height: 46px;
-}
-
-.dl-fineprint {
-  margin-top: 0.7rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  font-size: 10.5px;
-  color: var(--auth-quiet);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dl-card,
-  .dl-modal,
-  .dl-backdrop {
-    animation: none;
-  }
 }
 
 /* Find'em ---------------------------------------------------------------- */
