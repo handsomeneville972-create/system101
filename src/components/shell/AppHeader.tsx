@@ -14,6 +14,8 @@ export function AppHeader() {
   if (pathname === "/notifications") return null;
   // Messages is a full-height surface that draws its own mobile header row.
   if (pathname === "/messages") return null;
+  // Group Chat is a full-height two-pane surface with its own mobile header.
+  if (pathname === "/groups") return null;
   // Suggy draws its own app bar (avatar, title, search).
   if (pathname === "/suggy") return null;
   // Chat is a full-screen surface with its own header and back chevron.

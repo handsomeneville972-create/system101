@@ -7,7 +7,10 @@ import {
   directThreadByUsername,
 } from "@/lib/data/direct-messages";
 import { myGroups } from "@/lib/data/groups";
-import { REFERENCE_PEOPLE, referencePersonByUsername } from "@/lib/messages-reference";
+import {
+  REFERENCE_PEOPLE,
+  referencePersonByUsername,
+} from "@/lib/messages-reference";
 import { MessagesClient } from "@/components/messages/inbox/MessagesClient";
 import type { RealThreadPayload } from "@/components/messages/inbox/types";
 
@@ -18,14 +21,14 @@ export const metadata: Metadata = {
 };
 
 type MessagesPageProps = {
-  searchParams: Promise<{ dm?: string }>;
+  searchParams: Promise<{ dm?: string; to?: string }>;
 };
 
 export default async function MessagesPage({ searchParams }: MessagesPageProps) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/messages");
 
-  const { dm } = await searchParams;
+  const { dm, to } = await searchParams;
   const referenceUsernames = Object.values(REFERENCE_PEOPLE).map(
     (person) => person.username
   );
@@ -43,6 +46,15 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
   const groups = memberships.flatMap(({ group }) =>
     group ? [{ id: group.id, name: group.name, slug: group.slug }] : []
   );
+
+  const referenceTarget = to
+    ? Object.values(REFERENCE_PEOPLE).find(
+        (person) =>
+          person.id === to ||
+          person.username === to.replace(/^@+/, "").toLowerCase() ||
+          person.handle === to.toLowerCase()
+      ) ?? null
+    : null;
 
   let initialRealThread: RealThreadPayload | null = null;
   if (realThread && realThread.status === "ok") {
@@ -63,6 +75,7 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
         name: profile?.display_name?.trim() || profile?.username || "Captain Levi",
       }}
       initialRealThread={initialRealThread}
+      initialReferenceId={initialRealThread ? null : referenceTarget?.id ?? null}
       candidates={candidates}
       referencePeerIds={referencePeerIds}
       groups={groups}

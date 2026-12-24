@@ -56,6 +56,7 @@ import type { ConversationView, RealThreadPayload } from "./types";
 export type MessagesClientProps = {
   me: { id: string; name: string };
   initialRealThread: RealThreadPayload | null;
+  initialReferenceId?: string | null;
   candidates: DirectPeer[];
   referencePeerIds: Record<string, string>;
   groups: { id: string; name: string; slug: string }[];
@@ -175,6 +176,7 @@ async function uploadChatAttachment(
 export function MessagesClient({
   me,
   initialRealThread,
+  initialReferenceId = null,
   candidates,
   referencePeerIds,
   groups,
@@ -192,12 +194,17 @@ export function MessagesClient({
         : {}
   );
   const [realPending, setRealPending] = useState<Record<string, ChatMsg[]>>({});
-  const [activeKey, setActiveKey] = useState<string | null>(
-    initialRealThread ? initialRealThread.key : null
-  );
-  const [mobileThread, setMobileThread] = useState(Boolean(initialRealThread));
+  const initialKey = initialRealThread
+    ? initialRealThread.key
+    : initialReferenceId
+      ? `ref:${initialReferenceId}`
+      : null;
+  const [activeKey, setActiveKey] = useState<string | null>(initialKey);
+  const [mobileThread, setMobileThread] = useState(Boolean(initialKey));
   const [query, setQuery] = useState("");
-  const [readKeys, setReadKeys] = useState<Set<string>>(() => new Set());
+  const [readKeys, setReadKeys] = useState<Set<string>>(
+    () => new Set(initialKey?.startsWith("ref:") ? [initialKey] : [])
+  );
   const [mutedKeys, setMutedKeys] = useState<Set<string>>(() => new Set());
   const [blockedKeys, setBlockedKeys] = useState<Set<string>>(() => new Set());
   const [archivedKeys, setArchivedKeys] = useState<Set<string>>(() => new Set());

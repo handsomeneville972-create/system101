@@ -34,6 +34,7 @@ import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
 import { SignOutButton } from "@/components/SignOutButton";
 import { useSidebar } from "@/components/shell/sidebar-context";
 import { isStandaloneShellPath } from "@/components/shell/shell-visibility";
+import { useGroupChatUnread } from "@/components/shell/groupchat-unread";
 
 type SidebarProps = {
   profileHref: string;
@@ -123,15 +124,26 @@ function RowBody({
       <span className={cn("truncate whitespace-nowrap", collapsed && "md:hidden")}>
         {label}
       </span>
-      {badge > 0 && !active ? (
-        <span
-          className={cn(
-            "ml-auto min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] font-bold leading-5 text-black",
-            collapsed && "md:hidden"
-          )}
-        >
-          {badge > 99 ? "99+" : badge}
-        </span>
+      {badge > 0 ? (
+        active ? (
+          <span
+            className={cn(
+              "ml-auto text-[12px] font-bold leading-none text-zinc-900",
+              collapsed && "md:hidden"
+            )}
+          >
+            {badge > 99 ? "99+" : badge}
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "ml-auto min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] font-bold leading-5 text-black",
+              collapsed && "md:hidden"
+            )}
+          >
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )
       ) : null}
       {badge > 0 && !active && collapsed ? (
         <span className="absolute right-1.5 top-1.5 hidden h-1.5 w-1.5 rounded-full bg-white md:block" />
@@ -286,6 +298,7 @@ export function AppSidebar({
   } = useSidebar();
   const pathname = usePathname();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const groupChatUnread = useGroupChatUnread();
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -532,6 +545,7 @@ export function AppSidebar({
                     collapsed={collapsed}
                     showTooltip={showTooltip}
                     icon={navIcon(UsersRound)}
+                    badge={groupChatUnread}
                     onNavigate={closeMobile}
                   />
                 </li>
