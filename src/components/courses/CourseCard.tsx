@@ -10,13 +10,13 @@ const LEVEL_LABEL: Record<string, string> = {
 
 export function CourseCard({ course }: { course: CourseListItem }) {
   return (
-    <Link href={`/decourse/${course.id}`} className="card block p-5 hover:bg-white/[0.02]">
+    <Link href={`/decourse/${course.id}`} className="card hover-card block p-5">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border hairline bg-white/5">
+        <span className="avatar-octagon-clip mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center bg-white/[0.06] text-white">
           <Play size={14} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-medium">{course.title}</h2>
+          <h2 className="card-title font-semibold tracking-tight text-white">{course.title}</h2>
           <p className="mt-1 text-xs text-zinc-500">
             {course.creator ?? "Member"} · {LEVEL_LABEL[course.level]}
           </p>

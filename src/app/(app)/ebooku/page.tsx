@@ -27,7 +27,7 @@ async function EbookGrid({ books }: { books: Promise<EbookListItem[]> }) {
   const list = await books;
 
   return (
-    <div className="mt-6 grid gap-4 md:grid-cols-2">
+    <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {list.length === 0 && (
         <div className="card p-6 text-sm text-zinc-400">
           No books yet. Upload the first.
@@ -68,23 +68,29 @@ export default async function Ebooku({
           { name: "Ebooku", href: "/ebooku" },
         ]}
       />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Ebooku</h1>
-          <p className="text-sm text-zinc-400">Books from members. Free or paid. Read and review.</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+            Ebooku
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--silver)]">
+            Books from members. Free or paid. Read and review.
+          </p>
         </div>
-        <Link href="/ebooku/upload" className="btn-pill bg-white px-5 py-2.5 text-sm text-black">
+        <Link href="/ebooku/upload" className="ds-post-btn">
           Upload
         </Link>
       </div>
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-5 inline-flex gap-1 rounded-full border border-[var(--line)] bg-black/30 p-1">
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={t.href}
-            className={`btn-pill border hairline px-4 py-1.5 text-xs ${
-              filter === t.key ? "bg-white text-black" : "text-zinc-300 hover:bg-white/5"
+            className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
+              filter === t.key
+                ? "bg-white text-[#0a0a0c]"
+                : "text-[var(--silver)] hover:text-white"
             }`}
           >
             {t.label}

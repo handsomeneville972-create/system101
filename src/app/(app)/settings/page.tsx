@@ -16,7 +16,9 @@ export default async function Settings() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+          Settings
+        </h1>
         <Link
           href={`/u/${profile.id}`}
           className="text-xs text-zinc-400 underline hover:text-zinc-200"

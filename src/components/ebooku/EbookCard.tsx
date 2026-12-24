@@ -8,8 +8,8 @@ export function EbookCard({ ebook }: { ebook: EbookListItem }) {
     ebook.price_cents === 0 ? "Free" : `$${(ebook.price_cents / 100).toFixed(2)}`;
 
   return (
-    <Link href={`/ebooku/${ebook.id}`} className="card flex gap-4 p-4 hover:bg-white/[0.02]">
-      <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md border hairline bg-white/5">
+    <Link href={`/ebooku/${ebook.id}`} className="card hover-card flex gap-4 p-4">
+      <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--line)] bg-white/5">
         {ebook.cover_url ? (
           <Image
             src={ebook.cover_url}
@@ -27,7 +27,7 @@ export function EbookCard({ ebook }: { ebook: EbookListItem }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="truncate font-medium">{ebook.title}</h2>
+          <h2 className="card-title truncate font-semibold tracking-tight text-white">{ebook.title}</h2>
           <span className="shrink-0 text-sm text-zinc-300">{price}</span>
         </div>
         <p className="mt-1 text-xs text-zinc-500">{ebook.author ?? "Unknown author"}</p>

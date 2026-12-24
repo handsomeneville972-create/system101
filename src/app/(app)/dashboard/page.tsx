@@ -52,7 +52,9 @@ export default async function DashboardPage() {
           <BarChart3 className="h-5 w-5" strokeWidth={1.6} />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+            Dashboard
+          </h1>
           <p className="truncate text-sm text-zinc-400">
             Apps, reach and earnings for {name}
             {handle ? ` · ${handle}` : ""}

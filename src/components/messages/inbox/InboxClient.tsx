@@ -105,11 +105,13 @@ export function InboxClient({
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="text-2xl font-semibold text-[#f5f5f4]">Messages</h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+            Messages
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--silver)]">
             {unreadTotal > 0
               ? `${unreadTotal} unread across ${threads.length} conversation${threads.length === 1 ? "" : "s"}`
               : "Group chats and direct messages with your people."}
@@ -127,22 +129,22 @@ export function InboxClient({
               ? "Start a direct message"
               : "Direct messages need the database update"
           }
-          className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(235,235,235,0.14)] px-4 py-2 text-xs text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="ds-post-btn disabled:cursor-not-allowed"
         >
-          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
+          <MessageSquarePlus className="h-4 w-4" aria-hidden />
           New message
         </button>
       </div>
 
       {threads.length > 0 && (
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 rounded-lg border border-[rgba(235,235,235,0.12)] p-1 text-sm">
+          <div className="flex items-center gap-1 rounded-full border border-[var(--line)] bg-black/30 p-1 text-sm">
             <button
               type="button"
               onClick={() => setUnreadOnly(false)}
               className={cn(
-                "rounded-md px-3 py-1.5 transition-colors",
-                unreadOnly ? "text-zinc-400 hover:text-white" : "bg-white/10 text-white"
+                "rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+                unreadOnly ? "text-[var(--silver)] hover:text-white" : "bg-white text-[#0a0a0c]"
               )}
             >
               All
@@ -151,30 +153,30 @@ export function InboxClient({
               type="button"
               onClick={() => setUnreadOnly(true)}
               className={cn(
-                "rounded-md px-3 py-1.5 transition-colors",
-                unreadOnly ? "bg-white/10 text-white" : "text-zinc-400 hover:text-white"
+                "rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+                unreadOnly ? "bg-white text-[#0a0a0c]" : "text-[var(--silver)] hover:text-white"
               )}
             >
               Unread{unreadTotal > 0 ? ` ${unreadTotal}` : ""}
             </button>
           </div>
 
-          <label className="flex min-w-[12rem] flex-1 items-center gap-2 rounded-full border border-[rgba(235,235,235,0.12)] px-3 py-2 text-sm focus-within:border-white/30">
-            <Search className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
+          <label className="flex min-h-12 min-w-[12rem] flex-1 items-center gap-2 rounded-full border border-[var(--line)] bg-gradient-to-b from-[var(--surface-3)] to-[var(--surface-2)] px-4 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-shadow focus-within:shadow-[0_0_0_2px_rgba(255,255,255,0.28)]">
+            <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden />
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search conversations"
               aria-label="Search conversations"
-              className="min-w-0 flex-1 bg-transparent text-sm text-zinc-200 outline-none placeholder:text-zinc-600"
+              className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-[var(--muted)]"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="text-zinc-500 hover:text-white"
+                className="text-[var(--muted)] hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -191,7 +193,7 @@ export function InboxClient({
         </p>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-[rgba(235,235,235,0.1)] bg-[#0d0d0d]">
+      <div className="card mt-4 overflow-hidden p-1.5">
         {visible.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <MessageSquarePlus className="h-5 w-5 text-zinc-500" aria-hidden />
@@ -276,8 +278,8 @@ export function InboxClient({
             );
 
             const className = cn(
-              "group flex items-center gap-3 border-b border-white/[0.06] px-4 py-4 transition-colors last:border-b-0",
-              unread && "bg-white/[0.015]"
+              "group flex items-center gap-3 rounded-[14px] px-3 py-3.5 transition-colors",
+              unread && "bg-white/[0.035]"
             );
 
             if (!href) {
@@ -316,7 +318,7 @@ export function InboxClient({
             role="dialog"
             aria-modal="true"
             aria-label="Start a direct message"
-            className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-[rgba(235,235,235,0.12)] bg-[#111] sm:rounded-2xl"
+            className="sheet-in flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-[var(--line-strong)] bg-[var(--surface-2)] sm:rounded-[28px] sm:shadow-[0_40px_100px_-30px_rgba(0,0,0,0.95)]"
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
               <h2 className="text-sm font-semibold text-zinc-100">New message</h2>

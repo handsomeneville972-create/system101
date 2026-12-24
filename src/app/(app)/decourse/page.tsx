@@ -26,17 +26,21 @@ export default async function DeCourse() {
           { name: "De-Course", href: "/decourse" },
         ]}
       />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">De-Course</h1>
-          <p className="text-sm text-zinc-400">Courses from members. Watch free, teach free.</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+            De-Course
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--silver)]">
+            Courses from members. Watch free, teach free.
+          </p>
         </div>
-        <Link href="/decourse/upload" className="btn-pill bg-white px-5 py-2.5 text-sm text-black">
+        <Link href="/decourse/upload" className="ds-post-btn">
           Upload
         </Link>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {courses.length === 0 && (
           <div className="card p-6 text-sm text-zinc-400">
             No courses yet. Upload the first.

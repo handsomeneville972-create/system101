@@ -53,7 +53,7 @@ export function AppCard({ app }: { app: AppListItem }) {
   return (
     <Link
       href={appPath(app)}
-      className="group relative flex min-h-[218px] flex-col rounded-2xl border border-white/[0.08] bg-[#0a0a0a] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.18] hover:bg-[#0c0c0c] hover:shadow-[0_22px_48px_-28px_rgba(0,0,0,0.95)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+      className="card hover-card group relative flex min-h-[218px] flex-col p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
     >
       <div className="flex items-start gap-3.5">
         <AppIcon app={app} size="h-11 w-11" />
