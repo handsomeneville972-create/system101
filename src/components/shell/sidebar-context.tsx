@@ -14,7 +14,8 @@ const STORAGE_KEY = "sys.sidebar.collapsed";
 const MEDIA_QUERY = "(min-width: 768px)";
 
 const listeners = new Set<() => void>();
-let fallbackCollapsed = false;
+// The prototype starts as a slim icon rail and expands on demand.
+let fallbackCollapsed = true;
 
 function subscribeCollapsed(callback: () => void) {
   listeners.add(callback);
@@ -38,7 +39,7 @@ function getCollapsedSnapshot() {
 }
 
 function getServerCollapsedSnapshot() {
-  return false;
+  return true;
 }
 
 function subscribeMedia(callback: () => void) {

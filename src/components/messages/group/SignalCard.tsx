@@ -1,5 +1,6 @@
 "use client";
 
+import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import Link from "next/link";
 import { ChevronsDown, ChevronsUp, ShieldCheck } from "lucide-react";
 import type { GroupChatSignal } from "@/lib/data/group-chat";
@@ -20,7 +21,7 @@ type SignalCardProps = {
   highlighted?: boolean;
   busy?: "up" | "down" | null;
   onVote: (signal: GroupChatSignal, side: "up" | "down") => void;
-  onPhoto?: (url: string) => void;
+  onPhoto?: (urls: string[], index: number) => void;
 };
 
 export function SignalCard({
@@ -37,7 +38,7 @@ export function SignalCard({
   const expired = signalHasEnded(signal, now);
   const rejected = signal.status === "rejected" || (!passed && expired);
   const canVote = !signal.own && !passed && !expired && !busy;
-  const media = signal.media[0] ?? null;
+  const media = signal.media.slice(0, 4);
   const tags = signal.hashtags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`));
 
   const segment = (side: "up" | "down", count: number) => {
@@ -95,8 +96,8 @@ export function SignalCard({
         {signal.own ? <OwnAvatar name={signal.authorName} size={30} /> : null}
       </div>
 
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0">
           <h3 className="whitespace-pre-line text-[19px] font-bold leading-snug text-white [overflow-wrap:anywhere]">
             {signal.title}
           </h3>
@@ -106,20 +107,13 @@ export function SignalCard({
             </p>
           ) : null}
         </div>
-        {media ? (
-          <button
-            type="button"
-            aria-label={`View photo on ${signal.title}`}
-            onClick={() => onPhoto?.(media)}
-            className="shrink-0 active:scale-95"
-          >
-            <img
-              src={media}
-              alt={signal.title}
-              loading="lazy"
-              className="h-[68px] w-[68px] rounded-[14px] border border-[rgba(235,235,235,0.14)] object-cover"
-            />
-          </button>
+        {media.length > 0 ? (
+          <PostMediaGrid
+            media={media}
+            alt={signal.title}
+            title={signal.title}
+            onOpen={(index) => onPhoto?.(signal.media, index)}
+          />
         ) : null}
       </div>
 

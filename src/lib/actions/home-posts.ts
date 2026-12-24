@@ -1,9 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
-import { getUser } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getUser, getProfile } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
+import { cachedSignedUrls } from "@/lib/media-signing";
+import { validatePostMediaPaths } from "@/lib/post-media";
+import { signedAvatar } from "@/lib/data/profiles";
 import {
   HOME_FEED_PAGE_SIZE,
   HOME_POST_MAX_LENGTH,
@@ -11,9 +14,17 @@ import {
   extractHashtags,
   listHomePosts,
   type HomeFeedPage,
+  type HomePost,
+  type HomePostReply,
 } from "@/lib/data/home-posts";
 
 export type HomeFeedActionResult = { ok: boolean; error?: string };
+export type CreateHomePostResult =
+  | { ok: true; post: HomePost }
+  | { ok: false; error: string };
+export type HomeReplyResult =
+  | { ok: true; reply: HomePostReply }
+  | { ok: false; error: string };
 
 type DbError = { code?: string; message?: string } | null;
 
@@ -27,16 +38,31 @@ function isMissingTable(error: DbError): boolean {
   );
 }
 
-function clean(value: unknown, max: number): string {
-  return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+function normalize(value: unknown): string {
+  return String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
 }
 
-export async function createHomePost(body: string): Promise<HomeFeedActionResult> {
+export async function createHomePost(
+  body: string,
+  mediaPaths: string[] = []
+): Promise<CreateHomePostResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to post." };
 
-  const text = clean(body, HOME_POST_MAX_LENGTH);
-  if (!text) return { ok: false, error: "Write a post first." };
+  const text = normalize(body);
+  if (text.length > HOME_POST_MAX_LENGTH) {
+    return {
+      ok: false,
+      error: `Posts are limited to ${HOME_POST_MAX_LENGTH.toLocaleString()} characters.`,
+    };
+  }
+  const checkedMedia = validatePostMediaPaths(mediaPaths, user.id);
+  if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
+  if (!text && checkedMedia.paths.length === 0) {
+    return { ok: false, error: "Write a post or add an image first." };
+  }
 
   const limited = await actionRateLimit("home.post.create", user.id, {
     limit: 20,
@@ -45,21 +71,71 @@ export async function createHomePost(body: string): Promise<HomeFeedActionResult
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
-  const { error } = await sb.from("home_posts").insert({
-    author_id: user.id,
-    body: text,
-    hashtags: extractHashtags(text),
-  });
+  const { data, error } = await sb
+    .from("home_posts")
+    .insert({
+      author_id: user.id,
+      body: text,
+      hashtags: extractHashtags(text),
+      media: checkedMedia.paths,
+    })
+    .select("id,author_id,body,hashtags,media,created_at")
+    .single();
 
-  if (error) {
+  if (error || !data) {
     if (isMissingTable(error)) {
       return { ok: false, error: "The home feed is not available yet." };
     }
+    if (error?.message?.includes("home_posts_body_check")) {
+      return { ok: false, error: "Write a post or add an image first." };
+    }
+    console.error("createHomePost", error?.message);
     return { ok: false, error: "Could not post that. Try again." };
   }
 
-  revalidatePath("/home");
-  return { ok: true };
+  const [profile, mediaFormat] = await Promise.all([
+    getProfile(),
+    checkedMedia.paths.length > 0
+      ? cachedSignedUrls("post-media", checkedMedia.paths)
+      : Promise.resolve({} as Record<string, string>),
+  ]);
+  const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
+  const row = data as {
+    id: string;
+    author_id: string;
+    body: string;
+    hashtags: string[] | null;
+    media: string[] | null;
+    created_at: string;
+  };
+
+  return {
+    ok: true,
+    post: {
+      id: row.id,
+      body: row.body,
+      hashtags: row.hashtags ?? [],
+      media: (row.media ?? [])
+        .map((path) => mediaFormat[path])
+        .filter((url): url is string => !!url),
+      createdAt: row.created_at,
+      author: {
+        id: user.id,
+        name:
+          profile?.display_name?.trim() ||
+          profile?.username ||
+          user.email?.split("@")[0] ||
+          "You",
+        username: profile?.username ?? null,
+        avatarUrl,
+      },
+      likeCount: 0,
+      likedByMe: false,
+      replyCount: 0,
+      replies: [],
+      isMine: true,
+    },
+  };
 }
 
 export async function deleteHomePost(postId: string): Promise<HomeFeedActionResult> {
@@ -68,15 +144,26 @@ export async function deleteHomePost(postId: string): Promise<HomeFeedActionResu
   if (!postId) return { ok: false, error: "Missing post." };
 
   const sb = await supabaseServer();
-  const { error } = await sb
+  const { data, error } = await sb
     .from("home_posts")
     .delete()
     .eq("id", postId)
-    .eq("author_id", user.id);
+    .eq("author_id", user.id)
+    .select("media")
+    .maybeSingle();
 
   if (error) return { ok: false, error: "Could not delete that post." };
 
-  revalidatePath("/home");
+  const media = Array.isArray((data as { media?: string[] } | null)?.media)
+    ? ((data as { media?: string[] }).media ?? [])
+    : [];
+  const owned = media.filter((path) => typeof path === "string" && path.startsWith(`${user.id}/`));
+  if (owned.length > 0) {
+    await supabaseAdmin()
+      .storage.from("post-media")
+      .remove(owned)
+      .catch(() => {});
+  }
   return { ok: true };
 }
 
@@ -106,20 +193,25 @@ export async function toggleHomePostLike(
         .eq("user_id", user.id);
 
   if (result.error) return { ok: false, error: "Could not save your like." };
-
   return { ok: true };
 }
 
 export async function replyToHomePost(
   postId: string,
   body: string
-): Promise<HomeFeedActionResult> {
+): Promise<HomeReplyResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to reply." };
   if (!postId) return { ok: false, error: "Missing post." };
 
-  const text = clean(body, HOME_REPLY_MAX_LENGTH);
+  const text = normalize(body);
   if (!text) return { ok: false, error: "Write a reply first." };
+  if (text.length > HOME_REPLY_MAX_LENGTH) {
+    return {
+      ok: false,
+      error: `Replies are limited to ${HOME_REPLY_MAX_LENGTH.toLocaleString()} characters.`,
+    };
+  }
 
   const limited = await actionRateLimit("home.post.reply", user.id, {
     limit: 40,
@@ -128,14 +220,37 @@ export async function replyToHomePost(
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
-  const { error } = await sb
+  const { data, error } = await sb
     .from("home_post_replies")
-    .insert({ post_id: postId, author_id: user.id, body: text });
+    .insert({ post_id: postId, author_id: user.id, body: text })
+    .select("id,body,created_at")
+    .single();
+  if (error || !data) {
+    console.error("replyToHomePost", error?.message);
+    return { ok: false, error: "Could not post your reply." };
+  }
 
-  if (error) return { ok: false, error: "Could not post your reply." };
-
-  revalidatePath("/home");
-  return { ok: true };
+  const profile = await getProfile();
+  const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
+  const row = data as { id: string; body: string; created_at: string };
+  return {
+    ok: true,
+    reply: {
+      id: row.id,
+      body: row.body,
+      createdAt: row.created_at,
+      author: {
+        id: user.id,
+        name:
+          profile?.display_name?.trim() ||
+          profile?.username ||
+          user.email?.split("@")[0] ||
+          "You",
+        username: profile?.username ?? null,
+        avatarUrl,
+      },
+    },
+  };
 }
 
 export async function loadMoreHomePosts(cursor: string | null): Promise<HomeFeedPage> {

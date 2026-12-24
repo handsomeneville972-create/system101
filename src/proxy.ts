@@ -274,11 +274,32 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Asymmetric (ES256) access tokens are verified locally against the cached
+  // JWKS via getClaims(), avoiding an Auth round trip on every navigation and
+  // server action. Fall back to getUser() if the token cannot be verified.
+  let userId: string | null = null;
+  let userEmail: string | null = null;
+  try {
+    const { data: claimsData } = await supabase.auth.getClaims();
+    const claims = claimsData?.claims;
+    if (claims && typeof claims.sub === "string" && claims.sub) {
+      userId = claims.sub;
+      userEmail = typeof claims.email === "string" ? claims.email : null;
+    }
+  } catch {
+    // Fall through to the network check below.
+  }
+  if (!userId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      userId = user.id;
+      userEmail = user.email ?? null;
+    }
+  }
 
-  if (!user) {
+  if (!userId) {
     request.headers.set(INTERNAL_AUTH_CHECKED, "1");
     if (protectedRoute) return withCookies(signInRedirect(request), cookiesToSet);
     const recovery = recoveryRedirect(request);
@@ -290,8 +311,8 @@ export async function proxy(request: NextRequest) {
   }
 
   request.headers.set(INTERNAL_AUTH_CHECKED, "1");
-  request.headers.set(INTERNAL_USER_ID, user.id);
-  if (user.email) request.headers.set(INTERNAL_USER_EMAIL, user.email);
+  request.headers.set(INTERNAL_USER_ID, userId);
+  if (userEmail) request.headers.set(INTERNAL_USER_EMAIL, userEmail);
 
   return withCookies(
     NextResponse.next({ request: { headers: request.headers } }),

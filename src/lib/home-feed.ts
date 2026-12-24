@@ -26,6 +26,7 @@ export type HomePost = {
   id: string;
   body: string;
   hashtags: string[];
+  media: string[];
   createdAt: string;
   author: HomeFeedPerson;
   likeCount: number;

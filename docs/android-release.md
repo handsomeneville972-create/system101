@@ -27,6 +27,25 @@ native shell, not an offline copy of the site.
 6. Commit and push. Vercel serves the file with the APK content type and an
    attachment disposition (see `vercel.json`).
 
+### Local toolchain notes
+
+On the build machine the Android toolchain lives outside the repo at
+`D:/Users/SCORPTEC/android-toolchain` (Zulu JDK 21, Android SDK, Gradle 9.8.2).
+Point `JAVA_HOME` and `ANDROID_HOME` there, then build with the local Gradle
+distribution (the Gradle wrapper download can stall on this network):
+
+```powershell
+$env:JAVA_HOME = 'D:\Users\SCORPTEC\android-toolchain\zulu21.44.17-ca-jdk21.0.8-win_x64'
+$env:ANDROID_HOME = 'D:\Users\SCORPTEC\android-toolchain\sdk'
+cd android
+& 'D:\Users\SCORPTEC\android-toolchain\gradle-9.8.2\bin\gradle.bat' assembleRelease --console=plain
+```
+
+`android/app/build.gradle` looks for `keystore.properties` in the Android
+project root and falls back to `android/app/keystore.properties` (where the
+existing signing config lives). Verify the signed APK with `apksigner verify`
+from `sdk/build-tools/36.0.0` before copying it to `public/downloads/`.
+
 ## Signing
 
 `keystore.properties` points at the keystore:

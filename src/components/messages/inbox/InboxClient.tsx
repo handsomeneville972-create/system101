@@ -82,8 +82,13 @@ export function InboxClient({
 
   async function openWith(peer: DirectPeer) {
     if (startingId) return;
-    setStartingId(peer.id);
     setError(null);
+    if (peer.username) {
+      setPickerOpen(false);
+      router.push(`/messages/dm/${peer.username}`);
+      return;
+    }
+    setStartingId(peer.id);
     const result = await startDirectConversation(peer.id);
     setStartingId(null);
     if (!result.ok) {

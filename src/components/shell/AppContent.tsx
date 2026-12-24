@@ -20,7 +20,9 @@ export function AppContent({ children }: { children: React.ReactNode }) {
               mounted
                 ? "md:transition-[padding-left] md:duration-200 md:ease-out"
                 : "md:transition-none",
-              collapsed ? "md:pl-[52px]" : "md:pl-[260px]",
+              collapsed
+                ? "md:pl-[64px] lg:pl-[76px]"
+                : "md:pl-[248px]",
             ),
       )}
     >

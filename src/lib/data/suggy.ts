@@ -3,6 +3,8 @@ import { supabasePublic } from "@/lib/supabase-public";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUser } from "@/lib/auth";
 import { signedAvatar } from "@/lib/data/profiles";
+import { cachedSignedUrls, requestSignedChatPaths } from "@/lib/media-signing";
+import { isExternalUrl, mediaBucketForPath } from "@/lib/post-media";
 import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
 import {
   SUGGY_RULES,
@@ -346,17 +348,30 @@ export async function listSuggyPage(
   const ids = rows.map((row) => row.id);
   const groupIds = Array.from(new Set(rows.map((row) => row.group_id)));
 
-  const [groupsResult, membershipsResult, votesResult] = await Promise.all([
-    sb.from("groups").select("id,name,slug,leader_id").in("id", groupIds),
-    user
-      ? sb.from("group_members").select("group_id,role").eq("user_id", user.id)
-      : Promise.resolve({ data: [] as MembershipRow[] }),
-    sb
-      .from("suggy_votes")
-      .select("suggy_id,voter_id,up,created_at")
-      .in("suggy_id", ids)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [groupsResult, membershipsResult, votesResult, commentsResult, savedResult] =
+    await Promise.all([
+      sb.from("groups").select("id,name,slug,leader_id").in("id", groupIds),
+      user
+        ? sb.from("group_members").select("group_id,role").eq("user_id", user.id)
+        : Promise.resolve({ data: [] as MembershipRow[] }),
+      sb
+        .from("suggy_votes")
+        .select("suggy_id,voter_id,up,created_at")
+        .in("suggy_id", ids)
+        .order("created_at", { ascending: false }),
+      sb
+        .from("suggy_comments")
+        .select("id,suggy_id,user_id,body,created_at")
+        .in("suggy_id", ids)
+        .order("created_at", { ascending: true }),
+      user
+        ? sb
+            .from("suggy_saves")
+            .select("suggy_id")
+            .eq("user_id", user.id)
+            .in("suggy_id", ids)
+        : Promise.resolve({ data: [] as { suggy_id: string }[], error: null }),
+    ]);
 
   if (votesResult.error) throw new Error(votesResult.error.message);
 
@@ -370,26 +385,12 @@ export async function listSuggyPage(
     ])
   );
   const votes = (votesResult.data ?? []) as VoteRow[];
-
-  const commentsResult = await sb
-    .from("suggy_comments")
-    .select("id,suggy_id,user_id,body,created_at")
-    .in("suggy_id", ids)
-    .order("created_at", { ascending: true });
   const comments =
-    commentsResult.error && isMissingTable(commentsResult.error)
+    "error" in commentsResult && commentsResult.error && isMissingTable(commentsResult.error)
       ? []
       : ((commentsResult.data ?? []) as CommentRow[]);
-
-  const savedResult = user
-    ? await sb
-        .from("suggy_saves")
-        .select("suggy_id")
-        .eq("user_id", user.id)
-        .in("suggy_id", ids)
-    : { data: [] as { suggy_id: string }[], error: null };
   const savedIds = new Set(
-    isMissingTable(savedResult.error)
+    "error" in savedResult && savedResult.error && isMissingTable(savedResult.error)
       ? []
       : ((savedResult.data ?? []) as { suggy_id: string }[]).map(
           (row) => row.suggy_id
@@ -443,17 +444,40 @@ export async function listSuggyPage(
         .filter((path): path is string => !!path)
     )
   );
-  const signed = new Map(
-    await Promise.all(
-      avatarPaths.map(async (path) => [path, await signedAvatar(path)] as const)
-    )
+  const allMediaPaths = rows.flatMap((row) =>
+    Array.isArray(row.media)
+      ? row.media.filter((value): value is string => typeof value === "string")
+      : []
   );
+  const postMediaPaths = allMediaPaths.filter(
+    (path) => !isExternalUrl(path) && mediaBucketForPath(path) === "post-media"
+  );
+  const chatMediaPaths = allMediaPaths.filter(
+    (path) => !isExternalUrl(path) && mediaBucketForPath(path) === "chat"
+  );
+  const [signed, postMediaSigned, chatMediaSigned] = await Promise.all([
+    avatarPaths.length > 0
+      ? cachedSignedUrls("avatars", avatarPaths)
+      : Promise.resolve({} as Record<string, string>),
+    postMediaPaths.length > 0
+      ? cachedSignedUrls("post-media", postMediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+    chatMediaPaths.length > 0
+      ? requestSignedChatPaths("chat", chatMediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+  ]);
+
+  function signedMedia(entry: string): string | null {
+    if (isExternalUrl(entry)) return entry;
+    if (mediaBucketForPath(entry) === "chat") return chatMediaSigned[entry] ?? null;
+    return postMediaSigned[entry] ?? null;
+  }
 
   function person(id: string, fallbackName = "Member"): SuggyPerson {
     const profile = profiles.get(id);
     const result = personOf(profile, fallbackName);
     if (profile?.avatar_url) {
-      result.avatarUrl = signed.get(profile.avatar_url) ?? null;
+      result.avatarUrl = signed[profile.avatar_url] ?? null;
     }
     return result;
   }
@@ -492,9 +516,11 @@ export async function listSuggyPage(
         ? signalVotes.find((vote) => vote.voter_id === user.id)
         : undefined;
 
-      const media = Array.isArray(row.media)
-        ? row.media.filter((url): url is string => typeof url === "string")
-        : [];
+      const media = (Array.isArray(row.media) ? row.media : [])
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => signedMedia(entry))
+        .filter((url): url is string => !!url)
+        .slice(0, 4);
 
       const hashtags = Array.from(
         new Set(((row.hashtags ?? []) as string[]).map(normalizeTag).filter(Boolean))

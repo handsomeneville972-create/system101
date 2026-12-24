@@ -24,7 +24,7 @@ function PersonRow({
   const interest = interestLabel(person.interest);
 
   return (
-    <li className="card flex flex-wrap items-center gap-3 p-4">
+    <li className="card hover-row flex flex-wrap items-center gap-3 p-4">
       <Avatar
         name={person.name}
         src={person.avatarUrl}
@@ -56,10 +56,12 @@ export default async function NetworkPage() {
   if (!userId) redirect("/auth/sign-in?next=/network");
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:py-10">
-      <header>
-        <h1 className="text-2xl font-semibold text-[#f5f5f4]">Network</h1>
-        <p className="mt-1 text-sm text-zinc-400">
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-10">
+      <header className="px-1">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+          Network
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--silver)]">
           Your people, and the members you can still network with.
         </p>
       </header>

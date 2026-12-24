@@ -57,7 +57,7 @@ export function SuggySection({
   voteBusy: { signalId: string; side: "up" | "down" } | null;
   onVote: (signal: GroupChatSignal, side: "up" | "down") => void;
   onOpenCreate: () => void;
-  onSignalPhoto: (url: string) => void;
+  onSignalPhoto: (urls: string[], index: number) => void;
 }) {
   const normalized = query.trim().toLowerCase();
   const inVote = signals

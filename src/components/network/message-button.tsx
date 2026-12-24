@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { startDirectConversation } from "@/lib/actions/direct-messages";
 
-/** Opens the pair's direct conversation and goes to it. */
+/**
+ * Opens the pair's direct conversation and goes to it. The DM page supports
+ * `conversationId: null` and creates the conversation lazily on first send,
+ * so navigation is instant for everyone with a username.
+ */
 export function MessageButton({
   personId,
   username,
@@ -21,13 +25,17 @@ export function MessageButton({
 
   function open() {
     setError(null);
+    if (username) {
+      router.push(`/messages/dm/${username}`);
+      return;
+    }
     startTransition(async () => {
       const result = await startDirectConversation(personId);
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      router.push(`/messages/dm/${result.username ?? username}`);
+      if (result.username) router.push(`/messages/dm/${result.username}`);
     });
   }
 
@@ -38,7 +46,7 @@ export function MessageButton({
         onClick={open}
         disabled={pending}
         aria-label={`Message ${name}`}
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
+        className="fm-msg-btn inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
       >
         <MessageCircle className="h-3.5 w-3.5" aria-hidden />
         Message

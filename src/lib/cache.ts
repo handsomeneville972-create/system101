@@ -15,9 +15,11 @@ export const PUBLIC_FEED_CACHE = {
 /** Cache tags for public, non-user-specific data. */
 export const TAGS = {
   apps: "apps",
+  avatars: "avatars",
   ebooks: "ebooks",
   courses: "courses",
   groups: "groups",
+  postMedia: "post-media",
   profiles: "profiles",
   suggy: "suggy",
 } as const;

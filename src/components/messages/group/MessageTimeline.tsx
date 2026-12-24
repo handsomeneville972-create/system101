@@ -167,7 +167,7 @@ type MessageTimelineProps = {
   isLeader: boolean;
   onVoteSignal: (signal: GroupChatSignal, side: "up" | "down") => void;
   voteBusy: { signalId: string; side: "up" | "down" } | null;
-  onSignalPhoto: (url: string) => void;
+  onSignalPhoto: (urls: string[], index: number) => void;
   highlightedSignalId: string | null;
   onToggleShelf: (data: EbookuCardData) => void;
   shelfBusyId: string | null;

@@ -1,7 +1,8 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { TAGS } from "@/lib/cache";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -87,6 +88,7 @@ export async function setAvatar(formData: FormData): Promise<FormState> {
     await admin.storage.from("avatars").remove([oldPath]);
   }
 
+  updateTag(TAGS.avatars);
   revalidatePath("/settings");
   revalidatePath("/", "layout");
   revalidatePath(`/u/${user.id}`);
@@ -112,6 +114,7 @@ export async function removeAvatar(): Promise<FormState> {
     await supabaseAdmin().storage.from("avatars").remove([path]);
   }
 
+  updateTag(TAGS.avatars);
   revalidatePath("/settings");
   revalidatePath("/", "layout");
   revalidatePath(`/u/${user.id}`);

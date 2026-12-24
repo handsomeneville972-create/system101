@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getProfile } from "@/lib/auth";
 import { myGroups } from "@/lib/data/groups";
+import { networkPeople } from "@/lib/data/network";
 import { trendingSignals } from "@/lib/data/suggy";
 import { recentEbooks } from "@/lib/data/ebooks";
 import { homeInbox } from "@/lib/data/notifications";
 import { homeFeedViewer, listHomePosts } from "@/lib/data/home-posts";
-import { HomeHeader } from "@/components/home/HomeChrome";
 import { HomeFeedSection } from "@/components/home/feed/HomeFeedSection";
 import { HomeFeedSkeleton } from "@/components/home/feed/HomeFeed";
+import { HomeNetworkPanel } from "@/components/home/HomeNetworkPanel";
+import { RightRailShell } from "@/components/home/RightRailShell";
 import {
   MyGroupsCard,
   MyGroupsSkeleton,
@@ -20,21 +22,54 @@ import {
   TrendingCard,
   TrendingSkeleton,
 } from "@/components/home/HomeSections";
+import type { MyGroup } from "@/lib/data/groups";
+import type { NetworkPeople } from "@/lib/data/network";
+import type { HomeInbox } from "@/lib/data/notifications";
+import type { TrendingSignal } from "@/lib/data/suggy";
 
 export const instant = false;
-
-function dateLabel(now: number) {
-  return new Date(now).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-}
 
 /** The feed shows relative times, so the clock belongs to the request. */
 async function requestClock() {
   await connection();
   return Date.now();
+}
+
+function HomeAside({
+  network,
+  inbox,
+  groups,
+  trending,
+}: {
+  network: Promise<NetworkPeople>;
+  inbox: Promise<HomeInbox>;
+  groups: Promise<MyGroup[]>;
+  trending: Promise<TrendingSignal[]>;
+}) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2 lg:flex lg:flex-col">
+      <Suspense
+        fallback={
+          <div className="card h-[190px] p-5" aria-hidden>
+            <div className="ds-skeleton h-4 w-24" />
+            <div className="ds-skeleton mt-3 h-3 w-36" />
+            <div className="ds-skeleton mt-4 h-8 w-28 rounded-full" />
+          </div>
+        }
+      >
+        <HomeNetworkPanel networkPromise={network} />
+      </Suspense>
+      <Suspense fallback={<NeedsYouSkeleton />}>
+        <NeedsYouSection inbox={inbox} />
+      </Suspense>
+      <Suspense fallback={<MyGroupsSkeleton />}>
+        <MyGroupsCard groups={groups} />
+      </Suspense>
+      <Suspense fallback={<TrendingSkeleton />}>
+        <TrendingCard signals={trending} />
+      </Suspense>
+    </div>
+  );
 }
 
 export default async function HomePage() {
@@ -45,6 +80,7 @@ export default async function HomePage() {
 
   const groups = myGroups();
   const inbox = groups.then((memberships) => homeInbox(memberships));
+  const network = networkPeople();
   const trending = trendingSignals();
   const ebooks = recentEbooks(3);
   const posts = listHomePosts();
@@ -52,40 +88,39 @@ export default async function HomePage() {
   const now = await requestClock();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
-      <HomeHeader name={profile.display_name} date={dateLabel(now)} />
-
-      <Suspense fallback={<NeedsYouSkeleton label="Loading what needs you…" />}>
-        <NeedsYouSection inbox={inbox} />
-      </Suspense>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-medium">
-            Home feed
-            <span className="rounded-full border border-white/[0.1] px-1.5 py-0.5 text-[10px] leading-none text-zinc-400">
-              Network
-            </span>
-          </h2>
+    <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-5 lg:py-5">
+      <h1 className="sr-only">Home</h1>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_336px]">
+        <main className="mx-auto w-full min-w-0 max-w-[760px]">
           <Suspense fallback={<HomeFeedSkeleton />}>
             <HomeFeedSection page={posts} viewer={viewer} now={now} />
           </Suspense>
-        </div>
+          <div className="mt-5">
+            <Suspense fallback={<NewEbooksSkeleton />}>
+              <NewEbooksCard ebooks={ebooks} />
+            </Suspense>
+          </div>
+        </main>
 
-        <div className="min-w-0 space-y-4">
-          <Suspense fallback={<MyGroupsSkeleton />}>
-            <MyGroupsCard groups={groups} />
-          </Suspense>
-          <Suspense fallback={<TrendingSkeleton />}>
-            <TrendingCard signals={trending} />
-          </Suspense>
-        </div>
+        <aside className="hidden min-w-0 lg:block" aria-label="Your web">
+          <RightRailShell>
+            <HomeAside
+              network={network}
+              inbox={inbox}
+              groups={groups}
+              trending={trending}
+            />
+          </RightRailShell>
+        </aside>
       </div>
 
-      <div className="mt-4 grid gap-4">
-        <Suspense fallback={<NewEbooksSkeleton />}>
-          <NewEbooksCard ebooks={ebooks} />
-        </Suspense>
+      <div className="mx-auto mt-5 max-w-[760px] lg:hidden">
+        <HomeAside
+          network={network}
+          inbox={inbox}
+          groups={groups}
+          trending={trending}
+        />
       </div>
     </div>
   );

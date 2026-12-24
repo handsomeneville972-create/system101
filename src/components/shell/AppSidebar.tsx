@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ArrowUpRight, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ArrowUpRight, PanelLeftClose, X } from "lucide-react";
 import { NAV_LINKS, type NavItem } from "@/lib/nav";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { SITE } from "@/lib/site";
@@ -40,9 +40,11 @@ function SidebarLink({
       ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
       : "text-zinc-200 hover:bg-[var(--surface-3)]",
     collapsed &&
-      "rail-tile md:mx-0 md:h-[54px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+      "rail-tile md:mx-0 md:h-[52px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
     collapsed && !active && "md:text-zinc-200 md:hover:text-white",
-    collapsed && active && "md:text-[var(--accent)] md:shadow-none",
+    collapsed &&
+      active &&
+      "md:bg-transparent md:text-[var(--accent)] md:shadow-none",
   );
   const title = collapsed ? item.label : undefined;
   const activeAttr = active && collapsed ? "true" : undefined;
@@ -228,12 +230,12 @@ export function AppSidebar({
         }}
         onSubmitCapture={closeMobile}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col overflow-hidden border-r hairline bg-[#0a0a0a] text-zinc-200",
+          "fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[85vw] flex-col overflow-hidden border-r hairline bg-[var(--sidebar,#0a0a0c)] text-zinc-200 md:max-w-none",
           "max-md:transition-transform max-md:duration-300 max-md:ease-[cubic-bezier(0.4,0,0.2,1)]",
           mounted
-            ? "md:transition-[width] md:duration-200 md:ease-out"
+            ? "md:transition-[width] md:duration-300 md:ease-out"
             : "md:transition-none",
-          collapsed ? "md:w-[52px]" : "md:w-[260px]",
+          collapsed ? "md:w-[64px] lg:w-[76px]" : "md:w-[248px]",
           mobileOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
         )}
       >
@@ -279,10 +281,22 @@ export function AppSidebar({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             aria-controls="app-sidebar"
-            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:inline-flex"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "hidden shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:inline-flex",
+              collapsed
+                ? "rail-tile h-[54px] w-full text-zinc-200"
+                : "h-9 w-9 rounded-lg text-zinc-300 hover:bg-white/5 hover:text-white"
+            )}
           >
             {collapsed ? (
-              <PanelLeftOpen className="h-5 w-5" aria-hidden />
+              <Image
+                src={SITE.logo}
+                alt=""
+                width={406}
+                height={396}
+                className="h-9 w-9 shrink-0"
+              />
             ) : (
               <PanelLeftClose className="h-5 w-5" aria-hidden />
             )}

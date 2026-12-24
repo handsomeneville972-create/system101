@@ -27,27 +27,29 @@ export function SidebarMessagesLink({ count: initialCount }: { count: number }) 
     }
   }, []);
 
+  const lastRefresh = useRef(0);
   useEffect(() => {
-    // The first count comes from the server; this delayed refresh only catches
-    // changes that happened between that render and hydration.
-    const initialRefresh = window.setTimeout(() => void refresh(), 1200);
-
-    const onRead = () => void refresh();
+    const onRead = () => {
+      lastRefresh.current = Date.now();
+      void refresh();
+    };
     const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState !== "visible") return;
+      // Focus/visibility checks are throttled so tab switching does not spam
+      // a server action on every visit.
+      if (Date.now() - lastRefresh.current < 60_000) return;
+      lastRefresh.current = Date.now();
+      void refresh();
     };
 
     window.addEventListener("ds:messages-read", onRead);
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
-    const interval = window.setInterval(onVisible, 30_000);
 
     return () => {
-      window.clearTimeout(initialRefresh);
       window.removeEventListener("ds:messages-read", onRead);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
-      window.clearInterval(interval);
     };
   }, [refresh]);
 
@@ -70,9 +72,11 @@ export function SidebarMessagesLink({ count: initialCount }: { count: number }) 
           ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
           : "text-zinc-200 hover:bg-[var(--surface-3)]",
         collapsed &&
-          "rail-tile md:mx-0 md:h-[54px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+          "rail-tile md:mx-0 md:h-[52px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
         collapsed && !active && "md:text-zinc-200 md:hover:text-white",
-        collapsed && active && "md:text-[var(--accent)] md:shadow-none"
+        collapsed &&
+          active &&
+          "md:bg-transparent md:text-[var(--accent)] md:shadow-none"
       )}
     >
       {active && collapsed ? (

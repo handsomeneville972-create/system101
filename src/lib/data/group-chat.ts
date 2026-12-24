@@ -1,5 +1,7 @@
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia } from "@/lib/chat-media";
+import { cachedSignedUrls } from "@/lib/media-signing";
+import { mediaBucketForPath } from "@/lib/post-media";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -457,10 +459,26 @@ async function loadSignals(
     }
   }
 
-  const mediaPaths = rows.flatMap((row) =>
-    Array.isArray(row.media) ? row.media : []
+  const mediaPaths = rows
+    .flatMap((row) => (Array.isArray(row.media) ? row.media : []))
+    .filter((path): path is string => typeof path === "string" && !isExternalChatMedia(path));
+  const postMediaPaths = mediaPaths.filter(
+    (path) => mediaBucketForPath(path) === "post-media"
   );
-  const mediaSigned = await signedMap("chat", mediaPaths);
+  const chatMediaPaths = mediaPaths.filter(
+    (path) => mediaBucketForPath(path) === "chat"
+  );
+  const mediaSigned = new Map<string, string>();
+  const [postMediaRecord, chatMediaMap] = await Promise.all([
+    postMediaPaths.length > 0
+      ? cachedSignedUrls("post-media", postMediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+    chatMediaPaths.length > 0
+      ? signedMap("chat", chatMediaPaths)
+      : Promise.resolve(new Map<string, string>()),
+  ]);
+  for (const [path, url] of Object.entries(postMediaRecord)) mediaSigned.set(path, url);
+  for (const [path, url] of chatMediaMap) mediaSigned.set(path, url);
 
   const authorIds = Array.from(
     new Set(

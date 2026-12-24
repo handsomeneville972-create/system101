@@ -9,6 +9,9 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 // Release signing. keystore.properties and *.keystore are git-ignored.
 def keystorePropertiesFile = rootProject.file("keystore.properties")
+if (!keystorePropertiesFile.exists()) {
+    keystorePropertiesFile = project.file("keystore.properties")
+}
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))

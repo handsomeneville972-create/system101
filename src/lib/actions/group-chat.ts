@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
+import { validatePostMediaPaths } from "@/lib/post-media";
 import type { GiphyPickInput } from "@/lib/giphy-types";
 import { CHAT_MAX_BODY, CHAT_MAX_IMAGE_BYTES, isChatImageMime, type ChatImageMime } from "@/lib/chat";
 import { SUGGY_RULES } from "@/lib/suggy";
@@ -567,16 +568,9 @@ export async function createGroupSuggyAction(
     .map((tag) => String(tag).trim().replace(/^#+/, "").toLowerCase())
     .filter((tag) => tag.length > 0 && tag.length <= 40)
     .slice(0, 8);
-  const media = (Array.isArray(input.mediaPaths) ? input.mediaPaths : []).slice(0, 1);
-  for (const path of media) {
-    const prefix = `${access.conversationId}/${user.id}/`;
-    const filename = typeof path === "string" && path.startsWith(prefix)
-      ? path.slice(prefix.length)
-      : "";
-    if (!filename || filename.includes("/") || filename.includes("\\") || filename.includes("..")) {
-      return { ok: false, error: "That photo path is not allowed." };
-    }
-  }
+  const checkedMedia = validatePostMediaPaths(input.mediaPaths ?? [], user.id);
+  if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
+  const media = checkedMedia.paths;
 
   const { data, error } = await sb.rpc("create_group_suggy", {
     p_conversation: access.conversationId,
@@ -609,10 +603,6 @@ export async function createGroupSuggyAction(
   if (!result?.signal_id || !result.card_message_id) {
     return { ok: false, error: "Could not post that signal. Try again." };
   }
-
-  revalidatePath("/suggy");
-  revalidatePath("/messages");
-  revalidatePath(slugPath(input.slug));
 
   return {
     ok: true,

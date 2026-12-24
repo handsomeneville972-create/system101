@@ -32,7 +32,6 @@ import {
   CHAT_MAX_BODY,
   CHAT_MAX_IMAGE_BYTES,
   chatImageExtension,
-  isChatImageMime,
 } from "@/lib/chat";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import type {
@@ -60,7 +59,7 @@ import {
 import { GroupChatHeader } from "./GroupChatHeader";
 import { GroupComposer } from "./GroupComposer";
 import { GroupInfoSheet } from "./GroupInfoSheet";
-import { GroupLightbox } from "./GroupLightbox";
+import { MediaLightbox } from "@/components/media/MediaLightbox";
 import { MembersSection, ShelfSection, SuggySection } from "./GroupSections";
 import { LeaveGroupSheet } from "./LeaveGroupSheet";
 import { MemberSheet } from "./MemberSheet";
@@ -349,7 +348,8 @@ export function GroupChat({
     null
   );
   const [lightbox, setLightbox] = useState<{
-    url: string;
+    urls: string[];
+    index: number;
     label: string;
   } | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(
@@ -563,7 +563,12 @@ export function GroupChat({
   }, []);
 
   const openLightbox = useCallback((url: string) => {
-    setLightbox({ url, label: "Photo" });
+    setLightbox({ urls: [url], index: 0, label: "Photo" });
+  }, []);
+
+  const openSignalLightbox = useCallback((urls: string[], index: number) => {
+    if (urls.length === 0) return;
+    setLightbox({ urls, index, label: "Photo" });
   }, []);
 
   /* -------------------------------------------------------------------- */
@@ -1826,51 +1831,16 @@ export function GroupChat({
 
   const handleCreateSuggy = useCallback(
     async (draft: CreateSuggyDraft): Promise<CreateSuggyOutcome> => {
-      let uploadedPath: string | null = null;
       try {
-        const mediaPaths: string[] = [];
-        if (draft.photo) {
-          const photo = draft.photo;
-          if (
-            !isChatImageMime(photo.type) ||
-            photo.size <= 0 ||
-            photo.size > CHAT_MAX_IMAGE_BYTES
-          ) {
-            return {
-              ok: false,
-              error: "Choose a JPEG, PNG, WebP or GIF image up to 5 MB.",
-            };
-          }
-          const ext = chatImageExtension(photo.type);
-          uploadedPath = `${conversationId}/${me.id}/${newId()}.${ext}`;
-          const sb = supabaseBrowser();
-          const { error: uploadError } = await sb.storage
-            .from("chat")
-            .upload(uploadedPath, photo, {
-              contentType: photo.type,
-              cacheControl: "3600",
-              upsert: false,
-            });
-          if (uploadError) {
-            uploadedPath = null;
-            return {
-              ok: false,
-              error: uploadErrorMessage(uploadError.message, "image"),
-            };
-          }
-          mediaPaths.push(uploadedPath);
-        }
-
         const result = await createGroupSuggyAction({
           slug,
           title: draft.title,
           description: draft.description,
           hashtags: draft.hashtags,
           durationHours: draft.durationHours,
-          mediaPaths,
+          mediaPaths: draft.mediaPaths,
         });
         if (!result.ok) {
-          if (uploadedPath) removeUploaded(uploadedPath);
           return { ok: false, error: result.error };
         }
 
@@ -1894,18 +1864,10 @@ export function GroupChat({
         return { ok: true };
       } catch (cause) {
         console.error("handleCreateSuggy", cause);
-        if (uploadedPath) removeUploaded(uploadedPath);
         return { ok: false, error: "Could not post that signal. Try again." };
       }
     },
-    [
-      conversationId,
-      highlightSignal,
-      me.id,
-      showToast,
-      slug,
-      syncAfterMutation,
-    ]
+    [highlightSignal, showToast, slug, syncAfterMutation]
   );
 
   const handleVoteSignal = useCallback(
@@ -2325,7 +2287,7 @@ export function GroupChat({
                 isLeader={isLeader}
                 onVoteSignal={handleVoteSignal}
                 voteBusy={voteBusy}
-                onSignalPhoto={openLightbox}
+                onSignalPhoto={openSignalLightbox}
                 highlightedSignalId={highlightedSignalId}
                 onToggleShelf={handleToggleCardShelf}
                 shelfBusyId={shelfBusyId}
@@ -2343,7 +2305,7 @@ export function GroupChat({
               voteBusy={voteBusy}
               onVote={handleVoteSignal}
               onOpenCreate={handleOpenCreate}
-              onSignalPhoto={openLightbox}
+              onSignalPhoto={openSignalLightbox}
             />
           ) : section === "members" ? (
             <MembersSection
@@ -2421,6 +2383,7 @@ export function GroupChat({
       {sheet?.kind === "create" ? (
         <CreateSuggySheet
           groupName={group.name}
+          userId={me.id}
           onClose={() => setSheet(null)}
           onSubmit={handleCreateSuggy}
         />
@@ -2493,9 +2456,13 @@ export function GroupChat({
       ) : null}
 
       {lightbox ? (
-        <GroupLightbox
-          url={lightbox.url}
-          label={lightbox.label}
+        <MediaLightbox
+          urls={lightbox.urls}
+          index={lightbox.index}
+          onIndex={(next) =>
+            setLightbox((current) => (current ? { ...current, index: next } : current))
+          }
+          title={lightbox.label}
           onClose={() => setLightbox(null)}
         />
       ) : null}

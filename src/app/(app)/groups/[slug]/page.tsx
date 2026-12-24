@@ -170,7 +170,11 @@ export default async function GroupPage({
             <h2 className="text-sm font-medium">Signals</h2>
             <div className="mt-3 space-y-4">
               {group.isLeader && group.active && (
-                <CreateSuggyForm groupId={group.id} slug={group.slug} />
+                <CreateSuggyForm
+                  groupId={group.id}
+                  slug={group.slug}
+                  userId={user?.id ?? ""}
+                />
               )}
               {group.isLeader && !group.active && (
                 <p className="text-sm text-zinc-500">Activate the group to post signals.</p>

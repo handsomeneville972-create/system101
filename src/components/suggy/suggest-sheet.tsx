@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ImageIcon, X } from "lucide-react";
 import { suggestSuggySignal } from "@/lib/actions/suggy";
+import { MediaUploader } from "@/components/media/MediaUploader";
 
 export type SuggestGroup = {
   id: string;
@@ -13,10 +14,12 @@ export type SuggestGroup = {
 
 export function SuggestSheet({
   groups,
+  viewerId,
   onClose,
   onSent,
 }: {
   groups: SuggestGroup[];
+  viewerId?: string;
   onClose: () => void;
   onSent: (groupName: string) => void;
 }) {
@@ -24,6 +27,9 @@ export function SuggestSheet({
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [hashtags, setHashtags] = useState("");
+  const [mediaPaths, setMediaPaths] = useState<string[]>([]);
+  const [uploadKey, setUploadKey] = useState(0);
+  const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +46,8 @@ export function SuggestSheet({
     };
   }, [onClose, pending]);
 
-  const canSubmit = Boolean(groupId && title.trim() && body.trim()) && !pending;
+  const canSubmit =
+    Boolean(groupId && title.trim() && body.trim()) && !pending && !uploading;
 
   async function submit() {
     if (!canSubmit) return;
@@ -51,12 +58,15 @@ export function SuggestSheet({
       title,
       body,
       hashtags,
+      mediaPaths,
     });
     setPending(false);
     if (!result.ok) {
       setError(result.error ?? "Could not send your signal.");
       return;
     }
+    setMediaPaths([]);
+    setUploadKey((key) => key + 1);
     onSent(result.groupName ?? groups.find((group) => group.id === groupId)?.name ?? "the group");
   }
 
@@ -156,6 +166,30 @@ export function SuggestSheet({
               onChange={(event) => setHashtags(event.target.value)}
               placeholder="#tag #tag"
             />
+
+            {viewerId ? (
+              <div className="mt-1">
+                <p className="sg-label sg-label-gap">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ImageIcon size={13} aria-hidden="true" /> IMAGES
+                  </span>
+                  <span className="float-right normal-case tracking-normal text-[11.5px] text-[var(--sg-muted,#8a8a94)]">
+                    {mediaPaths.length}/4 images
+                  </span>
+                </p>
+                <MediaUploader
+                  key={uploadKey}
+                  userId={viewerId}
+                  variant="slots"
+                  disabled={pending}
+                  onChange={(paths) => {
+                    setMediaPaths(paths);
+                    setError(null);
+                  }}
+                  onBusyChange={setUploading}
+                />
+              </div>
+            ) : null}
 
             <p className="sg-note">
               <span className="sg-note-mark" aria-hidden="true" />

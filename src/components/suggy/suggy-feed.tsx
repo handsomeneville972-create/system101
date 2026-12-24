@@ -918,6 +918,7 @@ export function SuggyFeed({
       {composerOpen ? (
         <SuggestSheet
           groups={joinedGroups}
+          viewerId={viewerPerson.id || undefined}
           onClose={() => setComposerOpen(false)}
           onSent={handleSuggested}
         />

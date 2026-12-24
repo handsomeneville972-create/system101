@@ -30,9 +30,11 @@ export function SidebarInboxLink({ count }: { count: number }) {
           ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
           : "text-zinc-200 hover:bg-[var(--surface-3)]",
         collapsed &&
-          "rail-tile md:mx-0 md:h-[54px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
+          "rail-tile md:mx-0 md:h-[52px] md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
         collapsed && !active && "md:text-zinc-200 md:hover:text-white",
-        collapsed && active && "md:text-[var(--accent)] md:shadow-none"
+        collapsed &&
+          active &&
+          "md:bg-transparent md:text-[var(--accent)] md:shadow-none"
       )}
     >
       {active && collapsed ? (

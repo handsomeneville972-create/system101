@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, Network } from "lucide-react";
 import { toggleNetwork } from "@/lib/actions/connections";
 import { cn } from "@/lib/cn";
@@ -16,26 +16,47 @@ export function NetworkButton({
   initial: boolean;
   name: string;
 }) {
-  // Null means "use the server value"; a toggle sets the new value locally.
+  // Null means "use the server value"; a toggle sets the new value locally
+  // immediately so the button never waits on the server round trip.
   const [changed, setChanged] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
   const networked = changed ?? initial;
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const inFlight = useRef(false);
+  const [, startTransition] = useTransition();
   const router = useRouter();
+  const pathname = usePathname();
 
   function onClick() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
     setError(null);
+    const previous = networked;
     const next = !networked;
-    startTransition(async () => {
-      const result = await toggleNetwork(personId);
-      if (result.error) {
-        setError(result.error);
-        return;
+    setChanged(next);
+    void (async () => {
+      try {
+        const result = await toggleNetwork(personId);
+        if (result.error) {
+          setChanged(previous);
+          setError(result.error);
+          return;
+        }
+        setChanged(typeof result.networked === "boolean" ? result.networked : next);
+        // The Network directory groups rows server-side; refresh quietly
+        // after the optimistic flip, never blocking the button.
+        if (pathname === "/network") {
+          startTransition(() => router.refresh());
+        }
+      } catch {
+        setChanged(previous);
+        setError("Could not update your network.");
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
       }
-      setChanged(typeof result.networked === "boolean" ? result.networked : next);
-      // Server-rendered lists move the member between sections.
-      router.refresh();
-    });
+    })();
   }
 
   return (
@@ -45,8 +66,8 @@ export function NetworkButton({
         className={cn("fm-net", networked && "is-on")}
         aria-pressed={networked}
         aria-label={networked ? `Networked with ${name}` : `Network with ${name}`}
+        aria-busy={busy || undefined}
         onClick={onClick}
-        disabled={pending}
       >
         {networked ? (
           <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />

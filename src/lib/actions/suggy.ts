@@ -7,6 +7,7 @@ import { getUser } from "@/lib/auth";
 import { TAGS } from "@/lib/cache";
 import { actionRateLimit } from "@/lib/action-limit";
 import { listSuggyPage } from "@/lib/data/suggy";
+import { validatePostMediaPaths } from "@/lib/post-media";
 import {
   SUGGY_RULES,
   isPassedSignal,
@@ -68,6 +69,15 @@ export async function createSuggy(_prev: FormState, formData: FormData): Promise
 
   if (!title) return { error: "Title is required." };
 
+  let rawMedia: unknown = [];
+  try {
+    rawMedia = JSON.parse(String(formData.get("media_paths") ?? "[]"));
+  } catch {
+    rawMedia = [];
+  }
+  const checkedMedia = validatePostMediaPaths(rawMedia, user.id);
+  if (!checkedMedia.ok) return { error: checkedMedia.error };
+
   const { data: group } = await sb
     .from("groups")
     .select("id, leader_id, active")
@@ -83,6 +93,8 @@ export async function createSuggy(_prev: FormState, formData: FormData): Promise
     description: description || null,
     hashtags: hashtags.length ? hashtags : null,
     status: "voting",
+    author_id: user.id,
+    media: checkedMedia.paths,
   });
   if (error) return { error: error.message };
 
@@ -428,6 +440,7 @@ export async function suggestSuggySignal(input: {
   title: string;
   body: string;
   hashtags: string;
+  mediaPaths?: string[];
 }): Promise<SuggySuggestResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to suggest a signal." };
@@ -436,6 +449,8 @@ export async function suggestSuggySignal(input: {
   const title = String(input.title ?? "").trim();
   const body = String(input.body ?? "").trim();
   const hashtags = parseHashtags(String(input.hashtags ?? ""));
+  const checkedMedia = validatePostMediaPaths(input.mediaPaths ?? [], user.id);
+  if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
 
   if (!groupId) return { ok: false, error: "Pick a group first." };
   if (!title) return { ok: false, error: "Add a title." };
@@ -474,6 +489,7 @@ export async function suggestSuggySignal(input: {
     description: body,
     hashtags: hashtags.length ? hashtags : null,
     status: "voting",
+    media: checkedMedia.paths,
   };
 
   let result = await sb
@@ -487,10 +503,6 @@ export async function suggestSuggySignal(input: {
   }
 
   if (result.error) return { ok: false, error: "Could not send your signal." };
-
-  revalidatePath("/suggy");
-  revalidatePath(`/groups/${group.slug}`);
-  revalidatePath("/home");
 
   return { ok: true, groupName: group.name as string };
 }

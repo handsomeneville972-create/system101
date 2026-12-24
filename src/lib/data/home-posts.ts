@@ -1,6 +1,6 @@
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUser } from "@/lib/auth";
-import { signedAvatar } from "@/lib/data/profiles";
+import { cachedSignedUrls } from "@/lib/media-signing";
 
 /**
  * Home feed data. The export stored these in a local `home_posts` records
@@ -36,6 +36,7 @@ type PostRow = {
   author_id: string;
   body: string;
   hashtags: string[] | null;
+  media?: string[] | null;
   created_at: string;
 };
 
@@ -66,14 +67,10 @@ function isMissingTable(error: DbError): boolean {
 
 /** Stable, per-request access to avatar URLs for a set of profiles. */
 async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> {
-  const signed = new Map<string, string | null>();
-  await Promise.all(
-    rows
-      .filter((row) => row.avatar_url)
-      .map(async (row) => {
-        signed.set(row.id, await signedAvatar(row.avatar_url as string));
-      })
-  );
+  const paths = rows
+    .map((row) => row.avatar_url)
+    .filter((path): path is string => !!path);
+  const signed = paths.length > 0 ? await cachedSignedUrls("avatars", paths) : {};
 
   return new Map(
     rows.map((row) => [
@@ -82,7 +79,7 @@ async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> 
         id: row.id,
         name: row.display_name?.trim() || row.username || "Member",
         username: row.username,
-        avatarUrl: row.avatar_url ? signed.get(row.id) ?? null : null,
+        avatarUrl: row.avatar_url ? signed[row.avatar_url] ?? null : null,
       },
     ])
   );
@@ -101,7 +98,7 @@ export async function listHomePosts(
 
   let query = sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,created_at")
+    .select("id,author_id,body,hashtags,media,created_at")
     .order("created_at", { ascending: false })
     .limit(limit + 1);
 
@@ -138,6 +135,10 @@ export async function listHomePosts(
   pageRows.forEach((row) => profileIds.add(row.author_id));
   replyRows.forEach((row) => profileIds.add(row.author_id));
 
+  const mediaPaths = pageRows.flatMap((row) =>
+    Array.isArray(row.media) ? row.media.filter((value): value is string => typeof value === "string") : []
+  );
+
   const { data: profileData } =
     profileIds.size > 0
       ? await sb
@@ -146,7 +147,12 @@ export async function listHomePosts(
           .in("id", Array.from(profileIds))
       : { data: [] as ProfileRow[] };
 
-  const directory = await people((profileData ?? []) as ProfileRow[]);
+  const [directory, mediaFormat] = await Promise.all([
+    people((profileData ?? []) as ProfileRow[]),
+    mediaPaths.length > 0
+      ? cachedSignedUrls("post-media", mediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+  ]);
 
   const likeCounts = new Map<string, number>();
   const likedByMe = new Set<string>();
@@ -168,6 +174,10 @@ export async function listHomePosts(
       id: row.id,
       body: row.body,
       hashtags: row.hashtags ?? [],
+      media: (Array.isArray(row.media) ? row.media : [])
+        .map((path) => mediaFormat[path])
+        .filter((url): url is string => !!url)
+        .slice(0, 4),
       createdAt: row.created_at,
       author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
       likeCount: likeCounts.get(row.id) ?? 0,

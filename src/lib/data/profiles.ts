@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
+import { cachedSignedUrls } from "@/lib/media-signing";
 import { interestLabel } from "@/lib/domain";
 import { handleOf, isUuid } from "@/lib/urls";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -44,10 +44,8 @@ function groupOf(g: GroupJoin): ProfileGroup | null {
 
 export async function signedAvatar(path: string | null): Promise<string | null> {
   if (!path) return null;
-  if (isExternalAvatarUrl(path)) return path;
-  const admin = supabaseAdmin();
-  const { data } = await admin.storage.from("avatars").createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
+  const urls = await cachedSignedUrls("avatars", [path]);
+  return urls[path] ?? null;
 }
 
 /**

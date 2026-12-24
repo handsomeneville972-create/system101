@@ -1,20 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  BarChart3,
-  BookOpen,
-  ChevronDown,
-  ChevronsDown,
-  ChevronsUp,
-  Clock,
-  ImageIcon,
-  Info,
-  Users,
-  X,
-} from "lucide-react";
-import { CHAT_MAX_IMAGE_BYTES, isChatImageMime } from "@/lib/chat";
+import { useState } from "react";
+import { ChevronDown, Clock, ChevronsDown, ChevronsUp, Info, X } from "lucide-react";
 import { SUGGY_RULES } from "@/lib/suggy";
+import { MediaUploader } from "@/components/media/MediaUploader";
 import { BottomSheet } from "./BottomSheet";
 import {
   Honeycomb,
@@ -28,7 +17,7 @@ export type CreateSuggyDraft = {
   description: string;
   hashtags: string[];
   durationHours: number;
-  photo: File | null;
+  mediaPaths: string[];
 };
 
 export type CreateSuggyOutcome = { ok: true } | { ok: false; error: string };
@@ -40,10 +29,12 @@ const DURATIONS = [24, 48, 72] as const;
 
 export function CreateSuggySheet({
   groupName,
+  userId,
   onClose,
   onSubmit,
 }: {
   groupName: string;
+  userId: string;
   onClose: () => void;
   onSubmit: (draft: CreateSuggyDraft) => Promise<CreateSuggyOutcome>;
 }) {
@@ -51,51 +42,17 @@ export function CreateSuggySheet({
   const [body, setBody] = useState("");
   const [tags, setTags] = useState("#ai #learning #buildinpublic");
   const [duration, setDuration] = useState<number>(48);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [mediaPaths, setMediaPaths] = useState<string[]>([]);
+  const [uploadKey, setUploadKey] = useState(0);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const previewUrlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    };
-  }, []);
-
-  const clearPhoto = () => {
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    previewUrlRef.current = null;
-    setPhotoUrl(null);
-    setPhoto(null);
-    if (photoInputRef.current) photoInputRef.current.value = "";
-  };
-
-  const pickPhoto = (file: File | null) => {
-    setNotice(null);
-    setError(null);
-    if (!file) return;
-    if (!isChatImageMime(file.type)) {
-      setError("Choose a JPEG, PNG, WebP or GIF image.");
-      return;
-    }
-    if (file.size > CHAT_MAX_IMAGE_BYTES) {
-      setError("Images must be 5 MB or smaller.");
-      return;
-    }
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    const url = URL.createObjectURL(file);
-    previewUrlRef.current = url;
-    setPhotoUrl(url);
-    setPhoto(file);
-  };
 
   const parsedTags = parseHashtagInput(tags);
   const trimmedTitle = title.trim();
   const trimmedBody = body.trim();
-  const canPost = trimmedTitle.length > 0 && trimmedBody.length > 0 && !busy;
+  const canPost =
+    trimmedTitle.length > 0 && trimmedBody.length > 0 && !busy && !uploading;
 
   const submit = async () => {
     if (!canPost) return;
@@ -106,17 +63,15 @@ export function CreateSuggySheet({
       description: trimmedBody,
       hashtags: parsedTags,
       durationHours: duration,
-      photo,
+      mediaPaths,
     });
     if (!outcome.ok) {
       setError(outcome.error);
       setBusy(false);
+    } else {
+      setMediaPaths([]);
+      setUploadKey((key) => key + 1);
     }
-  };
-
-  const unavailable = (label: string) => {
-    if (busy) return;
-    setNotice(`${label} signals are not available yet.`);
   };
 
   return (
@@ -182,117 +137,26 @@ export function CreateSuggySheet({
           </button>
         </div>
 
-        <div className="relative mt-6 flex justify-between">
-          <button
-            type="button"
+        <div className="relative mt-6">
+          <div className="mb-2.5 flex items-baseline justify-between gap-3">
+            <span className="text-[14.5px] font-semibold text-white">Images</span>
+            <span className="text-[12.5px] text-[#a3a3a3]">
+              {mediaPaths.length}/4 images · 5 MB each
+            </span>
+          </div>
+          <MediaUploader
+            key={uploadKey}
+            userId={userId}
+            variant="slots"
             disabled={busy}
-            onClick={() => photoInputRef.current?.click()}
-            aria-pressed={!!photo}
-            className="flex flex-col items-center gap-2 active:scale-95 disabled:opacity-60"
-          >
-            <OctFrame
-              size={64}
-              fill="transparent"
-              ring={photo ? "#ffffff" : "rgba(235,235,235,0.55)"}
-            >
-              {photoUrl ? (
-                <img
-                  src={photoUrl}
-                  alt="Selected signal photo"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center bg-[#1a1a1a] text-[#e8e8e8]">
-                  <ImageIcon size={24} />
-                </span>
-              )}
-            </OctFrame>
-            <span
-              className={`text-[12.5px] ${
-                photo ? "font-semibold text-white" : "font-medium text-[#a3a3a3]"
-              }`}
-            >
-              Photo
-            </span>
-          </button>
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0] ?? null;
-              event.target.value = "";
-              pickPhoto(file);
+            label="Add image"
+            onChange={(paths) => {
+              setMediaPaths(paths);
+              if (error) setError(null);
             }}
+            onBusyChange={setUploading}
           />
-
-          {(
-            [
-              { label: "Book", icon: <BookOpen size={24} /> },
-              { label: "Group", icon: <Users size={24} /> },
-              { label: "Poll", icon: <BarChart3 size={24} /> },
-            ] as const
-          ).map((tile) => (
-            <button
-              key={tile.label}
-              type="button"
-              disabled={busy}
-              aria-disabled="true"
-              title={`${tile.label} signals are not available yet`}
-              onClick={() => unavailable(tile.label)}
-              className="flex flex-col items-center gap-2 active:scale-95 disabled:opacity-60"
-            >
-              <OctFrame size={64} fill="#1a1a1a">
-                <span className="text-[#e8e8e8] opacity-60">{tile.icon}</span>
-              </OctFrame>
-              <span className="text-[12.5px] font-medium text-[#a3a3a3] opacity-70">
-                {tile.label}
-              </span>
-            </button>
-          ))}
-
-          <div
-            className="flex flex-col items-center gap-2"
-            aria-label="Suggy selected"
-          >
-            <OctFrame size={64} fill="#ffffff" ring="#ffffff">
-              <SpiderWeb size={28} strokeWidth={1.5} className="text-black" />
-            </OctFrame>
-            <span className="text-[12.5px] font-semibold text-white">Suggy</span>
-          </div>
         </div>
-
-        {photo && photoUrl ? (
-          <div className="fade-in relative mt-4 flex items-center gap-2.5 rounded-[12px] border border-[rgba(235,235,235,0.14)] bg-[#101010] px-3 py-2">
-            <img
-              src={photoUrl}
-              alt=""
-              className="h-9 w-9 rounded-[8px] object-cover"
-            />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#a3a3a3]">
-              {photo.name}
-            </span>
-            <button
-              type="button"
-              aria-label="Remove photo"
-              disabled={busy}
-              onClick={clearPhoto}
-              className="flex h-7 w-7 items-center justify-center rounded-full text-[#a3a3a3] active:bg-[#2a2a2a] disabled:opacity-50"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        ) : null}
-
-        {notice ? (
-          <p
-            role="status"
-            className="relative mt-4 rounded-[12px] border border-[rgba(235,235,235,0.14)] bg-[#101010] px-3.5 py-2.5 text-[12.5px] text-[#a3a3a3]"
-          >
-            {notice}
-          </p>
-        ) : null}
 
         {error ? (
           <p

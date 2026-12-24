@@ -48,7 +48,7 @@ export function NeedsYou({ inbox }: { inbox: HomeInbox }) {
   const total = requests + signals + inbox.unread;
 
   return (
-    <section className="card mt-6 p-5 sm:p-6">
+    <section className="card p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-medium">Needs you</h2>
