@@ -8,9 +8,6 @@ import { getUser } from "@/lib/auth";
  * GIPHY API terms: no shared database cache and no downloaded media library.
  */
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 type GiphySurface = "gifs" | "stickers";
 
 /** Curated collection terms. The app never offers a free-text search. */

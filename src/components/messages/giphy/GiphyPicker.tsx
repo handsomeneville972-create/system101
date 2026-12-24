@@ -84,20 +84,34 @@ export function GiphyPicker({
   const [items, setItems] = useState<GiphyMedia[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);
-  const [loading, setLoading] = useState(false);
+  // The picker mounts on the Recent tab, which always fetches.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const requestKey = useRef(0);
+  const fetchingRef = useRef(false);
 
   const surface: GiphySurface = tab === "stickers" ? "stickers" : "gifs";
   const pageKey = tab === "recent" ? "recent" : `${surface}:${category}`;
 
+  // Adjust state during render when the active page changes (React's
+  // "keeping state in sync with props" pattern) instead of inside an effect.
+  const [renderedKey, setRenderedKey] = useState(pageKey);
+  if (renderedKey !== pageKey) {
+    const warm = tab === "recent" ? null : cachedPage(`${pageKey}:0`);
+    setRenderedKey(pageKey);
+    setItems(warm ? warm.items : []);
+    setHasMore(warm ? warm.hasMore : false);
+    setNextOffset(warm ? warm.nextOffset : 0);
+    setLoading(!warm);
+    setError(null);
+  }
+
   const load = useCallback(
     async (offset: number) => {
       const token = ++requestKey.current;
-      setLoading(true);
-      setError(null);
+      fetchingRef.current = true;
       try {
         if (tab === "recent") {
           const result = await recentGiphyMedia();
@@ -132,31 +146,28 @@ export function GiphyPicker({
         if (token !== requestKey.current) return;
         setError(cause instanceof Error ? cause.message : "Could not load media.");
       } finally {
-        if (token === requestKey.current) setLoading(false);
+        if (token === requestKey.current) {
+          fetchingRef.current = false;
+          setLoading(false);
+        }
       }
     },
     [category, pageKey, surface, tab],
   );
 
-  // First page for the active tab: served from the cache when it is warm.
+  // First page for the active tab: served from the cache when it is warm,
+  // otherwise fetched. Warm state was already applied during render above.
   useEffect(() => {
     const warm = tab === "recent" ? null : cachedPage(`${pageKey}:0`);
-    if (warm) {
-      setItems(warm.items);
-      setHasMore(warm.hasMore);
-      setNextOffset(warm.nextOffset);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-    setItems([]);
-    setHasMore(false);
-    setNextOffset(0);
-    void load(0);
+    if (warm) return;
+    // Defer a tick so the fetch (and its state updates) start outside the
+    // effect body; the request-key guard keeps stale responses out.
+    queueMicrotask(() => void load(0));
   }, [load, pageKey, tab]);
 
   const loadMore = useCallback(() => {
-    if (loading || !hasMore || tab === "recent") return;
+    if (fetchingRef.current || loading || !hasMore || tab === "recent") return;
+    setLoading(true);
     void load(nextOffset);
   }, [hasMore, load, loading, nextOffset, tab]);
 
@@ -240,7 +251,11 @@ export function GiphyPicker({
           {tab !== "recent" ? (
             <button
               type="button"
-              onClick={() => void load(0)}
+              onClick={() => {
+                setError(null);
+                setLoading(true);
+                void load(0);
+              }}
               className="inline-flex shrink-0 items-center gap-1 font-semibold text-white"
             >
               <RotateCcw size={12} aria-hidden /> Retry

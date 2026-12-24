@@ -8,7 +8,8 @@ import {
   type GiphySurface,
 } from "@/lib/giphy-types";
 
-export const RECENT_LIMIT = 30;
+/** Not exported: "use server" files may only export async functions. */
+const RECENT_LIMIT = 30;
 
 export type RecentGiphyResult = {
   items: GiphyMedia[];
