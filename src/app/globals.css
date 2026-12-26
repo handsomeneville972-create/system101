@@ -6085,3 +6085,28 @@ select option {
   outline: 2px solid rgba(244, 244, 246, 0.65);
   outline-offset: 2px;
 }
+
+/* Settings section — sidebar honeycomb fade, opaque rail tiles, focus ring */
+.settings-shell .settings-honey-sidebar {
+  -webkit-mask-image: linear-gradient(to top, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 58%, transparent 100%);
+}
+
+.settings-shell .rail-tile:not([data-active="true"]):not(:hover):not(:focus-visible) {
+  background: var(--surface-2);
+}
+
+.settings-shell button:focus-visible,
+.settings-shell a:focus-visible {
+  outline: 2px solid rgba(244, 244, 246, 0.65);
+  outline-offset: 2px;
+}
+.settings-shell .settings-corner-tr {
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
+  mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
+}
+
+.settings-shell .settings-corner-bl {
+  -webkit-mask-image: radial-gradient(circle at 0% 100%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
+  mask-image: radial-gradient(circle at 0% 100%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
+}

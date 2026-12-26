@@ -46,7 +46,7 @@ courses. A project of C. Levi Company.
 | Profile | `/profile`, `/@username` (legacy `/u/*` 308) | `/profile` renders the standalone reference Profile page (`src/sections/profile/*`, route `src/app/profile/page.tsx`): seed Captain Levi own profile + member variant, banner/avatar cameras, local Edit profile and Networking sheets, Posts/Apps/Books tabs, Suggested to network, Your web/Online/Trending right rail, sidebar-only flat-top honeycomb; all cross-section actions are callback props mapped by `ProfileRoute`. `/@username` keeps the real Supabase profile page |
 | Notifications | `/notifications` | `notifications`, join-request/review actions |
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
-| Settings | `/settings`, `/settings/payouts` | profile/avatar/username/payout details |
+| Settings | `/settings`, `/settings/payouts` | `/settings` renders the standalone reference Settings page (`src/sections/settings/*`, route `src/app/settings/page.tsx`): 18 categories + search, all reference controls (toggles, segmented, selects, text, rows, locked, slider, chips, blocked/muted, sessions, storage, buttons, legal sheets, danger confirmations, Edit profile and sign-out/signed-out flows), shared `Sheet`/`OctIcon`/`Honeycomb`, Group Chat-style large hex honeycomb (sidebar bottom-left + panel corners), live display settings and localStorage preview persistence with the reference fallback toast; `onNavigate` maps cross-section routes. `/settings/payouts` keeps the real payout details form |
 
 The shared sidebar rail (`src/components/shell/*`) wraps the app routes and
 collapses to a 64/76px octagon rail from the logo with hover/focus tooltips.
@@ -65,6 +65,15 @@ with its own fixed sidebar (slim rail default, expanded 248px via logo, mobile
 drawer), independently scrolling middle profile column and right rail (Your web,
 Suggested to network, Online members, Trending in the web). Its honeycomb is
 sidebar-only (smaller 140×121 flat-top cells, no right-side clusters).
+
+`/settings` is another standalone reference surface (outside `(app)`): the left
+sidebar (expanded 248px or slim rail toggle) carries large thin pointy-top
+honeycomb outlines behind Settings/Sign out/footer, while the right settings
+panel card carries the same honeycomb in its top-right and bottom-left corners.
+The panel and category column scroll independently; below `md` the header logo
+button opens the mobile drawer and categories become horizontally scrolling
+chips. Shared UI lives in `src/components/ui/sheet.tsx`,
+`src/components/ui/honeycomb.tsx` and `src/components/shell/oct-icon.tsx`.
 
 ## Database & migrations
 

@@ -1,0 +1,493 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LogOut } from "lucide-react";
+import { Sheet } from "@/components/ui/sheet";
+import { SettingsView } from "./SettingsView";
+import {
+  EditProfileSheet,
+  LegalSheet,
+} from "./SettingsSheets";
+import {
+  SettingsDesktopSidebar,
+  SettingsMobileDrawer,
+} from "./SettingsSidebar";
+import {
+  DEFAULT_BLOCKED_ACCOUNTS,
+  DEFAULT_MUTED_ACCOUNTS,
+  DEFAULT_SESSIONS,
+  SETTINGS_LOGO,
+  SETTINGS_OWN_AVATAR,
+  createDefaultSettings,
+  type LegalKind,
+  type Settings,
+  type SettingsViewName,
+  type SettingValue,
+  type SheetKind,
+} from "./settingsData";
+
+export type {
+  LegalKind,
+  Settings,
+  SettingsViewName,
+  SettingValue,
+  SheetKind,
+};
+
+export type SettingsPageProps = {
+  logoUrl?: string;
+  ownAvatar?: string;
+  onNavigate?: (view: SettingsViewName) => void;
+  badges?: Partial<Record<SettingsViewName, number>>;
+  myAppsCount?: number;
+  /** Initial category; defaults to Account. */
+  focusCategory?: string;
+  /** Optional real backend persistence hook (e.g. records API). */
+  onPersistSettings?: (settings: Settings) => Promise<void> | void;
+  /** Optional localStorage key override for preview persistence. */
+  storageKey?: string;
+};
+
+const LEGAL_KINDS: LegalKind[] = [
+  "terms",
+  "privacy",
+  "about",
+  "help",
+  "copyright",
+];
+
+export default function SettingsPage({
+  logoUrl = SETTINGS_LOGO,
+  ownAvatar = SETTINGS_OWN_AVATAR,
+  onNavigate,
+  badges,
+  myAppsCount = 0,
+  focusCategory,
+  onPersistSettings,
+  storageKey = "ds.settings.reference.v1",
+}: SettingsPageProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [settingsCategory, setSettingsCategory] = useState(
+    focusCategory ?? "Account"
+  );
+  const [settings, setSettings] = useState<Settings>(() =>
+    createDefaultSettings()
+  );
+  const [signedOut, setSignedOut] = useState(false);
+  const [blockedList, setBlockedList] = useState<string[]>(() => [
+    ...DEFAULT_BLOCKED_ACCOUNTS,
+  ]);
+  const [mutedList, setMutedList] = useState<string[]>(() => [
+    ...DEFAULT_MUTED_ACCOUNTS,
+  ]);
+  const [sessions, setSessions] = useState<string[]>(() => [
+    ...DEFAULT_SESSIONS,
+  ]);
+
+  const settingsRef = useRef(settings);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  // Restore persisted preview settings / lists after mount.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            settings?: Record<string, unknown>;
+          };
+          if (parsed?.settings && typeof parsed.settings === "object") {
+            const merged = createDefaultSettings();
+            for (const [key, value] of Object.entries(parsed.settings)) {
+              if (value !== undefined) {
+                (merged as Record<string, unknown>)[key] = value;
+              }
+            }
+            if (!Array.isArray(merged.interests)) {
+              merged.interests = [
+                ...(createDefaultSettings().interests as string[]),
+              ];
+            }
+            settingsRef.current = merged;
+            setSettings(merged);
+            setExpanded(merged.sidebarDefault === "expanded");
+          }
+        }
+        const blocked = window.localStorage.getItem(`${storageKey}.blocked`);
+        if (blocked) {
+          const parsed: unknown = JSON.parse(blocked);
+          if (Array.isArray(parsed)) setBlockedList(parsed.map(String));
+        }
+        const muted = window.localStorage.getItem(`${storageKey}.muted`);
+        if (muted) {
+          const parsed: unknown = JSON.parse(muted);
+          if (Array.isArray(parsed)) setMutedList(parsed.map(String));
+        }
+        const storedSessions = window.localStorage.getItem(
+          `${storageKey}.sessions`
+        );
+        if (storedSessions) {
+          const parsed: unknown = JSON.parse(storedSessions);
+          if (Array.isArray(parsed)) setSessions(parsed.map(String));
+        }
+      } catch {
+        // Storage unavailable: keep defaults.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [storageKey]);
+
+  // Live display settings: reduce motion, hover spin, high contrast, text size.
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousFontSize = root.style.fontSize;
+    root.classList.toggle("reduce-motion", Boolean(settings.reduceMotion));
+    root.classList.toggle("no-spin", !settings.hoverSpin);
+    root.classList.toggle("high-contrast", Boolean(settings.highContrast));
+    root.style.fontSize = `${Number(settings.textSize ?? 100)}%`;
+    return () => {
+      root.classList.remove("reduce-motion", "no-spin", "high-contrast");
+      root.style.fontSize = previousFontSize;
+    };
+  }, [
+    settings.reduceMotion,
+    settings.hoverSpin,
+    settings.highContrast,
+    settings.textSize,
+  ]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSheet(null);
+        setDrawer(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const persistSettings = useCallback(
+    async (next: Settings, quiet = false) => {
+      try {
+        window.localStorage.setItem(
+          storageKey,
+          JSON.stringify({ settings: next })
+        );
+      } catch {
+        // Storage unavailable: still attempt the optional backend.
+      }
+      if (onPersistSettings) {
+        try {
+          await onPersistSettings(next);
+          if (!quiet) showToast("Saved");
+          return;
+        } catch {
+          if (!quiet) {
+            showToast("Saved here — saving is unavailable in this preview");
+          }
+          return;
+        }
+      }
+      if (!quiet) {
+        showToast("Saved here — saving is unavailable in this preview");
+      }
+    },
+    [onPersistSettings, showToast, storageKey]
+  );
+
+  const updateSettings = (
+    patch: Record<string, SettingValue>,
+    silent = false,
+    quiet = false
+  ) => {
+    const next: Settings = { ...settingsRef.current, ...patch };
+    settingsRef.current = next;
+    setSettings(next);
+    if (patch.sidebarDefault !== undefined) {
+      setExpanded(patch.sidebarDefault === "expanded");
+    }
+    if (!silent) void persistSettings(next, quiet);
+  };
+
+  const updateSetting = (id: string, value: SettingValue, silent = false) => {
+    updateSettings({ [id]: value }, silent);
+  };
+
+  const setBlocked = (next: string[]) => {
+    setBlockedList(next);
+    try {
+      window.localStorage.setItem(
+        `${storageKey}.blocked`,
+        JSON.stringify(next)
+      );
+    } catch {
+      // ignore
+    }
+  };
+  const setMuted = (next: string[]) => {
+    setMutedList(next);
+    try {
+      window.localStorage.setItem(`${storageKey}.muted`, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+  const setSessionList = (next: string[]) => {
+    setSessions(next);
+    try {
+      window.localStorage.setItem(
+        `${storageKey}.sessions`,
+        JSON.stringify(next)
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const navigate = (view: SettingsViewName) => {
+    setDrawer(false);
+    onNavigate?.(view);
+  };
+
+  const openLegal = (kind: LegalKind) => {
+    setDrawer(false);
+    setSheet(kind);
+  };
+
+  const openSignOut = () => {
+    setDrawer(false);
+    setSheet("signout");
+  };
+
+  const myHandle = `@${String(settings.username || "captainlevi").replace(
+    /^@/,
+    ""
+  )}`;
+
+  const toastNode = toast ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="toast-in fixed bottom-6 left-1/2 z-[90] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--line-strong)] bg-[#1d1d21] px-5 py-2.5 text-center text-[14px] font-semibold text-white shadow-2xl"
+    >
+      {toast}
+    </div>
+  ) : null;
+
+  if (signedOut) {
+    return (
+      <div className="flex h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[var(--bg)] px-6 text-center text-[var(--text)]">
+        {/* Local reference logo asset; not a fit for next/image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={logoUrl}
+          alt="De'System"
+          draggable={false}
+          className="h-28 w-28 object-cover mix-blend-screen"
+        />
+        <h1 className="mt-6 text-[28px] font-bold tracking-tight">
+          You are signed out
+        </h1>
+        <p className="mt-2 max-w-[340px] text-[14px] leading-relaxed text-[var(--silver)]">
+          Your signals stay in the web. Sign back in to pick up where you left
+          off.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setSignedOut(false);
+            onNavigate?.("home");
+          }}
+          className="mt-6 rounded-full bg-white px-7 py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+        >
+          Sign back in
+        </button>
+        {toastNode}
+      </div>
+    );
+  }
+
+  const mobileLogo = (
+    <button
+      type="button"
+      onClick={() => setDrawer(true)}
+      aria-label="Open menu"
+      className="shrink-0 md:hidden"
+    >
+      {/* Local reference logo asset; not a fit for next/image. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={logoUrl}
+        alt="De'System"
+        draggable={false}
+        className="h-10 w-10 rounded-lg object-cover mix-blend-screen"
+      />
+    </button>
+  );
+
+  const hasLegalSheet = sheet !== null && LEGAL_KINDS.includes(sheet as LegalKind);
+
+  return (
+    <div
+      data-safe-area-inset-root
+      onDragStart={(event) => event.preventDefault()}
+      className={`settings-shell h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)] ${
+        settings.reduceMotion ? "reduce-motion" : ""
+      } ${settings.hoverSpin ? "" : "no-spin"} ${
+        settings.highContrast ? "high-contrast" : ""
+      }`}
+      style={{
+        boxSizing: "border-box",
+        paddingTop: "env(safe-area-inset-top, 0px)",
+      }}
+    >
+      <div
+        className="pointer-events-none fixed inset-0"
+        aria-hidden="true"
+        style={{
+          background:
+            "radial-gradient(720px 420px at 55% -10%, rgba(255,255,255,.07), transparent 65%), radial-gradient(560px 380px at 0% 110%, rgba(255,255,255,.04), transparent 60%)",
+        }}
+      />
+
+      <div
+        className={`relative mx-auto flex h-full min-h-0 w-full flex-col px-3 transition-[max-width] duration-300 sm:px-5 md:flex-row md:gap-4 lg:gap-6 ${
+          expanded ? "max-w-[1460px]" : "max-w-[1580px]"
+        }`}
+      >
+        <SettingsDesktopSidebar
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded((value) => !value)}
+          badges={badges}
+          logoUrl={logoUrl}
+          ownAvatar={ownAvatar}
+          onNavigate={navigate}
+          onSettingsClick={() => setSettingsCategory("Account")}
+          onSignOut={openSignOut}
+          onLegal={openLegal}
+        />
+
+        <SettingsView
+          mobileLogo={mobileLogo}
+          settings={settings}
+          updateSetting={updateSetting}
+          showToast={showToast}
+          onLegal={openLegal}
+          onGoApps={() => navigate("apps")}
+          onEditProfile={() => setSheet("editProfile")}
+          myAppsCount={myAppsCount}
+          activeCategory={settingsCategory}
+          onCategoryChange={setSettingsCategory}
+          blockedList={blockedList}
+          mutedList={mutedList}
+          sessions={sessions}
+          onBlockedChange={setBlocked}
+          onMutedChange={setMuted}
+          onSessionsChange={setSessionList}
+        />
+      </div>
+
+      <SettingsMobileDrawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        badges={badges}
+        logoUrl={logoUrl}
+        ownAvatar={ownAvatar}
+        onNavigate={navigate}
+        onSettingsClick={() => setSettingsCategory("Account")}
+        onSignOut={openSignOut}
+        onLegal={openLegal}
+      />
+
+      {hasLegalSheet ? (
+        <LegalSheet
+          kind={sheet as LegalKind}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === "signout" ? (
+        <Sheet title="Sign out of De'System" onClose={() => setSheet(null)}>
+          <div className="flex flex-col items-center text-center">
+            {/* Local reference logo asset; not a fit for next/image. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoUrl}
+              alt="De'System"
+              draggable={false}
+              className="h-20 w-20 object-cover mix-blend-screen"
+            />
+            <p className="mt-4 text-[15px] leading-relaxed text-[var(--silver)]">
+              Sign out as{" "}
+              <span className="font-bold text-white">
+                {String(settings.displayName ?? "")}
+              </span>{" "}
+              ({myHandle})? Your signals, network, and settings stay saved in
+              the web.
+            </p>
+          </div>
+          <div className="mt-6 flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSheet(null)}
+              className="flex-1 rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] py-3 text-[15px] font-bold text-zinc-100 transition hover:bg-zinc-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSheet(null);
+                setSignedOut(true);
+                showToast("Signed out");
+              }}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+            >
+              <LogOut size={16} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
+
+      {sheet === "editProfile" ? (
+        <EditProfileSheet
+          settings={settings}
+          onClose={() => setSheet(null)}
+          showToast={showToast}
+          onSave={(patch) => {
+            updateSettings(patch);
+            setSheet(null);
+          }}
+        />
+      ) : null}
+
+      {toastNode}
+    </div>
+  );
+}
+
+export { SettingsPage };
