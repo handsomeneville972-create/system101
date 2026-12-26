@@ -31,6 +31,7 @@ export type HomePost = {
   author: HomeFeedPerson;
   likeCount: number;
   likedByMe: boolean;
+  savedByMe: boolean;
   replyCount: number;
   replies: HomePostReply[];
   isMine: boolean;

@@ -91,7 +91,7 @@ export default async function GroupPage({
         <div className="flex items-center gap-2">
           {group.isMember && (
             <Link
-              href={`/messages/${group.slug}`}
+              href={`/groups?group=${encodeURIComponent(group.slug)}`}
               className="btn-pill inline-flex items-center gap-1.5 bg-white px-3.5 py-1.5 text-xs font-medium text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <MessageSquare className="h-3.5 w-3.5" aria-hidden />

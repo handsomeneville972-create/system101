@@ -534,8 +534,7 @@ export async function inboxThreads(): Promise<{
     if (signed) avatars.set(path, signed);
   }
 
-  const threads = rows.map((row): InboxThread => {
-    if (row.kind !== "direct") return toGroupThread(row);
+  const threads = directRows.map((row): InboxThread => {
     const name = (row.group_name ?? row.title)?.trim() || row.peer_username || "Member";
     return {
       id: row.conversation_id,
@@ -561,23 +560,6 @@ export async function inboxThreads(): Promise<{
   });
 
   return { threads, directMessagesReady: true };
-}
-
-function toGroupThread(row: InboxRow): InboxThread {
-  return {
-    id: row.conversation_id,
-    kind: "group",
-    title: row.group_name ?? row.title ?? "Group",
-    slug: row.group_slug,
-    username: null,
-    avatarUrl: null,
-    active: row.group_active ?? true,
-    lastBody: row.last_body,
-    lastHasImage: !!row.last_has_image,
-    lastSender: row.last_sender,
-    lastAt: row.last_at,
-    unreadCount: row.unread_count ?? 0,
-  };
 }
 
 async function conversationForPair(

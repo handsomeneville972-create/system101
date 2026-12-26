@@ -120,17 +120,23 @@ export async function listHomePosts(
 
   const ids = pageRows.map((row) => row.id);
 
-  const [likesResult, repliesResult] = await Promise.all([
+  const [likesResult, repliesResult, savesResult] = await Promise.all([
     sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids),
     sb
       .from("home_post_replies")
       .select("id,post_id,author_id,body,created_at")
       .in("post_id", ids)
       .order("created_at", { ascending: true }),
+    sb.from("home_post_saves").select("post_id").eq("user_id", user.id).in("post_id", ids),
   ]);
 
   const likes = (likesResult.data ?? []) as { post_id: string; user_id: string }[];
   const replyRows = (repliesResult.data ?? []) as ReplyRow[];
+  const savedByMe = new Set(
+    savesResult.error
+      ? []
+      : ((savesResult.data ?? []) as { post_id: string }[]).map((row) => row.post_id),
+  );
 
   const profileIds = new Set<string>();
   pageRows.forEach((row) => profileIds.add(row.author_id));
@@ -183,6 +189,7 @@ export async function listHomePosts(
       author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
       likeCount: likeCounts.get(row.id) ?? 0,
       likedByMe: likedByMe.has(row.id),
+      savedByMe: savedByMe.has(row.id),
       replyCount: replies.length,
       replies: replies.slice(0, HOME_REPLY_PREVIEW).map((reply) => ({
         id: reply.id,

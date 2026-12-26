@@ -288,6 +288,7 @@ type GroupChatProps = {
   signals: GroupChatSignal[];
   shelf: GroupShelfBook[];
   muted: boolean;
+  embedded?: boolean;
   leaveAction: (prev: FormState, formData: FormData) => Promise<FormState>;
 };
 
@@ -306,6 +307,7 @@ export function GroupChat({
   signals: initialSignals,
   shelf: initialShelf,
   muted: initialMuted,
+  embedded = false,
   leaveAction,
 }: GroupChatProps) {
   const [messages, setMessages] = useState<GroupChatMessage[]>(initialMessages);
@@ -2195,9 +2197,14 @@ export function GroupChat({
   const toastBottom = section === "chat" ? 88 : 26;
 
   return (
-    <div className="gc-root relative flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-black text-[#f5f5f4]">
+    <div
+      className={`gc-root relative flex min-h-0 w-full flex-col overflow-hidden bg-black text-[#f5f5f4] ${
+        embedded ? "h-full" : "h-dvh"
+      }`}
+    >
       <GroupChatHeader
         section={section}
+        embedded={embedded}
         groupName={group.name}
         memberCount={members.length}
         onlineCount={onlineCount}

@@ -68,13 +68,7 @@ export function MobileBottomNav({
 
   const createPost = () => {
     setOpen(false);
-    if (pathname === "/home") {
-      const composer = document.getElementById("home-composer");
-      composer?.scrollIntoView({ behavior: "smooth", block: "center" });
-      composer?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-      return;
-    }
-    router.push("/home#composer");
+    window.dispatchEvent(new Event("ds:open-create-post"));
   };
 
   const createSuggy = () => {

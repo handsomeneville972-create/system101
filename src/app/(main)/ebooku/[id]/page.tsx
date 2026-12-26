@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BuyButton } from "@/components/ebooku/BuyButton";
 import { ReviewsSection } from "@/components/ebooku/ReviewsSection";
 import { DownloadButton } from "@/components/ui/download-button";
+import { SaveEbookButton } from "@/components/ebooku/SaveEbookButton";
 import { ShareButton } from "@/components/ui/share-button";
 import { Stars } from "@/components/ui/stars";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -109,6 +110,7 @@ export default async function EbookPage({
                 <span className="btn-pill border hairline bg-white/[0.04] px-3 py-1 text-xs text-zinc-200">
                   {price}
                 </span>
+                <SaveEbookButton ebookId={ebook.id} initialSaved={ebook.saved} />
                 <ShareButton
                   path={sharePath}
                   title={ebook.title}

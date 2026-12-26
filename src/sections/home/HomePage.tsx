@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  createHomePost,
   deleteHomePost,
   loadMoreHomePosts,
   replyToHomePost,
   toggleHomePostLike,
+  toggleHomePostSave,
 } from "@/lib/actions/home-posts";
 import type { HomePost } from "@/lib/home-feed";
-import { Composer } from "./Composer";
 import { PostCard } from "./PostCard";
 
 export type HomeViewer = {
@@ -52,58 +51,6 @@ export function HomePage({
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
   }, []);
-
-  useEffect(() => {
-    const focusComposer = () => {
-      if (window.location.hash !== "#composer") return;
-      requestAnimationFrame(() => {
-        const composer = document.getElementById("home-composer");
-        composer?.scrollIntoView({ behavior: "smooth", block: "center" });
-        composer?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-      });
-    };
-    focusComposer();
-    window.addEventListener("hashchange", focusComposer);
-    return () => window.removeEventListener("hashchange", focusComposer);
-  }, []);
-
-  const publishPost = useCallback(
-    async (text: string, _tags: string, mediaPaths: string[] = []) => {
-      try {
-        const result = await createHomePost(text, mediaPaths);
-        if (!result.ok) {
-          showToast(result.error);
-          return false;
-        }
-        const created = result.post;
-        const local: HomePost = {
-          id: created.id,
-          body: created.body || text,
-          hashtags: created.hashtags ?? [],
-          media: created.media ?? [],
-          createdAt: created.createdAt,
-          author: {
-            id: created.author.id,
-            name: created.author.name || viewer.name,
-            username: created.author.username,
-            avatarUrl: created.author.avatarUrl ?? viewer.avatarUrl,
-          },
-          likeCount: 0,
-          likedByMe: false,
-          replyCount: 0,
-          replies: [],
-          isMine: true,
-        };
-        setPosts((previous) => [local, ...previous]);
-        showToast("Post published to Home feed");
-        return true;
-      } catch {
-        showToast("Could not publish that post. Try again.");
-        return false;
-      }
-    },
-    [showToast, viewer.avatarUrl, viewer.name],
-  );
 
   const handleLike = useCallback(
     async (post: HomePost, liked: boolean) => {
@@ -165,6 +112,23 @@ export function HomePage({
     [showToast, viewer.avatarUrl, viewer.name],
   );
 
+  const handleSave = useCallback(
+    async (post: HomePost, saved: boolean) => {
+      const result = await toggleHomePostSave(post.id, saved);
+      if (!result.ok) {
+        showToast(result.error ?? "Could not update that bookmark.");
+        return;
+      }
+      setPosts((previous) =>
+        previous.map((item) =>
+          item.id === post.id ? { ...item, savedByMe: saved } : item,
+        ),
+      );
+      showToast(saved ? "Saved to bookmarks" : "Removed from bookmarks");
+    },
+    [showToast],
+  );
+
   const handleDelete = useCallback(
     async (post: HomePost) => {
       const result = await deleteHomePost(post.id);
@@ -214,23 +178,11 @@ export function HomePage({
       </header>
 
       <div className="flex flex-col gap-4 p-3 sm:p-4">
-        <div id="home-composer">
-          <Composer
-            onPost={publishPost}
-            showToast={showToast}
-            onOpenProfile={openProfile}
-            userId={viewer.id}
-            viewerAvatar={viewer.avatarUrl}
-            viewerName={viewer.name}
-            viewerHandle={viewer.handle}
-          />
-        </div>
-
         {posts.length === 0 ? (
           <section className="rounded-2xl border border-neutral-800 bg-neutral-950 p-8 text-center">
             <h2 className="text-lg font-bold">No posts yet</h2>
             <p className="mt-1 text-sm text-neutral-500">
-              Share the first update with the network above.
+              Use Upload in the sidebar to share the first update.
             </p>
           </section>
         ) : (
@@ -242,6 +194,7 @@ export function HomePage({
               showToast={showToast}
               onLike={handleLike}
               onReply={handleReply}
+              onSave={handleSave}
               onDelete={handleDelete}
               onRefresh={refresh}
             />

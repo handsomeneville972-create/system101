@@ -76,13 +76,7 @@ export function DesktopSidebar({
 
   const openCreatePost = () => {
     setUploadOpen(false);
-    if (pathname === "/home") {
-      const composer = document.getElementById("home-composer");
-      composer?.scrollIntoView({ behavior: "smooth", block: "center" });
-      composer?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-      return;
-    }
-    router.push("/home#composer");
+    window.dispatchEvent(new Event("ds:open-create-post"));
   };
 
   const openCreateSuggy = () => {
@@ -171,70 +165,70 @@ export function DesktopSidebar({
           })}
         </nav>
 
-        <div className="mt-3 shrink-0 border-t border-[var(--line)] pt-3">
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={uploadOpen}
-              aria-haspopup="menu"
-              onClick={() => setUploadOpen((value) => !value)}
-              className={rowClass(uploadOpen)}
+        <div className="relative mt-3 shrink-0">
+          <button
+            type="button"
+            aria-expanded={uploadOpen}
+            aria-haspopup="menu"
+            onClick={() => setUploadOpen((value) => !value)}
+            className="flex h-11 w-full items-center gap-3 whitespace-nowrap rounded-full border border-[#a66a3a]/60 bg-[#5c361f] px-2.5 text-left text-[15px] font-semibold tracking-tight text-[#ffead8] shadow-[0_6px_20px_rgba(120,63,24,0.28)] transition hover:bg-[#704326]"
+          >
+            <OctIcon size={34}>
+              <Upload size={19} strokeWidth={1.9} aria-hidden />
+            </OctIcon>
+            <span>Upload</span>
+          </button>
+          {uploadOpen ? (
+            <AnchoredMenu
+              label="Create"
+              className="top-[calc(100%+8px)] left-0 w-[270px]"
+              innerClassName="rounded-2xl border border-[var(--line-strong)] bg-[#111113] p-1.5 shadow-2xl"
+              onClose={() => setUploadOpen(false)}
             >
-              <OctIcon size={34} light>
-                <Upload size={19} strokeWidth={1.9} aria-hidden />
-              </OctIcon>
-              <span>Upload</span>
-            </button>
-            {uploadOpen ? (
-              <AnchoredMenu
-                label="Create"
-                className="bottom-[calc(100%+8px)] left-0 w-[270px]"
-                innerClassName="rounded-2xl border border-[var(--line-strong)] bg-[#111113] p-1.5 shadow-2xl"
-                onClose={() => setUploadOpen(false)}
+              <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
+                Create
+              </p>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={openCreateSuggy}
+                className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
               >
-                <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
-                  Create
-                </p>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={openCreateSuggy}
-                  className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
-                >
-                  <OctIcon size={38}>
-                    <Lightbulb size={19} aria-hidden />
-                  </OctIcon>
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-bold leading-tight text-zinc-100">
-                      Create Suggy
-                    </span>
-                    <span className="block text-[12px] leading-snug text-[var(--muted)]">
-                      Pushed to a selected group for voting
-                    </span>
+                <OctIcon size={38}>
+                  <Lightbulb size={19} aria-hidden />
+                </OctIcon>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-bold leading-tight text-zinc-100">
+                    Create Suggy
                   </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={openCreatePost}
-                  className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
-                >
-                  <OctIcon size={38}>
-                    <Send size={19} aria-hidden />
-                  </OctIcon>
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-bold leading-tight text-zinc-100">
-                      Create Post
-                    </span>
-                    <span className="block text-[12px] leading-snug text-[var(--muted)]">
-                      Pushed to Home feed
-                    </span>
+                  <span className="block text-[12px] leading-snug text-[var(--muted)]">
+                    Pushed to a selected group for voting
                   </span>
-                </button>
-              </AnchoredMenu>
-            ) : null}
-          </div>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={openCreatePost}
+                className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
+              >
+                <OctIcon size={38}>
+                  <Send size={19} aria-hidden />
+                </OctIcon>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-bold leading-tight text-zinc-100">
+                    Create Post
+                  </span>
+                  <span className="block text-[12px] leading-snug text-[var(--muted)]">
+                    Pushed to Home feed
+                  </span>
+                </span>
+              </button>
+            </AnchoredMenu>
+          ) : null}
+        </div>
 
+        <div className="mt-3 shrink-0 border-t border-[var(--line)] pt-3">
           <Link
             href="/settings"
             aria-current={

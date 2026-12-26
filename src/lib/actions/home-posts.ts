@@ -131,6 +131,7 @@ export async function createHomePost(
       },
       likeCount: 0,
       likedByMe: false,
+      savedByMe: false,
       replyCount: 0,
       replies: [],
       isMine: true,
@@ -193,6 +194,35 @@ export async function toggleHomePostLike(
         .eq("user_id", user.id);
 
   if (result.error) return { ok: false, error: "Could not save your like." };
+  return { ok: true };
+}
+
+export async function toggleHomePostSave(
+  postId: string,
+  saved: boolean
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!postId) return { ok: false, error: "Missing post." };
+
+  const limited = await actionRateLimit("home.post.save", user.id, {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+
+  const sb = await supabaseServer();
+  const result = saved
+    ? await sb
+        .from("home_post_saves")
+        .upsert({ post_id: postId, user_id: user.id }, { onConflict: "post_id,user_id" })
+    : await sb
+        .from("home_post_saves")
+        .delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id);
+
+  if (result.error) return { ok: false, error: "Could not update that bookmark." };
   return { ok: true };
 }
 

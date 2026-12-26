@@ -264,29 +264,7 @@ export function MessagesClient({
       } satisfies ConversationView;
     });
 
-  const groupViews: ConversationView[] = groups.map((group) => ({
-    key: `group:${group.id}`,
-    kind: "group",
-    groupSlug: group.slug,
-    id: group.id,
-    name: group.name,
-    handle: "Group chat",
-    username: "",
-    avatar: null,
-    note: "Group chat",
-    presence: "hidden",
-    activeNow: false,
-    unread: 0,
-    preview: "Open group chat",
-    time: "",
-    muted: false,
-    blocked: false,
-    realProfileHref: `/groups/${group.slug}`,
-    realPeerId: null,
-    conversationId: null,
-    messages: [],
-  }));
-  const allViews = [...groupViews, ...realViews];
+  const allViews = realViews;
   const activeView = allViews.find((view) => view.key === activeKey) ?? null;
   const trimmedQuery = query.trim().toLowerCase();
   const visibleViews = allViews.filter((view) => {
@@ -304,11 +282,6 @@ export function MessagesClient({
   }, [activeRealConversationId]);
 
   const selectKey = (key: string) => {
-    const group = groupViews.find((entry) => entry.key === key);
-    if (group?.groupSlug) {
-      router.push(`/messages/${group.groupSlug}`);
-      return;
-    }
     setActiveKey(key);
     setMobileThread(true);
     setRightOpen(false);

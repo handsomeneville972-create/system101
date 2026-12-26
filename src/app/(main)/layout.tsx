@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
 import { MainColumn, RightRailSlot } from "@/components/navigation/MainColumn";
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
@@ -133,6 +134,14 @@ export default async function MainLayout({
         }}
         unreadMessages={messages}
         unreadNotifications={notifications}
+      />
+      <CreatePostDialog
+        viewer={{
+          id: user.id,
+          name: displayName,
+          handle,
+          avatarUrl: resolvedAvatar,
+        }}
       />
     </SidebarProvider>
   );

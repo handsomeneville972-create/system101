@@ -224,6 +224,37 @@ export async function deleteReview(_prev: FormState, formData: FormData): Promis
   return { ok: true };
 }
 
+export async function toggleEbookSave(
+  ebookId: string,
+  saved: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+  if (!ebookId) return { ok: false, error: "Missing book." };
+
+  const limited = await actionRateLimit("ebooks.save", user.id, {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+
+  const sb = await supabaseServer();
+  const result = saved
+    ? await sb
+        .from("ebook_saves")
+        .upsert({ ebook_id: ebookId, user_id: user.id }, { onConflict: "ebook_id,user_id" })
+    : await sb
+        .from("ebook_saves")
+        .delete()
+        .eq("ebook_id", ebookId)
+        .eq("user_id", user.id);
+
+  if (result.error) return { ok: false, error: "Could not update that bookmark." };
+  revalidatePath("/bookmarks");
+  revalidatePath(`/ebooku/${ebookId}`);
+  return { ok: true };
+}
+
 export async function removeEbook(formData: FormData) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in");

@@ -24,6 +24,7 @@ import { WebGraphic } from "./profileShared";
 import {
   replyToHomePost,
   toggleHomePostLike,
+  toggleHomePostSave,
 } from "@/lib/actions/home-posts";
 import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
@@ -192,6 +193,7 @@ export function ProfilePage({
     },
     likeCount: 0,
     likedByMe: false,
+    savedByMe: false,
     replyCount: 0,
     replies: [],
     isMine: true,
@@ -501,6 +503,11 @@ export function ProfilePage({
                       onLike={async (item, liked) => {
                         const result = await toggleHomePostLike(item.id, liked);
                         if (!result.ok) showToast(result.error ?? "Could not update that like.");
+                      }}
+                      onSave={async (item, saved) => {
+                        const result = await toggleHomePostSave(item.id, saved);
+                        if (!result.ok) showToast(result.error ?? "Could not update that bookmark.");
+                        else showToast(saved ? "Saved to bookmarks" : "Removed from bookmarks");
                       }}
                       onReply={async (item, body) => {
                         const result = await replyToHomePost(item.id, body);

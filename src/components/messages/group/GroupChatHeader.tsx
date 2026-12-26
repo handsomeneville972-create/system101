@@ -50,8 +50,10 @@ export function GroupChatHeader({
   onSelectSection,
   onAction,
   muted,
+  embedded = false,
 }: {
   section: GroupSection;
+  embedded?: boolean;
   groupName: string;
   memberCount: number;
   onlineCount: number;
@@ -101,9 +103,11 @@ export function GroupChatHeader({
       </span>
       <div className="relative flex items-center gap-2.5">
         <Link
-          href="/messages"
-          aria-label="Back to messages"
-          className="-ml-1 flex h-9 w-7 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f]"
+          href={embedded ? "/groups" : "/messages"}
+          aria-label={embedded ? "Back to groups" : "Back to messages"}
+          className={`-ml-1 flex h-9 w-7 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f] ${
+            embedded ? "md:hidden" : ""
+          }`}
         >
           <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
         </Link>

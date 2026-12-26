@@ -40,6 +40,7 @@ export type EbookDetail = EbookListItem & {
   file_path: string | null;
   owned: boolean;
   is_uploader: boolean;
+  saved: boolean;
   reviews: EbookReview[];
   my_review: EbookReview | null;
 };
@@ -140,15 +141,27 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
   const isUploader = !!user && row.uploader_id === user.id;
 
   let owned = (row.price_cents as number) === 0;
-  if (!owned && user) {
-    const { data: pay } = await sb
-      .from("payments")
-      .select("id")
-      .eq("ebook_id", id)
-      .eq("buyer_id", user.id)
-      .eq("status", "success")
-      .maybeSingle();
-    owned = !!pay;
+  let saved = false;
+  if (user) {
+    const [payResult, saveResult] = await Promise.all([
+      owned
+        ? Promise.resolve({ data: null })
+        : sb
+            .from("payments")
+            .select("id")
+            .eq("ebook_id", id)
+            .eq("buyer_id", user.id)
+            .eq("status", "success")
+            .maybeSingle(),
+      sb
+        .from("ebook_saves")
+        .select("ebook_id")
+        .eq("ebook_id", id)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
+    if (!owned) owned = Boolean(payResult.data);
+    saved = !saveResult.error && Boolean(saveResult.data);
   }
 
   const coverPath = (row.cover_path as string | null) ?? null;
@@ -186,6 +199,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
     file_path: (row.file_path as string | null) ?? null,
     owned,
     is_uploader: isUploader,
+    saved,
     reviews,
     my_review: user ? reviews.find((r) => r.user_id === user.id) ?? null : null,
   };

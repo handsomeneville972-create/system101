@@ -38,6 +38,7 @@ export const PRIMARY_NAV: PrimaryNavItem[] = [
   },
   { href: "/ebooku", label: "Ebooku", icon: BookOpen },
   { href: "/apps", label: "Apps", icon: LayoutGrid },
+  { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
 ];
 
 /** Compact bottom navigation for phones (more routes live in More). */
@@ -53,10 +54,10 @@ export const MOBILE_NAV: PrimaryNavItem[] = [
 
 export const SHEET_LINKS = [
   { href: "/apps", label: "Apps", icon: LayoutGrid },
+  { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { href: "/ebooku", label: "Ebooku", icon: BookOpen },
   { href: "/suggy", label: "Suggy", icon: Lightbulb },
   { href: "/groups", label: "Group Chat", icon: UsersRound },
-  { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
 ];
 
 export function isNavActive(pathname: string | null, href: string): boolean {

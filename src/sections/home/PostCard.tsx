@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heart, MessageCircle, MoreHorizontal, Send, Share2, Trash2 } from "lucide-react";
+import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send, Share2, Trash2 } from "lucide-react";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,6 +15,7 @@ export function PostCard({
   showToast,
   onLike,
   onReply,
+  onSave,
   onDelete,
   onRefresh,
 }: {
@@ -23,6 +24,7 @@ export function PostCard({
   showToast: (message: string) => void;
   onLike: (post: HomePost, liked: boolean) => void | Promise<void>;
   onReply: (post: HomePost, body: string) => Promise<boolean | void> | boolean | void;
+  onSave?: (post: HomePost, saved: boolean) => void | Promise<void>;
   onDelete?: (post: HomePost) => void | Promise<void>;
   onRefresh?: () => void;
 }) {
@@ -32,6 +34,7 @@ export function PostCard({
   const [submitting, setSubmitting] = useState(false);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likeCount, setLikeCount] = useState(post.likeCount);
+  const [saved, setSaved] = useState(post.savedByMe);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => setNow(Date.now()), 0);
@@ -46,6 +49,16 @@ export function PostCard({
     setLiked(next);
     setLikeCount((value) => Math.max(0, value + (next ? 1 : -1)));
     void onLike(post, next);
+  };
+
+  const toggleSave = () => {
+    if (!onSave) {
+      showToast("Sign in to save posts");
+      return;
+    }
+    const next = !saved;
+    setSaved(next);
+    void onSave(post, next);
   };
 
   const submitReply = async () => {
@@ -194,6 +207,16 @@ export function PostCard({
           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-[var(--silver)] transition hover:bg-[var(--surface-3)]"
         >
           <MessageCircle size={17} aria-hidden /> {post.replyCount}
+        </button>
+        <button
+          type="button"
+          aria-label={saved ? "Remove from saved" : "Save post"}
+          aria-pressed={saved}
+          onClick={toggleSave}
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition hover:bg-[var(--surface-3)] ${saved ? "text-white" : "text-[var(--silver)]"}`}
+        >
+          <Bookmark size={16} className={saved ? "fill-white" : ""} aria-hidden />
+          {saved ? "Saved" : "Save"}
         </button>
         <button
           type="button"
