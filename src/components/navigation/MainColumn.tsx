@@ -13,6 +13,10 @@ function isWideRoute(pathname: string | null): boolean {
   );
 }
 
+function isEbookuRoute(pathname: string | null): boolean {
+  return Boolean(pathname && (pathname === "/ebooku" || pathname.startsWith("/ebooku/")));
+}
+
 function isFullHeightWorkspace(pathname: string | null): boolean {
   return Boolean(pathname && (pathname === "/groups" || pathname.startsWith("/groups/")));
 }
@@ -35,8 +39,15 @@ export function MainColumn({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function RightRailSlot({ children }: { children: React.ReactNode }) {
+export function RightRailSlot({
+  children,
+  ebooku,
+}: {
+  children: React.ReactNode;
+  ebooku?: React.ReactNode;
+}) {
   const pathname = usePathname();
   if (isWideRoute(pathname)) return null;
+  if (isEbookuRoute(pathname)) return <>{ebooku ?? children}</>;
   return <>{children}</>;
 }

@@ -29,16 +29,19 @@ export function AppCardSkeleton() {
 
 export function EbookCardSkeleton() {
   return (
-    <div className="card flex min-h-32 gap-4 p-4" aria-hidden="true">
-      <Skeleton className="h-24 w-16 shrink-0 rounded-md" />
-      <div className="min-w-0 flex-1 space-y-2 py-1">
-        <div className="flex items-start justify-between gap-3">
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-12" />
+    <div className="card flex min-h-[132px] gap-3 p-3" aria-hidden="true">
+      <Skeleton className="h-[108px] w-[72px] shrink-0 rounded-[10px]" />
+      <div className="flex min-w-0 flex-1 flex-col space-y-2 py-0.5">
+        <div className="flex items-start justify-between gap-2">
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
         </div>
-        <Skeleton className="h-3 w-1/3" />
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="h-3 w-2/5" />
+        <Skeleton className="h-3 w-1/2" />
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="h-3 w-16" />
+        </div>
       </div>
     </div>
   );

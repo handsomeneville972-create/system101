@@ -98,31 +98,31 @@ export function UploadForm() {
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="card mt-6 space-y-4 p-6">
+    <form ref={formRef} onSubmit={onSubmit} className="card mt-3 space-y-4 p-4 sm:p-5">
       <input
         name="title"
         required
         placeholder="Title"
-        className="w-full rounded-md border hairline bg-black px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-[var(--line)] bg-black/40 px-3.5 py-2.5 text-sm outline-none focus:border-white/25"
       />
       <textarea
         name="description"
         required
         placeholder="Book description"
         rows={4}
-        className="w-full rounded-md border hairline bg-black px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-[var(--line)] bg-black/40 px-3.5 py-2.5 text-sm outline-none focus:border-white/25"
       />
       <textarea
         name="author_bio"
         required
         placeholder="About author"
         rows={3}
-        className="w-full rounded-md border hairline bg-black px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-[var(--line)] bg-black/40 px-3.5 py-2.5 text-sm outline-none focus:border-white/25"
       />
       <input
         name="tags"
         placeholder="Tags (comma separated, optional)"
-        className="w-full rounded-md border hairline bg-black px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-[var(--line)] bg-black/40 px-3.5 py-2.5 text-sm outline-none focus:border-white/25"
       />
       <div className="flex flex-col gap-4">
         <FilePicker
@@ -146,7 +146,7 @@ export function UploadForm() {
         name="price"
         inputMode="decimal"
         placeholder="Price USD (blank = free, min $2.99 paid)"
-        className="w-full rounded-md border hairline bg-black px-3 py-2 text-sm"
+        className="w-full rounded-xl border border-[var(--line)] bg-black/40 px-3.5 py-2.5 text-sm outline-none focus:border-white/25"
       />
       <label className="flex items-center gap-2 text-xs text-zinc-400">
         <input name="rights" type="checkbox" required /> I own the rights. Accept DMCA takedown.

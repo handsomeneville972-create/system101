@@ -5,6 +5,7 @@ import { supabasePublic } from "@/lib/supabase-public";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUser } from "@/lib/auth";
 import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
+import { ebookFormatOf } from "@/lib/ebooku";
 
 export type PriceFilter = "all" | "free" | "paid";
 
@@ -16,6 +17,7 @@ export type EbookListItem = {
   currency: string;
   tags: string[] | null;
   cover_url: string | null;
+  format: string | null;
   created_at: string;
   author: string | null;
   author_username: string | null;
@@ -92,7 +94,7 @@ export async function listEbooks(
   let q = sb
     .from("ebooks")
     .select(
-      "id,title,description,price_cents,currency,tags,cover_path,created_at,uploader_id,profiles!ebooks_uploader_id_fkey(display_name,username),reviews(rating)"
+      "id,title,description,price_cents,currency,tags,cover_path,file_path,created_at,uploader_id,profiles!ebooks_uploader_id_fkey(display_name,username),reviews(rating)"
     )
     .eq("status", "published")
     .order("created_at", { ascending: false })
@@ -116,6 +118,7 @@ export async function listEbooks(
       currency: (r.currency as string) ?? "USD",
       tags: (r.tags as string[] | null) ?? null,
       cover_url: coverPath ? covers[coverPath] ?? null : null,
+      format: ebookFormatOf((r.file_path as string | null) ?? null),
       created_at: r.created_at as string,
       author: nameOf(r.profiles as ProfileJoin),
       author_username: usernameOf(r.profiles as ProfileJoin),
@@ -190,6 +193,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
     currency: (row.currency as string) ?? "USD",
     tags: (row.tags as string[] | null) ?? null,
     cover_url: coverPath ? covers[coverPath] ?? null : null,
+    format: ebookFormatOf((row.file_path as string | null) ?? null),
     created_at: row.created_at as string,
     author: nameOf(row.profiles as ProfileJoin),
     author_username: usernameOf(row.profiles as ProfileJoin),
@@ -208,4 +212,119 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
 export async function recentEbooks(limit = 3): Promise<EbookListItem[]> {
   const list = await listEbooks("all", limit);
   return list.slice(0, limit);
+}
+
+
+export type EbookLibraryViewer = {
+  signedIn: boolean;
+  savedIds: Set<string>;
+  ownedIds: Set<string>;
+  uploadIds: Set<string>;
+  savedCount: number;
+  ownedCount: number;
+  uploadCount: number;
+};
+
+/** Request-scoped viewer library state for Ebooku cards, detail and right rail. */
+export const ebookLibraryViewer = cache(async (): Promise<EbookLibraryViewer> => {
+  const user = await getUser();
+  if (!user) {
+    return {
+      signedIn: false,
+      savedIds: new Set(),
+      ownedIds: new Set(),
+      uploadIds: new Set(),
+      savedCount: 0,
+      ownedCount: 0,
+      uploadCount: 0,
+    };
+  }
+  const sb = await supabaseServer();
+  const [savesResult, paysResult, uploadsResult] = await Promise.all([
+    sb.from("ebook_saves").select("ebook_id").eq("user_id", user.id),
+    sb
+      .from("payments")
+      .select("ebook_id")
+      .eq("buyer_id", user.id)
+      .eq("status", "success")
+      .not("ebook_id", "is", null),
+    sb
+      .from("ebooks")
+      .select("id")
+      .eq("uploader_id", user.id)
+      .neq("status", "removed"),
+  ]);
+  const savedIds = new Set(
+    savesResult.error
+      ? []
+      : ((savesResult.data ?? []) as { ebook_id: string }[]).map((row) => row.ebook_id),
+  );
+  const ownedIds = new Set(
+    paysResult.error
+      ? []
+      : ((paysResult.data ?? []) as { ebook_id: string | null }[])
+          .map((row) => row.ebook_id)
+          .filter((id): id is string => Boolean(id)),
+  );
+  const uploadIds = new Set(
+    uploadsResult.error
+      ? []
+      : ((uploadsResult.data ?? []) as { id: string }[]).map((row) => row.id),
+  );
+  return {
+    signedIn: true,
+    savedIds,
+    ownedIds,
+    uploadIds,
+    savedCount: savedIds.size,
+    ownedCount: ownedIds.size,
+    uploadCount: uploadIds.size,
+  };
+});
+
+/** Compact related books from real tags, author and recency. */
+export async function relatedEbooks(
+  book: Pick<EbookDetail, "id" | "tags" | "author" | "author_username" | "uploader_id">,
+  limit = 4,
+): Promise<EbookListItem[]> {
+  const all = await listEbooks("all", 120);
+  const wantedTags = new Set(
+    (book.tags ?? []).map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+  );
+  const scored = all
+    .filter((entry) => entry.id !== book.id)
+    .map((entry) => {
+      let score = 0;
+      for (const tag of entry.tags ?? []) {
+        if (wantedTags.has(tag.trim().toLowerCase())) score += 3;
+      }
+      if (book.author && entry.author === book.author) score += 5;
+      if (
+        book.author_username &&
+        entry.author_username &&
+        book.author_username === entry.author_username
+      ) {
+        score += 4;
+      }
+      return { entry, score };
+    })
+    .filter(({ score }) => score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (b.entry.rating_avg ?? 0) - (a.entry.rating_avg ?? 0) ||
+        Date.parse(b.entry.created_at) - Date.parse(a.entry.created_at),
+    )
+    .slice(0, limit)
+    .map(({ entry }) => entry);
+
+  if (scored.length >= limit) return scored;
+  const seen = new Set(scored.map((entry) => entry.id));
+  for (const entry of all) {
+    if (scored.length >= limit) break;
+    if (entry.id === book.id || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    scored.push(entry);
+  }
+  return scored;
 }

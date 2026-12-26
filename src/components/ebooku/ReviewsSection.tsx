@@ -29,10 +29,10 @@ export function ReviewsSection({
   }));
 
   return (
-    <section className="card mt-4 p-5 sm:p-6">
+    <section className="card mt-3 p-4 sm:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-sm font-medium">Reviews</h2>
+          <h2 className="text-[15px] font-bold tracking-tight text-white">Reviews</h2>
           {ratingAvg !== null ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <Stars rating={ratingAvg} size={14} />

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { EbookRightRail } from "@/components/ebooku/EbookRightRail";
 import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
 import { MainColumn, RightRailSlot } from "@/components/navigation/MainColumn";
@@ -13,7 +14,9 @@ import {
 import { SidebarProvider } from "@/components/shell/sidebar-context";
 import { getProfile, getUser } from "@/lib/auth";
 import { listApps } from "@/lib/data/apps";
+import { ebookLibraryViewer, listEbooks } from "@/lib/data/ebooks";
 import { unreadMessageCount } from "@/lib/data/messages";
+import { collectEbookTags } from "@/lib/ebooku";
 import { networkPeople } from "@/lib/data/network";
 import { unreadCount } from "@/lib/data/notifications";
 import { signedAvatar } from "@/lib/data/profiles";
@@ -31,21 +34,33 @@ export default async function MainLayout({
   if (!user) redirect("/auth/sign-in?next=/home");
 
   const sb = await supabaseServer();
-  const [profile, messages, notifications, network, groupsResult, apps, signals] =
-    await Promise.all([
-      getProfile(),
-      unreadMessageCount(),
-      unreadCount(),
-      networkPeople(),
-      sb
-        .from("groups")
-        .select("id,slug,name,group_members(count)")
-        .order("active", { ascending: false })
-        .order("name", { ascending: true })
-        .limit(4),
-      listApps(4),
-      publishedFeed(4),
-    ]);
+  const [
+    profile,
+    messages,
+    notifications,
+    network,
+    groupsResult,
+    apps,
+    signals,
+    ebooks,
+    ebookViewer,
+  ] = await Promise.all([
+    getProfile(),
+    unreadMessageCount(),
+    unreadCount(),
+    networkPeople(),
+    sb
+      .from("groups")
+      .select("id,slug,name,group_members(count)")
+      .order("active", { ascending: false })
+      .order("name", { ascending: true })
+      .limit(4),
+    listApps(4),
+    publishedFeed(4),
+    listEbooks("all", 60),
+    ebookLibraryViewer(),
+  ]);
+  const ebookTags = collectEbookTags(ebooks);
 
   const resolvedAvatar = await signedAvatar(profile?.avatar_url ?? null);
 
@@ -115,7 +130,15 @@ export default async function MainLayout({
             unreadNotifications={notifications}
           />
           <MainColumn>{children}</MainColumn>
-          <RightRailSlot>
+          <RightRailSlot
+            ebooku={
+              <EbookRightRail
+                books={ebooks}
+                tags={ebookTags}
+                viewer={ebookViewer}
+              />
+            }
+          >
             <RightRail
               groups={groups}
               signals={railSignals}

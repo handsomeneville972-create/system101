@@ -14,7 +14,7 @@ const PROTECTED = [
   "/onboarding",
   "/settings",
   "/admin",
-  "/ebooku/upload",
+  "/ebooku",
   "/decourse/upload",
   "/dashboard",
   "/apps",
