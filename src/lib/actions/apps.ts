@@ -7,6 +7,7 @@ import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { TAGS } from "@/lib/cache";
+import { isAdmin } from "@/lib/admin";
 import { actionRateLimit } from "@/lib/action-limit";
 import {
   fetchGithubStats,
@@ -506,4 +507,35 @@ export async function refreshGithubStatus(
   updateTag(TAGS.apps);
   revalidatePath("/apps");
   return { ok: true, cache };
+}
+
+/** Admin review: approve a paid listing that is live under review. */
+export async function approveApp(
+  appId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const user = await getUser();
+  if (!user || !isAdmin(user.email)) {
+    return { ok: false, error: "Not allowed." };
+  }
+  if (!appId) return { ok: false, error: "Missing app." };
+
+  const admin = supabaseAdmin();
+  const nowIso = new Date().toISOString();
+  const { data, error } = await admin
+    .from("apps")
+    .update({ status: "approved", approved_at: nowIso })
+    .eq("id", appId)
+    .eq("status", "live_under_review")
+    .select("slug")
+    .maybeSingle();
+
+  if (error) return { ok: false, error: "Could not approve that app." };
+  if (!data) return { ok: false, error: "App is not awaiting review." };
+
+  updateTag(TAGS.apps);
+  revalidatePath("/apps");
+  revalidatePath(`/apps/${data.slug ?? appId}`);
+  revalidatePath("/admin/apps");
+  revalidatePath("/dashboard/apps");
+  return { ok: true };
 }

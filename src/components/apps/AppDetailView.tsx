@@ -394,7 +394,7 @@ export function AppDetailView({
                 {alternatives.map((alternative) => (
                   <Link
                     key={alternative}
-                    href={`/apps?tab=alternatives`}
+                    href={`/apps?tab=alternatives&alt=${encodeURIComponent(alternative)}`}
                     className="rounded-full bg-amber-200/10 px-2.5 py-1 text-[11px] font-semibold text-amber-100 ring-1 ring-amber-200/20"
                   >
                     {alternative}

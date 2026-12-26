@@ -40,6 +40,7 @@ export default async function AppsDirectoryPage({
   const rawTab = typeof query.tab === "string" ? query.tab : "";
   const initialTab: AppsTab = TABS.has(rawTab as AppsTab) ? (rawTab as AppsTab) : "discover";
   const initialQuery = typeof query.q === "string" ? query.q : "";
+  const initialAlt = typeof query.alt === "string" ? query.alt : "";
 
   const [apps, myApps, campaigns, activeCampaigns] = await Promise.all([
     listAppsForViewer(),
@@ -67,6 +68,7 @@ export default async function AppsDirectoryPage({
       feeLabel={feeLabel}
       initialTab={initialTab}
       initialQuery={initialQuery}
+      initialAlt={initialAlt}
     />
   );
 }

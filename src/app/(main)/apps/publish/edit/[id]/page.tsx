@@ -63,9 +63,11 @@ export default async function EditAppPage({
             Edit “{app.title}”.
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-6 text-zinc-400">
-            {(app.status === "approved" || app.status === "live_under_review")
-              ? "Saving updates the live listing. It stays live and you are never charged again."
-              : "This listing is still private and unpaid. Saving keeps it private until you pay the listing fee."}
+            {app.status === "live_under_review"
+              ? "Saving updates the live listing. It stays live to the public under review until approved, and you are never charged again."
+              : app.status === "approved"
+                ? "Saving updates the live listing. It stays live and you are never charged again."
+                : "This listing is still private and unpaid. Saving keeps it private until you pay the listing fee."}
           </p>
         </div>
         {(app.status === "approved" || app.status === "live_under_review") ? (

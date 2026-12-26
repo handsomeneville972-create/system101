@@ -6,8 +6,10 @@ import {
   Bot,
   Briefcase,
   Bus,
+  CircleDot,
   Clock,
   Code,
+  Code2,
   Compass,
   FileText,
   GitCompare,
@@ -164,6 +166,22 @@ export function GitHubMetaRow({
             aria-label={`${gh.forks.toLocaleString("en-US")} GitHub forks`}
           >
             <GitFork size={12} aria-hidden /> {formatCompactCount(gh.forks)}
+          </span>
+          {gh.language ? (
+            <span
+              className="inline-flex items-center gap-1"
+              title={`Primary language ${gh.language}`}
+              aria-label={`Primary language ${gh.language}`}
+            >
+              <Code2 size={12} aria-hidden /> {gh.language}
+            </span>
+          ) : null}
+          <span
+            className="inline-flex items-center gap-1"
+            title={`${gh.openIssues.toLocaleString("en-US")} open issues`}
+            aria-label={`${gh.openIssues.toLocaleString("en-US")} open issues`}
+          >
+            <CircleDot size={12} aria-hidden /> {formatCompactCount(gh.openIssues)}
           </span>
           {gh.lastCommitAt ? (
             <span

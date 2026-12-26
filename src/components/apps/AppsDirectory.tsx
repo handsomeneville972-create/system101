@@ -308,6 +308,7 @@ export function AppsDirectory({
   feeLabel,
   initialTab = "discover",
   initialQuery = "",
+  initialAlt = "",
 }: {
   apps: AppListItem[];
   myApps: MyAppRecord[];
@@ -317,6 +318,7 @@ export function AppsDirectory({
   feeLabel: string;
   initialTab?: AppsTab;
   initialQuery?: string;
+  initialAlt?: string;
 }) {
   const router = useRouter();
   const [apps, setApps] = useState(initialApps);
@@ -326,7 +328,7 @@ export function AppsDirectory({
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [altTarget, setAltTarget] = useState<string | null>(null);
+  const [altTarget, setAltTarget] = useState<string | null>(initialAlt || null);
   const [categoryTarget, setCategoryTarget] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -1034,7 +1036,8 @@ export function AppsDirectory({
               <div className="min-w-0 flex-1">
                 <h2 className="text-[20px] font-bold tracking-tight">My Apps</h2>
                 <p className="mt-0.5 text-[13px] text-[var(--silver)]">
-                  Your listings, payment status and real performance.
+                  Your listings, payment status and real performance. Paid listings are
+                  live to the public while under review, then switch to Approved.
                 </p>
               </div>
               <Link
@@ -1151,7 +1154,8 @@ export function AppsDirectory({
               <h2 className="text-[20px] font-bold tracking-tight">Submit app</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-[var(--silver)]">
                 Upload your icon and 1–3 screenshots, enter your details, then pay the one-time{" "}
-                {feeLabel} listing fee from My Apps. Until paid it stays private in My Apps.
+                {feeLabel} listing fee from My Apps. Until paid it stays private in My Apps;
+                after payment it goes live to the public while under review.
               </p>
               <div className="mt-4">
                 <AppWizard feeLabel={feeLabel} />

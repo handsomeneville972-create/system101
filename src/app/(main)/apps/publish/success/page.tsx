@@ -54,7 +54,8 @@ export default async function PublishSuccessPage({
     }
   }
 
-  const live = appStatus === "approved" || appStatus === "live_under_review";
+  const underReview = appStatus === "live_under_review";
+  const live = appStatus === "approved" || underReview;
   const failed = paymentStatus === "failed";
   const processing =
     !live && !failed && (paymentStatus === "pending" || paymentStatus === "success");
@@ -66,16 +67,26 @@ export default async function PublishSuccessPage({
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <h1 className="text-2xl font-semibold">
-        {live ? "You’re live." : failed ? "Payment didn’t complete." : processing ? "Payment received." : "Listing status"}
+        {live
+          ? underReview
+            ? "You're live — under review."
+            : "You're live."
+          : failed
+            ? "Payment didn't complete."
+            : processing
+              ? "Payment received."
+              : "Listing status"}
       </h1>
       <p className="mt-1 text-sm text-zinc-400">
         {live
-          ? "Your app is in the directory. Share the link anywhere."
+          ? underReview
+            ? "Your app is live to the public while it is under review, with an Under review badge. Share the link anywhere; it switches to Approved once reviewed."
+            : "Your app is in the directory. Share the link anywhere."
           : failed
             ? "Your listing is still private and unpaid. You can try the payment again."
             : processing
-              ? "We’re publishing your listing. This usually takes a few seconds."
-              : "We couldn’t confirm a payment for this listing. Open My apps to check its status."}
+              ? "We're publishing your listing. This usually takes a few seconds."
+              : "We couldn't confirm a payment for this listing. Open My apps to check its status."}
       </p>
 
       {live && appHref && (
@@ -131,6 +142,13 @@ export default async function PublishSuccessPage({
       {live && appTitle && (
         <p className="mt-4 text-xs text-zinc-400">{appTitle}</p>
       )}
+
+      {underReview ? (
+        <p className="mt-4 text-xs leading-relaxed text-zinc-400">
+          Review guideline: your app is live to the public while under review. Keep its
+          listing accurate and its website reachable; an admin will approve it after review.
+        </p>
+      ) : null}
 
       <Link
         href="/apps"

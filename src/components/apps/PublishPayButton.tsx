@@ -41,7 +41,7 @@ export function PublishPayButton({ appId, fee }: { appId: string; fee: string })
         disabled={busy}
         className="mt-4 btn-pill bg-white px-6 py-2.5 text-sm font-medium text-black disabled:opacity-50"
       >
-        {busy ? "Starting…" : `Pay ${fee} — Publish now`}
+        {busy ? "Starting…" : `Pay ${fee} to go live`}
       </button>
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
     </div>

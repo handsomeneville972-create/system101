@@ -129,7 +129,7 @@ export async function POST(req: Request) {
           const nowIso = new Date().toISOString();
           const { data: publishedRow, error: publishError } = await admin
             .from("apps")
-            .update({ status: "approved", paid_at: nowIso, approved_at: nowIso })
+            .update({ status: "live_under_review", paid_at: nowIso })
             .eq("id", appId)
             .eq("status", "unpaid")
             .select("slug")

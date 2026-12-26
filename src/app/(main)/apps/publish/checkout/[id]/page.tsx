@@ -157,7 +157,8 @@ export default async function CheckoutPage({
           <ul className="mt-4 space-y-2 border-t border-white/[0.08] pt-4 text-[11px] leading-4 text-zinc-400">
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400" aria-hidden />
-              Listing goes live the moment payment clears.
+              Listing goes live to the public the moment payment clears, with an Under
+              review badge until approved.
             </li>
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400" aria-hidden />
@@ -172,8 +173,9 @@ export default async function CheckoutPage({
         </div>
       </div>
 
-      <p className="mt-4 text-center text-[11px] text-zinc-400">
-        Payments are processed by Paystack in USD.
+      <p className="mt-4 text-center text-[11px] leading-relaxed text-zinc-400">
+        Review guideline: your app is live to the public while under review. Payments are
+        processed by Paystack in USD.
       </p>
     </div>
   );
