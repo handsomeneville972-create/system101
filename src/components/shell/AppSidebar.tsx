@@ -385,7 +385,7 @@ export function AppSidebar({
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
           <div
             className={cn(
-              "relative flex h-[84px] shrink-0 items-start px-4 pt-5",
+              "relative flex h-[88px] shrink-0 items-start px-4 pt-5",
               collapsed && "md:justify-center md:px-0"
             )}
           >
@@ -470,9 +470,9 @@ export function AppSidebar({
           <div className="sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
             <nav
               aria-label="Primary"
-              className={cn("shrink-0 px-4", collapsed && "md:px-0")}
+              className={cn("shrink-0 px-4 md:px-3", collapsed && "md:px-0")}
             >
-              <ul className={cn("flex flex-col gap-2", collapsed && "md:gap-1.5")}>
+              <ul className={cn("flex flex-col gap-1.5")}>
                 <li>
                   <SidebarLinkRow
                     href="/home"

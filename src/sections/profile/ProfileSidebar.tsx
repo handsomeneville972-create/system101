@@ -349,7 +349,7 @@ export function ProfileDesktopSidebar({
         background: "linear-gradient(180deg, var(--sidebar), transparent 92%)",
       }}
       className={`fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] min-h-0 shrink-0 flex-col rounded-b-[24px] transition-[width,padding] duration-300 md:flex ${
-        expanded ? "px-1 py-5" : "px-0 py-2"
+        expanded ? "px-3 py-4" : "px-0 py-2"
       }`}
     >
       <div
@@ -373,7 +373,7 @@ export function ProfileDesktopSidebar({
         ) : null}
       </div>
 
-      <div className={`flex min-h-0 flex-1 ${expanded ? "mt-6" : "mt-2"}`}>
+      <div className={`flex min-h-0 flex-1 ${expanded ? "mt-5" : "mt-2"}`}>
         <SidebarNavList
           withNames={withNames}
           active={active}
