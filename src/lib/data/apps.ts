@@ -1,10 +1,10 @@
 import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
-import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUser } from "@/lib/auth";
 import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
+import { resolveStorageUrls } from "@/lib/media-signing";
 import { isOsiLicense } from "@/lib/app-fields";
 import {
   githubCacheOf,
@@ -130,15 +130,7 @@ function profileOf(p: ProfileJoin): { name: string | null; username: string | nu
 }
 
 export async function signPaths(bucket: string, paths: string[]): Promise<Record<string, string>> {
-  const uniq = Array.from(new Set(paths.filter((p): p is string => !!p)));
-  if (uniq.length === 0) return {};
-  const admin = supabaseAdmin();
-  const { data } = await admin.storage.from(bucket).createSignedUrls(uniq, 3600);
-  const map: Record<string, string> = {};
-  (data ?? []).forEach((d) => {
-    if (d.signedUrl && d.path) map[d.path] = d.signedUrl;
-  });
-  return map;
+  return resolveStorageUrls(bucket, paths);
 }
 
 const APP_CARD_FIELDS =

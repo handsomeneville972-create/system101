@@ -594,9 +594,10 @@ alter table public.notify_requests enable row level security;
 create index if not exists idx_ebooks_uploader on public.ebooks(uploader_id);
 create index if not exists idx_notify_requests_surface on public.notify_requests(surface);
 
--- Storage: private buckets, uploads only to own folder
+-- Storage: public image buckets are served via media.system101.network.
+-- Private documents/chat keep using signed URLs. Uploads stay own-folder only.
 insert into storage.buckets (id, name, public)
-values ('ebook-files','ebook-files',false), ('ebook-covers','ebook-covers',false)
+values ('ebook-files','ebook-files',false), ('ebook-covers','ebook-covers',true)
 on conflict (id) do nothing;
 
 drop policy if exists "ebook files upload own" on storage.objects;
@@ -618,7 +619,7 @@ create policy "ebook files delete own" on storage.objects for delete to authenti
 -- =========================================================
 
 insert into storage.buckets (id, name, public)
-values ('avatars','avatars',false)
+values ('avatars','avatars',true)
 on conflict (id) do nothing;
 
 drop policy if exists "avatars upload own" on storage.objects;
@@ -1287,7 +1288,7 @@ create index if not exists idx_apps_status on public.apps(status);
 create index if not exists idx_apps_uploader on public.apps(uploader_id);
 
 insert into storage.buckets (id, name, public)
-values ('app-icons','app-icons',false), ('app-screenshots','app-screenshots',false)
+values ('app-icons','app-icons',true), ('app-screenshots','app-screenshots',true)
 on conflict (id) do nothing;
 
 drop policy if exists "app icons upload own" on storage.objects;

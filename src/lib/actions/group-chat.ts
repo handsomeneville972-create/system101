@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
+import { resolveStorageUrl } from "@/lib/media-signing";
 import { validatePostMediaPaths } from "@/lib/post-media";
 import type { GiphyPickInput } from "@/lib/giphy-types";
 import { CHAT_MAX_BODY, CHAT_MAX_IMAGE_BYTES, isChatImageMime, type ChatImageMime } from "@/lib/chat";
@@ -416,7 +417,8 @@ export async function sendGroupMessage(
           const path = data?.avatar_url ?? null;
           if (!path) return { data: null };
           if (isExternalAvatarUrl(path)) return { data: { signedUrl: path } };
-          return admin.storage.from("avatars").createSignedUrl(path, 3600);
+          const url = await resolveStorageUrl("avatars", path);
+          return { data: url ? { signedUrl: url } : null };
         }),
     ]);
 

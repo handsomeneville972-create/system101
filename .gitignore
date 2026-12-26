@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/workers/media/node_modules
+/workers/media/.wrangler
 /.pnp
 .pnp.*
 .yarn/*

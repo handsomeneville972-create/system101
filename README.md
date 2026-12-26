@@ -8,6 +8,7 @@ courses. A project of C. Levi Company.
 - Production: https://system101.network
 - Setup & deployment: [docs/setup/deploy.md](docs/setup/deploy.md)
 - Feature briefs: [docs/features](docs/features)
+- Media delivery: [docs/features/media-delivery.md](docs/features/media-delivery.md)
 - Database schema: [supabase/schema.sql](supabase/schema.sql)
 - Android release notes: [docs/android-release.md](docs/android-release.md)
 
@@ -19,14 +20,20 @@ courses. A project of C. Levi Company.
   `--muted`, `--green`, octagon `.oct`/`.rail-tile`/`.oct-frame`, cards, hover
   motion, composer and pill inputs).
 - **Backend:** Supabase Postgres with row-level security, Supabase Auth (email
-  password, Google OAuth, recovery), Supabase Realtime, and private Supabase
-  Storage buckets. Server Actions under `src/lib/actions/*` are the API layer;
+  password, Google OAuth, recovery), Supabase Realtime, and Supabase Storage
+  (public image buckets `avatars`, `post-media`, `app-icons`,
+  `app-screenshots`, `ebook-covers`; private `chat`, `ebook-files`,
+  `course-files`). Server Actions under `src/lib/actions/*` are the API layer;
   every action authenticates, validates input, applies ownership/membership
   checks and uses the RLS-scoped server client (or service role only after an
   explicit check). There is **no** file-based records API or local JSON database.
 - **Data layer:** `src/lib/data/*` reads through request-scoped Supabase
-  clients; public feeds use Next `"use cache"` (`src/lib/cache.ts`); signed
-  Storage URLs are generated server-side (`src/lib/media-signing.ts`).
+  clients; public feeds use Next `"use cache"` (`src/lib/cache.ts`). Public
+  image URLs resolve through `src/lib/media-url.ts` to the Cloudflare Worker at
+  `media.system101.network`; private/legacy paths fall back to server-signed
+  Supabase URLs in `src/lib/media-signing.ts`. The Worker source/config and
+  deployment/rollback guide live in `workers/media/` and
+  `docs/features/media-delivery.md`.
 - **Package manager / scripts:** npm. See `package.json` scripts below.
 
 ## Modules
@@ -82,6 +89,7 @@ before deploying code that depends on them, and mirror standing changes into
 
 Recent feature migrations:
 
+- `20261226_media_public_buckets.sql` — marks only `avatars`, `post-media`, `app-icons`, `app-screenshots`, `ebook-covers` public for delivery through the Cloudflare media Worker; private `chat`, `ebook-files`, `course-files` stay private.
 - `20261227_calls.sql` — `calls`, `call_participants`, `call_webhook_events` (RLS read by conversation membership, service-only webhook events), `call` message kind with authenticated insert blocked for call rows, Realtime publication, `call_usage_metrics()` reporting function.
 - `20261227_governance_accounts.sql` — group `admin` role, join-request founder/admin decisions (`decide_join_request`/`undo_join_decision`), retired join-request member voting, `members_can_add_members` setting + `add_group_member_by_username`, founder role assignment/leader transfer (`set_group_member_role`), activity successor + `prepare_account_deletion` handoff, new member/role/leader notifications.
 - `20261223_home_posts.sql` — home posts, likes, replies and RLS.
@@ -105,8 +113,10 @@ Recent feature migrations:
   chat.
 
 There is **no production seed step**. Live member data is real; QA scripts only
-create temporary users/rows and clean them up afterwards. Storage buckets are
-private and served through short-lived signed URLs.
+create temporary users/rows and clean them up afterwards. The five public image
+buckets are served through the edge-cached Cloudflare media Worker; private
+`chat`, `ebook-files` and `course-files` objects are served through short-lived
+signed URLs.
 
 ## Environment
 
@@ -126,7 +136,11 @@ the secret with `NEXT_PUBLIC_`), optional `LIVEKIT_MAX_PARTICIPANTS` /
 self-hosted stack in `infra/livekit/` first.
 Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
 `PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
-`GIPHY_API_KEY`.
+`GIPHY_API_KEY`, `NEXT_PUBLIC_MEDIA_ORIGIN` (defaults to
+`https://media.system101.network`), `NEXT_PUBLIC_MEDIA_DISABLED` (`1` rolls
+back to signed Supabase URLs). Worker deployment uses the scoped
+`CLOUDFLARE_API_TOKEN` only in the deploy shell; see
+`docs/features/media-delivery.md`.
 
 On Vercel the project `system101` has its serverless function region set to
 `cdg1` (Paris), colocated with the Supabase project in `eu-west-3`.

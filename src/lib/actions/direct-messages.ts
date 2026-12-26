@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { actionRateLimit } from "@/lib/action-limit";
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
+import { resolveStorageUrl } from "@/lib/media-signing";
 import type { GiphyPickInput } from "@/lib/giphy-types";
 import {
   CHAT_MAX_BODY,
@@ -450,7 +451,9 @@ export async function sendDirectMessage(
       ? admin.storage.from("chat").createSignedUrl(row.attachment_path as string, 3600)
       : Promise.resolve({ data: isExternalChatMedia(row.attachment_path as string) ? { signedUrl: row.attachment_path as string } : null }),
     avatarPath && !externalAvatar
-      ? admin.storage.from("avatars").createSignedUrl(avatarPath, 3600)
+      ? resolveStorageUrl("avatars", avatarPath).then((url) => ({
+          data: url ? { signedUrl: url } : null,
+        }))
       : Promise.resolve({ data: null }),
   ]);
 

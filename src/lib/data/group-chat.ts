@@ -1,6 +1,6 @@
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia } from "@/lib/chat-media";
-import { cachedSignedUrls } from "@/lib/media-signing";
+import { cachedSignedUrls, resolveStorageUrls } from "@/lib/media-signing";
 import { mediaBucketForPath } from "@/lib/post-media";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -313,14 +313,8 @@ async function signedMap(
     if (!paths.includes(value)) paths.push(value);
   }
   if (paths.length === 0) return map;
-  const admin = supabaseAdmin();
-  for (let i = 0; i < paths.length; i += 100) {
-    const chunk = paths.slice(i, i + 100);
-    const { data } = await admin.storage.from(bucket).createSignedUrls(chunk, 3600);
-    for (const item of data ?? []) {
-      if (item.path && item.signedUrl) map.set(item.path, item.signedUrl);
-    }
-  }
+  const resolved = await resolveStorageUrls(bucket, paths);
+  for (const [path, url] of Object.entries(resolved)) map.set(path, url);
   return map;
 }
 

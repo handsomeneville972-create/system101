@@ -1,0 +1,16 @@
+name = "desystem-media"
+main = "src/index.ts"
+compatibility_date = "2026-12-25"
+workers_dev = false
+account_id = "23f5c46ad12acd734054a8f309672410"
+
+[[routes]]
+pattern = "media.system101.network"
+custom_domain = true
+
+[vars]
+# Fixed origin. Never read from request input, query parameters or headers.
+SUPABASE_ORIGIN = "https://geqyrbpdxlqhicoytgrq.supabase.co"
+ALLOWED_BUCKETS = "avatars,post-media,app-icons,app-screenshots,ebook-covers"
+CACHE_VERSION = "1"
+ORIGIN_TIMEOUT_MS = "10000"

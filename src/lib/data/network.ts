@@ -1,6 +1,6 @@
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { getUser } from "@/lib/auth";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { resolveStorageUrls } from "@/lib/media-signing";
 import { supabaseServer } from "@/lib/supabase-server";
 
 /**
@@ -47,15 +47,10 @@ async function signAvatars(people: NetworkPerson[]): Promise<void> {
   );
   if (paths.length === 0) return;
 
-  const { data } = await supabaseAdmin().storage.from("avatars").createSignedUrls(paths, 3600);
-  const signed = new Map<string, string>();
-  (data ?? []).forEach((row) => {
-    if (row.path && row.signedUrl) signed.set(row.path, row.signedUrl);
-  });
-
+  const resolved = await resolveStorageUrls("avatars", paths);
   for (const person of people) {
     if (!person.avatarUrl || isExternalAvatarUrl(person.avatarUrl)) continue;
-    person.avatarUrl = signed.get(person.avatarUrl) ?? null;
+    person.avatarUrl = resolved[person.avatarUrl] ?? null;
   }
 }
 
