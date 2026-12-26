@@ -389,8 +389,8 @@ export function SettingsDesktopSidebar({
       style={{
         background: "linear-gradient(180deg, var(--sidebar), transparent 92%)",
       }}
-      className={`settings-sidebar relative z-40 hidden h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-b-[24px] transition-[width,padding] duration-300 md:flex ${
-        expanded ? "w-[248px] px-1 py-5" : "w-16 px-0 py-2 lg:w-[76px]"
+      className={`settings-sidebar fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] min-h-0 shrink-0 flex-col overflow-hidden rounded-b-[24px] transition-[width,padding] duration-300 md:flex ${
+        expanded ? "px-1 py-5" : "px-0 py-2"
       }`}
     >
       {expanded ? (

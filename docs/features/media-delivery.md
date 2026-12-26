@@ -16,7 +16,14 @@ Supabase Storage, with a centralized app-side URL resolver.
   `avatars`, `post-media`, `app-icons`, `app-screenshots`, `ebook-covers`.
   `chat`, `ebook-files` and `course-files` remain private and continue using
   signed URLs. No files were moved or deleted; bucket limits/MIME rules were
-  preserved.
+  preserved, except `avatars` was raised to 5 MB so profile banners can upload
+  alongside 2 MB-cap app avatars.
+- **Banner + branding overlay:** profile banners upload to
+  `avatars/{userId}/banner-{uuid}.{ext}` (5 MB max, JPG/PNG/WebP) and resolve
+  through `media.system101.network`. The silver spider-web overlay is a
+  transparent PNG stored once at
+  `avatars/brand/spider-web-overlay-7c49e4f1-6f07-4091-bf53-6b7f4396f388.png`
+  and rendered over every banner via the Cloudflare media CDN.
 
 ## Architecture
 
@@ -201,13 +208,51 @@ Migrated call sites:
 | Home feed / profile posts / Suggy | `src/lib/data/home-posts.ts`, `src/lib/actions/home-posts.ts`, `src/lib/data/suggy.ts` | `post-media` images → media host; legacy chat-bucket Suggy media stays signed |
 | Apps directory / dashboard / analytics / checkout | `src/lib/data/apps.ts` (`signPaths`), `src/lib/data/analytics.ts`, `src/app/(main)/apps/publish/checkout/[id]/page.tsx` | `app-icons` and `app-screenshots` → media host with signed fallback |
 | Ebooku covers | `src/lib/data/ebooks.ts` (`signCovers`), `group-chat.ts` shelf covers | `ebook-covers` → media host with signed fallback |
+| Profile banners | `src/lib/actions/profile.ts`, `src/components/profile/profile-media.tsx`, `signedBannerForUser` in `src/lib/data/profiles.ts` | 5 MB signed upload to `avatars` bucket → media host via `cachedSignedUrls`; legacy paths fall back signed |
+| Branding overlay | `src/lib/media-url.ts` (`BANNER_SPIDER_WEB_PATH`/`bannerSpiderWebUrl`), `src/components/profile/BannerSpiderWeb.tsx`, `ProfileView.tsx`, `src/sections/profile/ProfileBanner.tsx` | Transparent spider-web PNG served from `media.system101.network/avatars/brand/...`; overlaid on uploaded/fallback banners in own and public profiles |
 | Group/direct chat avatars | `src/lib/data/group-chat.ts` (`signedMap`), `src/lib/actions/group-chat.ts`, `src/lib/actions/direct-messages.ts` | `avatars` → media host; `chat` attachments remain signed |
 | Private files | ebook/course download routes, `chat` attachments, `signedAttachment` | Unchanged, short-lived signed URLs |
 
 Storage visibility migration: `supabase/migrations/20261226_media_public_buckets.sql`
 sets `public=true` only for the five image buckets; `supabase/schema.sql`
 bucket inserts were mirrored for those buckets. Existing objects were not
-moved/deleted; uploads remain direct to Supabase.
+moved/deleted; uploads remain direct to Supabase. Banner upload limit migration
+`supabase/migrations/20261226_banner_upload_limit.sql` raises only the
+`avatars` bucket size cap to 5 MB; app-level validation still caps avatars at
+2 MB and banners at 5 MB.
+
+### Banner uploads and spider-web overlay
+
+- **Upload path:** existing profile/settings banner controls call
+  `prepareBannerUpload` → signed upload to
+  `avatars/{userId}/banner-{uuid}.{ext}` → `setBanner` validates ownership,
+  size (≤5 MB), MIME (JPG/PNG/WebP), saves the path in
+  `user_metadata.banner_url`, and removes the replaced banner object.
+- **CDN delivery:** `signedBannerForUser` resolves that path through
+  `cachedSignedUrls("avatars", ...)`, so banner images are served from
+  `https://media.system101.network/avatars/{userId}/banner-{uuid}.{ext}` with
+  immutable 1-year edge/browser caching.
+- **Spider-web overlay:** the transparent 1600×560 PNG
+  `avatars/brand/spider-web-overlay-7c49e4f1-6f07-4091-bf53-6b7f4396f388.png`
+  is cached as an immutable image by the Worker. Both the owner profile banner
+  (`src/sections/profile/ProfileBanner.tsx`) and public profile banner
+  (`src/components/profile/ProfileView.tsx`) render `BannerSpiderWeb` above
+  the banner image (or fallback) and under the bottom fade/controls, so every
+  uploaded banner carries the same branding overlay.
+- **Fallback:** if image delivery is rolled back with
+  `NEXT_PUBLIC_MEDIA_DISABLED=1`, banner images fall back to signed Supabase
+  URLs; the brand overlay still points at the media host via
+  `bannerSpiderWebUrl()`.
+
+### Static left sidebar
+
+The desktop sidebar is now fixed at the same viewport position on every
+authenticated/visited shell: `position: fixed; left: 0; top: 0; width: 248px;
+height: 100dvh` (shown from `md` upward). Main layout (`(main)/layout.tsx`),
+profile, settings and the signed-in public-profile shell reserve the same
+248px left offset. This removes the horizontal shift between `/home`, other
+`(main)` routes, `/profile`, `/settings` and `/@handle`; mobile navigation
+stays under `md` on the bottom bar/drawer as before.
 
 Production verification: `https://system101.network/@captainlevi_bro` returned
 `200` with 3 `https://media.system101.network/ebook-covers/...` image URLs and
@@ -259,6 +304,7 @@ Public/index route `https://system101.network/` returned `200`.
 | Local Worker integration (wrangler dev + mock origin) | **31/31 pass** — MISS→HIT, HEAD, tracking param stripping, bucket isolation, immutable vs short cache, render forwarding, distinct transform/version keys, private/unknown bucket rejection, traversal/external URL/non-image/method rejection, 4xx/429/5xx/timeout handling, not-found 400 mapping, Set-Cookie stripping, CORS/diagnostics, zero origin fetches on rejected probes |
 | Production Worker verification (`https://media.system101.network` with live Supabase objects) | **26/26 pass** — MISS/HIT across `post-media`, `app-icons`, `app-screenshots`, `ebook-covers`; HEAD HIT; tracking params HIT; version bust; immutable cache; 403 private buckets; 400 traversal/non-image/external/invalid transform; 405 POST/PUT/OPTIONS; 404 no-store not cached; transform 403 no-store; CORS/nosniff; no Set-Cookie leaked |
 | App resolver checks (`src/lib/media-url.ts` + storage resolver) | **25/25** resolver path/origin checks + **6/6** live resolver checks (public CDN, duplicate collapse, invalid/external skipped, private chat signed fallback) |
+| Banner upload / overlay checks | **3 MB signed upload** to `avatars` passed after 5 MB cap; uploaded banner fetched via media CDN `200 image/png` immutable; overlay PNG fetched via media CDN `200 image/png`, 50,462 bytes, immutable |
 | App typecheck / targeted ESLint / production build | **pass** |
 | Production app smoke | `/` 200; `www` 307→apex; `/@captainlevi_bro` 200 with 3 media-host covers and no signed Storage URLs |
 
@@ -318,6 +364,13 @@ To re-measure later, query the same two GraphQL datasets or inspect
 - App: `src/lib/media-url.ts`, `src/lib/media-signing.ts`, data/action call
   sites listed above, `.env.example`, `.gitignore`, `tsconfig.json` (exclude
   `workers` from Next TS project).
+- Banner/overlay/sidebar follow-up: `src/components/profile/BannerSpiderWeb.tsx`,
+  `src/sections/profile/ProfileBanner.tsx`, `src/components/profile/ProfileView.tsx`,
+  `src/lib/media-url.ts`, `src/app/(main)/layout.tsx`,
+  `src/components/navigation/DesktopSidebar.tsx`, `src/components/shell/AppSidebar.tsx`,
+  `src/sections/profile/ProfilePage.tsx`, `src/sections/profile/ProfileSidebar.tsx`,
+  `src/sections/settings/SettingsPage.tsx`, `src/sections/settings/SettingsSidebar.tsx`,
+  `supabase/migrations/20261226_banner_upload_limit.sql`.
 - Database/docs: `supabase/migrations/20261226_media_public_buckets.sql`,
   `supabase/schema.sql`, `docs/features/media-delivery.md`, `README.md`,
   `.opencode/memory/MEMORY.md`.

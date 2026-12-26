@@ -19,6 +19,13 @@ export type PublicMediaBucket = (typeof PUBLIC_MEDIA_BUCKETS)[number];
 
 export const DEFAULT_MEDIA_ORIGIN = "https://media.system101.network";
 
+/**
+ * Brand overlay stored once in the public `avatars` bucket and served through
+ * the Cloudflare media Worker. UUID filename keeps it immutable at the edge.
+ */
+export const BANNER_SPIDER_WEB_PATH =
+  "brand/spider-web-overlay-7c49e4f1-6f07-4091-bf53-6b7f4396f388.png";
+
 const PUBLIC_BUCKET_SET = new Set<string>(PUBLIC_MEDIA_BUCKETS);
 const SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,179}$/;
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif)$/i;
@@ -92,4 +99,18 @@ export function publicMediaUrl(
     return `${base}?v=${encodeURIComponent(options.version)}`;
   }
   return base;
+}
+
+/**
+ * Brand spider-web overlay URL on the Cloudflare media CDN. It keeps using
+ * the media host even when general image resolution is rolled back, unless
+ * the origin/env is explicitly invalid.
+ */
+export function bannerSpiderWebUrl(): string | null {
+  return (
+    publicMediaUrl("avatars", BANNER_SPIDER_WEB_PATH) ??
+    publicMediaUrl("avatars", BANNER_SPIDER_WEB_PATH, {
+      origin: DEFAULT_MEDIA_ORIGIN,
+    })
+  );
 }

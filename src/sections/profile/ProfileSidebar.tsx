@@ -348,8 +348,8 @@ export function ProfileDesktopSidebar({
       style={{
         background: "linear-gradient(180deg, var(--sidebar), transparent 92%)",
       }}
-      className={`z-40 hidden h-full min-h-0 shrink-0 flex-col rounded-b-[24px] transition-[width,padding] duration-300 lg:flex ${
-        expanded ? "w-[248px] px-1 py-5" : "w-16 px-0 py-2 lg:w-[76px]"
+      className={`fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] min-h-0 shrink-0 flex-col rounded-b-[24px] transition-[width,padding] duration-300 md:flex ${
+        expanded ? "px-1 py-5" : "px-0 py-2"
       }`}
     >
       <div
@@ -433,7 +433,7 @@ export function ProfileMobileDrawer({
   if (!open) return null;
   return (
     <div
-      className="fade-in fixed inset-0 z-[70] bg-black/60 lg:hidden"
+      className="fade-in fixed inset-0 z-[70] bg-black/60 md:hidden"
       onClick={onClose}
       role="presentation"
     >

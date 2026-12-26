@@ -330,7 +330,7 @@ export function ProfilePage({
   return (
     <div
       data-safe-area-inset-root
-      className="profile-shell relative h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)]"
+      className="profile-shell relative h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)] md:pl-[248px]"
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <HoneycombBackdrop variant={expanded ? "expanded" : "slim"} clipRight={clipRight} />
@@ -370,7 +370,7 @@ export function ProfilePage({
               expanded ? "max-w-[980px]" : "max-w-[940px]"
             }`}
           >
-            <div className="sticky top-0 z-40 mb-4 rounded-b-[20px] bg-black/80 px-1 pb-2 pt-1 backdrop-blur-xl lg:hidden">
+            <div className="sticky top-0 z-40 mb-4 rounded-b-[20px] bg-black/80 px-1 pb-2 pt-1 backdrop-blur-xl md:hidden">
               <div className="flex items-center gap-3">
                 <button
                   type="button"

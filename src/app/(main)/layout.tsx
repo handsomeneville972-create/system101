@@ -128,7 +128,7 @@ export default async function MainLayout({
           avatarUrl: resolvedAvatar,
         }}
       >
-      <div className="min-h-screen w-full overflow-x-clip bg-black text-zinc-50">
+      <div className="min-h-screen w-full overflow-x-clip bg-black text-zinc-50 md:pl-[248px]">
         <div className="mx-auto flex min-h-screen w-full max-w-[1265px] justify-center">
           <DesktopSidebar
             userId={user.id}

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { WebGraphic } from "./profileShared";
+import { BannerSpiderWeb } from "@/components/profile/BannerSpiderWeb";
 
 /**
- * Profile banner: real uploaded image when present, otherwise the charcoal
- * web/octagon fallback from the reference.
+ * Profile banner: uploaded image (served through the Cloudflare media CDN)
+ * with the spider-web branding overlay always on top; charcoal fallback when
+ * no image is set.
  */
 export function ProfileBanner({
   imageUrl,
@@ -21,25 +22,27 @@ export function ProfileBanner({
     >
       {imageUrl ? (
         <>
-          {/* Signed Supabase URLs are short-lived, so next/image is not a fit. */}
+          {/* Uploaded banners resolve to the media CDN; signed legacy URLs can
+              expire, so a plain <img> is the right fit here. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageUrl}
             alt="Profile banner"
             className="absolute inset-0 h-full w-full object-cover"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
         </>
       ) : (
         <>
-          <div className="absolute -right-8 -top-10 opacity-70">
-            <WebGraphic size={260} />
-          </div>
           <div className="oct absolute left-[8%] top-[18%] h-24 w-24 bg-white/[0.05]" />
           <div className="oct absolute left-[22%] top-[46%] h-14 w-14 bg-white/[0.07]" />
           <div className="oct absolute right-[26%] top-[12%] h-16 w-16 bg-black/30" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050505] to-transparent" />
         </>
+      )}
+      <BannerSpiderWeb opacity={imageUrl ? 0.4 : 0.5} />
+      {imageUrl ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+      ) : (
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050505] to-transparent" />
       )}
       {children}
     </div>

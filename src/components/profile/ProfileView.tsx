@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BarChart3, BookOpen, LayoutGrid, Users } from "lucide-react";
 import { EbookCard } from "@/components/ebooku/EbookCard";
+import { BannerSpiderWeb } from "@/components/profile/BannerSpiderWeb";
 import { NetworkButton } from "@/components/findem/network-button";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { LinkifiedText } from "@/components/ui/linkified-text";
@@ -38,53 +39,7 @@ function Honeycomb({ className = "" }: { className?: string }) {
   );
 }
 
-/** Two silver spider webs drawn over the banner. */
-function BannerWeb({ overImage = false }: { overImage?: boolean }) {
-  const web = (cx: number, cy: number, maxR: number, key: string) => {
-    const spokes = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
-    const pt = (r: number, a: number) => `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
-    return (
-      <g key={key}>
-        {[1, 0.78, 0.56, 0.36, 0.18].map((f) => (
-          <polygon
-            key={f}
-            points={spokes.map((a) => pt(maxR * f, a)).join(" ")}
-            fill="none"
-            stroke="rgba(232,232,238,.6)"
-            strokeWidth="1.3"
-          />
-        ))}
-        {spokes.map((a, i) => (
-          <line
-            key={i}
-            x1={cx}
-            y1={cy}
-            x2={cx + maxR * Math.cos(a)}
-            y2={cy + maxR * Math.sin(a)}
-            stroke="rgba(232,232,238,.55)"
-            strokeWidth="1.2"
-          />
-        ))}
-        <circle cx={cx} cy={cy} r="3" fill="rgba(244,244,246,.8)" />
-      </g>
-    );
-  };
-
-  return (
-    <svg
-      viewBox="0 0 800 280"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full"
-      style={{ opacity: overImage ? 0.3 : 0.5 }}
-    >
-      {web(712, -24, 300, "main")}
-      {web(52, 306, 170, "corner")}
-    </svg>
-  );
-}
-
-/** Banner: charcoal gradient, honeycomb plates, silver webs, faded bottom. */
+/** Banner: charcoal gradient/honeycombs fallback, uploaded image, CDN web overlay, faded bottom. */
 function ProfileBanner({
   imageUrl,
   children,
@@ -102,7 +57,8 @@ function ProfileBanner({
       )}
     >
       {imageUrl ? (
-        // Signed Supabase URLs are short-lived, so next/image is not a fit.
+        // Uploaded banners resolve to the media CDN; signed legacy URLs can
+        // expire, so a plain <img> is the right fit here.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
@@ -112,7 +68,7 @@ function ProfileBanner({
           <Honeycomb className="bottom-2 left-6 opacity-30" />
         </>
       )}
-      <BannerWeb overImage={!!imageUrl} />
+      <BannerSpiderWeb opacity={imageUrl ? 0.35 : 0.5} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent"

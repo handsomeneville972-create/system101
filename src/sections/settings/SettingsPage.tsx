@@ -413,7 +413,7 @@ export default function SettingsPage({
     <div
       data-safe-area-inset-root
       onDragStart={(event) => event.preventDefault()}
-      className={`settings-shell h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)] ${
+      className={`settings-shell h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)] md:pl-[248px] ${
         settings.reduceMotion ? "reduce-motion" : ""
       } ${settings.hoverSpin ? "" : "no-spin"} ${
         settings.highContrast ? "high-contrast" : ""

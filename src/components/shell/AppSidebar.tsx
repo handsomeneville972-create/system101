@@ -366,7 +366,7 @@ export function AppSidebar({
         }}
         onSubmitCapture={closeMobile}
         className={cn(
-          "sidebar-surface fixed inset-y-0 left-0 z-50 flex w-[284px] max-w-[85vw] flex-col overflow-hidden border-r border-[var(--line)] text-[var(--text)] md:max-w-none",
+          "sidebar-surface fixed inset-y-0 left-0 z-50 flex h-dvh w-[284px] max-w-[85vw] flex-col overflow-hidden border-r border-[var(--line)] text-[var(--text)] md:max-w-none",
           "max-md:transition-transform max-md:duration-300 max-md:ease-[cubic-bezier(0.4,0,0.2,1)]",
           mounted
             ? "md:transition-[width] md:duration-300 md:ease-out"

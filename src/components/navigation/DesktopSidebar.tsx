@@ -117,7 +117,7 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="Primary navigation"
-      className="sticky top-0 hidden h-screen w-[275px] shrink-0 flex-col overflow-hidden border-r border-neutral-800 bg-black px-3 py-4 md:flex"
+      className="fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-neutral-800 bg-black px-3 py-4 md:flex"
     >
       <div
         aria-hidden="true"

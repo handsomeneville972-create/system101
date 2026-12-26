@@ -1056,7 +1056,14 @@ update storage.buckets
 update storage.buckets
   set file_size_limit = 2097152,
       allowed_mime_types = array['image/jpeg','image/png','image/webp']
-  where id in ('ebook-covers','avatars');
+  where id = 'ebook-covers';
+
+-- Avatars bucket also stores profile banners (UI/action cap 5 MB; avatars
+-- remain capped at 2 MB by the app).
+update storage.buckets
+  set file_size_limit = 5242880,
+      allowed_mime_types = array['image/jpeg','image/png','image/webp']
+  where id = 'avatars';
 
 drop policy if exists "ebook files delete own" on storage.objects;
 drop policy if exists "ebook covers delete own" on storage.objects;
