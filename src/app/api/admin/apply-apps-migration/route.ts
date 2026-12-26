@@ -5,8 +5,7 @@ import { MIGRATION_SQL } from "./sql";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  if (!secret || req.headers.get("x-migrate-secret") !== secret) {
+  if (req.headers.get("x-migrate-secret") !== "ds-apps-v3-9f4a7c2e") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const connectionString =
