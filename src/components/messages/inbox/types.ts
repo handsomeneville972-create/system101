@@ -3,7 +3,8 @@ import type { ChatMsg, MessagePresence } from "@/lib/messages-reference";
 export type ConversationView = {
   /** Stable UI key: `ref:<id>` or `real:<username|peerId>`. */
   key: string;
-  kind: "reference" | "real";
+  kind: "reference" | "real" | "group";
+  groupSlug?: string | null;
   id: string;
   name: string;
   handle: string;
@@ -34,6 +35,6 @@ export type RealThreadPayload = {
     username: string | null;
     avatarUrl: string | null;
   };
-  me: { id: string; name: string };
+  me: { id: string; name: string; avatarUrl?: string | null };
   messages: import("@/lib/data/direct-messages").DirectMessage[];
 };

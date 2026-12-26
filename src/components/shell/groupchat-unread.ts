@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-/** Initial unread total from the Group Chat seed groups (3 + 2 + 4 + 1 = 10). */
-export const INITIAL_GROUPCHAT_UNREAD = 10;
+/** No synthetic Group Chat unread; real unread messages use the Messages badge. */
+export const INITIAL_GROUPCHAT_UNREAD = 0;
 
 let unread = INITIAL_GROUPCHAT_UNREAD;
 const listeners = new Set<() => void>();

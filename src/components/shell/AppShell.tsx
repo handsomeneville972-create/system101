@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/shell/AppHeader";
 import { AppSidebar } from "@/components/shell/AppSidebar";
 import { SidebarProvider } from "@/components/shell/sidebar-context";
 import { getProfile, getUser } from "@/lib/auth";
+import { signedAvatar } from "@/lib/data/profiles";
 import { unreadMessageCount } from "@/lib/data/messages";
 import { unreadCount } from "@/lib/data/notifications";
 import { profileHref } from "@/lib/urls";
@@ -22,15 +23,19 @@ async function SidebarWithData() {
       />
     );
   }
-  const [profile, messages, notifications] = await Promise.all([
-    getProfile(),
+  const profile = await getProfile();
+  const [messages, notifications, avatarUrl] = await Promise.all([
     unreadMessageCount(),
     unreadCount(),
+    signedAvatar(profile?.avatar_url ?? null),
   ]);
+  const displayName = profile?.display_name?.trim() || profile?.username || user.email?.split("@")[0] || "Profile";
   return (
     <AppSidebar
       profileHref={profileHref(profile?.username, user.id) ?? "/settings"}
       userId={user.id}
+      avatarUrl={avatarUrl}
+      userName={displayName}
       unreadMessages={messages}
       unreadNotifications={notifications}
       signedIn

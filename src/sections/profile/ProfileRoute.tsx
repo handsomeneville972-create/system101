@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/actions/auth";
-import { ProfilePage } from "./ProfilePage";
-import type { ProfileSection, ProfileSheetKind } from "./profileData";
+import { ProfilePage, type ProfilePageProps } from "./ProfilePage";
 
-export function ProfileRoute({ userId }: { userId?: string }) {
+export function ProfileRoute(
+  props: Omit<ProfilePageProps, "onNavigate" | "onSignOut">,
+) {
   const router = useRouter();
 
-  const navigate = (section: ProfileSection) => {
-    const paths: Record<ProfileSection, string> = {
+  const navigate = (section: ProfilePageProps["onNavigate"] extends (s: infer S) => void ? S : never) => {
+    const paths: Record<string, string> = {
       home: "/home",
       profile: "/profile",
       findem: "/findem",
@@ -22,39 +23,16 @@ export function ProfileRoute({ userId }: { userId?: string }) {
       settings: "/settings",
       dashboard: "/dashboard",
     };
-    router.push(paths[section]);
-  };
-
-  const openSheet = (kind: ProfileSheetKind) => {
-    if (kind === "signout") {
-      void signOut();
-      return;
-    }
-    if (kind === "uploadApp") {
-      router.push("/apps/publish");
-      return;
-    }
-    // editProfile and network open locally inside ProfilePage.
-  };
-
-  const openApp = () => {
-    router.push("/apps");
-  };
-
-  const openBook = () => {
-    router.push("/ebooku");
+    router.push(paths[section] ?? "/home");
   };
 
   return (
     <ProfilePage
+      {...props}
       onNavigate={navigate}
-      onOpenSheet={openSheet}
-      onOpenApp={openApp}
-      onOpenBook={openBook}
-      onMessagePerson={(personId) =>
-        router.push(`/messages?to=${encodeURIComponent(personId)}`)
-      }
-      userId={userId}
+      onSignOut={() => {
+        void signOut();
+      }}
     />
   );
 }

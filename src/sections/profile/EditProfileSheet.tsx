@@ -2,18 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { INTERESTS } from "@/lib/domain";
 import type { OwnProfile } from "./profileData";
 
-const CATEGORIES = [
-  "Builder",
-  "Developer",
-  "Designer",
-  "Founder",
-  "Author",
-  "Business and Startups",
-];
-
-/** Local Edit profile sheet from the reference. */
+/** Edit profile sheet persisted through updateOwnProfile. */
 export function EditProfileSheet({
   initial,
   onClose,
@@ -21,14 +13,33 @@ export function EditProfileSheet({
 }: {
   initial: OwnProfile;
   onClose: () => void;
-  onSave: (next: OwnProfile) => void;
+  onSave: (next: OwnProfile) => Promise<string | null | void>;
 }) {
   const [form, setForm] = useState<OwnProfile>(initial);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const field = "mt-1.5 w-full px-4 text-[15px]";
+  const categories = Array.from(
+    new Set([initial.category || "Builder", ...INTERESTS.map((item) => item.label)]),
+  );
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSave(form);
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await onSave(form);
+      if (typeof result === "string" && result) {
+        setError(result);
+        return;
+      }
+      onClose();
+    } catch {
+      setError("Could not save your profile.");
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -62,6 +73,7 @@ export function EditProfileSheet({
             <input
               className={field}
               value={form.displayName}
+              maxLength={60}
               onChange={(event) =>
                 setForm({ ...form, displayName: event.target.value })
               }
@@ -69,10 +81,11 @@ export function EditProfileSheet({
             />
           </label>
           <label className="text-[13px] font-bold text-[var(--silver)]">
-            Handle
+            Username
             <input
               className={field}
               value={form.handle}
+              maxLength={21}
               onChange={(event) =>
                 setForm({ ...form, handle: event.target.value })
               }
@@ -88,7 +101,7 @@ export function EditProfileSheet({
                 setForm({ ...form, category: event.target.value })
               }
             >
-              {CATEGORIES.map((category) => (
+              {categories.map((category) => (
                 <option key={category}>{category}</option>
               ))}
             </select>
@@ -98,17 +111,24 @@ export function EditProfileSheet({
             <textarea
               className={`${field} py-3`}
               rows={4}
+              maxLength={300}
               value={form.bio}
               onChange={(event) =>
                 setForm({ ...form, bio: event.target.value })
               }
             />
           </label>
+          {error ? (
+            <p role="alert" className="text-[13px] font-medium text-red-400">
+              {error}
+            </p>
+          ) : null}
           <button
             type="submit"
-            className="mt-1 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+            disabled={pending}
+            className="mt-1 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
           >
-            Save profile
+            {pending ? "Saving…" : "Save profile"}
           </button>
         </form>
       </div>

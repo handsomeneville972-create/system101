@@ -1,220 +1,179 @@
 "use client";
 
-import { useState } from "react";
-import {
-  FileText,
-  Flag,
-  Heart,
-  MessageCircle,
-  MoreHorizontal,
-  Repeat2,
-  Send,
-  Share2,
-  UserRound,
-  VolumeX,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Heart, MessageCircle, MoreHorizontal, Send, Share2, Trash2 } from "lucide-react";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { LinkifiedText } from "@/components/ui/linkified-text";
-import {
-  Avatar,
-  MenuItem,
-  MenuShell,
-} from "./homeShared";
-import {
-  HOME_OWN_AVATAR,
-  HOME_PROFILE,
-  people,
-  type HomeProfileDetail,
-  type Post,
-} from "./homeData";
+import { Avatar } from "@/components/ui/avatar";
+import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { relativeTime, type HomePost } from "@/lib/home-feed";
+import { profilePath } from "@/lib/urls";
 
 export function PostCard({
   post,
-  openMenu,
-  setOpenMenu,
-  showToast,
   onOpenProfile,
+  showToast,
+  onLike,
+  onReply,
+  onDelete,
+  onRefresh,
 }: {
-  post: Post;
-  openMenu: string | null;
-  setOpenMenu: (value: string | null) => void;
+  post: HomePost;
+  onOpenProfile?: (person: { name: string; handle?: string; avatar?: string | null }) => void;
   showToast: (message: string) => void;
-  onOpenProfile?: (detail: HomeProfileDetail) => void;
+  onLike: (post: HomePost, liked: boolean) => void | Promise<void>;
+  onReply: (post: HomePost, body: string) => Promise<boolean | void> | boolean | void;
+  onDelete?: (post: HomePost) => void | Promise<void>;
+  onRefresh?: () => void;
 }) {
-  const [liked, setLiked] = useState(false);
-  const [reposted, setReposted] = useState(false);
-  const [commentOpen, setCommentOpen] = useState(false);
-  const [commentText, setCommentText] = useState("");
-  const [comments, setComments] = useState<string[]>([]);
-  const menuOpen = openMenu === `post-${post.id}`;
-  const firstName = post.name.split(" ")[0];
-  const media = (
-    post.media && post.media.length > 0
-      ? post.media
-      : post.photo
-        ? [post.photo]
-        : []
-  )
-    .filter(Boolean)
-    .slice(0, 4);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [liked, setLiked] = useState(post.likedByMe);
+  const [likeCount, setLikeCount] = useState(post.likeCount);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(Date.now()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const handle = post.author.username ? `@${post.author.username}` : "";
+  const href = profilePath(post.author.username) ?? "/profile";
+  const when = now !== null ? relativeTime(post.createdAt, now) : "";
 
-  const copyText = () => {
-    setOpenMenu(null);
-    const value = `${post.text} ${post.tags}`.trim();
-    const fallbackCopy = () => {
-      const area = document.createElement("textarea");
-      area.value = value;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try {
-        document.execCommand("copy");
-        showToast("Post text copied");
-      } catch {
-        showToast("Copy is unavailable here");
-      }
-      document.body.removeChild(area);
-    };
-    let settled = false;
-    const finish = (copied: boolean) => {
-      if (settled) return;
-      settled = true;
-      if (copied) showToast("Post text copied");
-      else fallbackCopy();
-    };
+  const toggleLike = () => {
+    const next = !liked;
+    setLiked(next);
+    setLikeCount((value) => Math.max(0, value + (next ? 1 : -1)));
+    void onLike(post, next);
+  };
+
+  const submitReply = async () => {
+    const text = replyText.trim();
+    if (!text || submitting) return;
+    setSubmitting(true);
     try {
-      if (!navigator.clipboard?.writeText) {
-        finish(false);
-        return;
+      const ok = await onReply(post, text);
+      if (ok !== false) {
+        setReplyText("");
+        setReplyOpen(false);
       }
-      navigator.clipboard
-        .writeText(value)
-        .then(() => finish(true))
-        .catch(() => finish(false));
-      // Some browsers leave clipboard permission pending without focus.
-      window.setTimeout(() => finish(false), 250);
-    } catch {
-      finish(false);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const addComment = () => {
-    if (!commentText.trim()) {
-      showToast("Write a reply first");
-      return;
+  const copyText = async () => {
+    setMenuOpen(false);
+    try {
+      await navigator.clipboard.writeText(post.body);
+      showToast("Post text copied");
+    } catch {
+      showToast("Copy is unavailable here");
     }
-    setComments((current) => [...current, commentText.trim()]);
-    setCommentText("");
-    showToast("Comment posted");
+  };
+
+  const share = async () => {
+    setMenuOpen(false);
+    const url = `${window.location.origin}${href}`;
+    try {
+      if (navigator.share) await navigator.share({ text: post.body, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        showToast("Link copied");
+      }
+    } catch {
+      // User dismissed the share sheet.
+    }
   };
 
   return (
     <article className="card static-card relative p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <Avatar
-          src={post.avatar}
-          name={post.name}
-          size={46}
-          handle={post.handle}
-          onProfile={onOpenProfile}
-        />
+        <button
+          type="button"
+          aria-label={`View ${post.author.name}'s profile`}
+          onClick={() =>
+            onOpenProfile?.({
+              name: post.author.name,
+              handle,
+              avatar: post.author.avatarUrl,
+            })
+          }
+          className="shrink-0 rounded-full"
+        >
+          <Avatar src={post.author.avatarUrl} name={post.author.name} size={46} />
+        </button>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
             <button
               type="button"
-              aria-label={`View ${post.name}'s profile`}
-              onClick={(event) => {
-                event.stopPropagation();
+              onClick={() =>
                 onOpenProfile?.({
-                  name: post.name,
-                  handle: post.handle,
-                  avatar: post.avatar,
-                });
-              }}
-              className="card-title cursor-pointer text-[15px] font-bold tracking-tight"
+                  name: post.author.name,
+                  handle,
+                  avatar: post.author.avatarUrl,
+                })
+              }
+              className="card-title cursor-pointer text-[15px] font-bold tracking-tight hover:underline"
             >
-              {post.name}
+              {post.author.name}
             </button>
             <span className="truncate text-[13px] text-[var(--muted)]">
-              {post.handle} · {post.time}
+              {handle ? `${handle} · ${when}` : when}
             </span>
           </p>
         </div>
-        <div className="relative shrink-0">
+        <div className="relative">
           <button
             type="button"
-            aria-label={`More actions for ${post.name}'s post`}
+            aria-label="Post actions"
+            aria-haspopup="menu"
             aria-expanded={menuOpen}
-            onClick={() =>
-              setOpenMenu(menuOpen ? null : `post-${post.id}`)
-            }
+            onClick={() => setMenuOpen((open) => !open)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--silver)] transition hover:bg-[var(--surface-3)] hover:text-white"
           >
-            <MoreHorizontal size={19} aria-hidden="true" />
+            <MoreHorizontal size={18} aria-hidden />
           </button>
           {menuOpen ? (
-            <MenuShell
-              label={`${post.name} post actions`}
-              className="right-0 top-[calc(100%+6px)]"
-            >
-              <MenuItem
-                label="View profile"
-                icon={<UserRound size={16} />}
-                onClick={() => {
-                  setOpenMenu(null);
-                  onOpenProfile?.({
-                    name: post.name,
-                    handle: post.handle,
-                    avatar: post.avatar,
-                  });
-                }}
-              />
-              <MenuItem
-                label="Copy post text"
-                icon={<FileText size={16} />}
-                onClick={copyText}
-              />
-              <MenuItem
-                label={`Mute ${firstName}`}
-                icon={<VolumeX size={16} />}
-                onClick={() => {
-                  setOpenMenu(null);
-                  showToast(`${firstName} muted for 30 days`);
-                }}
-              />
-              <div className="mx-2 my-1.5 border-t border-[var(--line)]" />
-              <MenuItem
-                label="Report"
-                icon={<Flag size={16} />}
-                danger
-                onClick={() => {
-                  setOpenMenu(null);
-                  showToast("Report sent to the network team");
-                }}
-              />
-            </MenuShell>
+            <AnchoredMenu label="Post actions" className="right-0 top-[calc(100%+6px)] w-48" onClose={() => setMenuOpen(false)}>
+              <button type="button" role="menuitem" onClick={copyText} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-zinc-200 hover:bg-[var(--surface-3)]">
+                Copy text
+              </button>
+              <button type="button" role="menuitem" onClick={share} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-zinc-200 hover:bg-[var(--surface-3)]">
+                <Share2 size={15} aria-hidden /> Share
+              </button>
+              {post.isMine && onDelete ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void onDelete(post);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-red-400 hover:bg-[var(--surface-3)]"
+                >
+                  <Trash2 size={15} aria-hidden /> Delete post
+                </button>
+              ) : null}
+            </AnchoredMenu>
           ) : null}
         </div>
       </div>
 
-      {post.text.trim() ? (
-        <p className="mt-3 text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
-          <LinkifiedText text={post.text} />
+      {post.body.trim() ? (
+        <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
+          <LinkifiedText text={post.body} />
         </p>
       ) : null}
-      {post.tags ? (
+      {post.hashtags.length > 0 ? (
         <p className="mt-2 text-[14px] font-medium text-zinc-300">
-          {post.tags}
+          {post.hashtags.map((tag) => `#${tag}`).join(" ")}
         </p>
       ) : null}
-      {media.length > 0 ? (
+      {post.media.length > 0 ? (
         <div className="mt-3.5">
-          <PostMediaGrid
-            media={media}
-            alt={`${post.name} post image`}
-            title={`${post.name}'s post`}
-          />
+          <PostMediaGrid media={post.media} alt={`${post.author.name} post image`} title={`${post.author.name}'s post`} />
         </div>
       ) : null}
 
@@ -223,136 +182,86 @@ export function PostCard({
           type="button"
           aria-label="Like"
           aria-pressed={liked}
-          onClick={() => setLiked((value) => !value)}
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition hover:bg-[var(--surface-3)] ${
-            liked ? "text-white" : "text-[var(--silver)]"
-          }`}
+          onClick={toggleLike}
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition hover:bg-[var(--surface-3)] ${liked ? "text-white" : "text-[var(--silver)]"}`}
         >
-          <Heart
-            size={17}
-            className={liked ? "fill-white" : ""}
-            aria-hidden="true"
-          />{" "}
-          {post.likes + (liked ? 1 : 0)}
+          <Heart size={17} className={liked ? "fill-white" : ""} aria-hidden /> {likeCount}
         </button>
         <button
           type="button"
-          aria-label="Comment"
-          aria-expanded={commentOpen}
-          onClick={() => setCommentOpen((value) => !value)}
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-[var(--silver)] transition hover:bg-[var(--surface-3)] hover:text-white"
+          aria-label="Reply"
+          onClick={() => setReplyOpen((open) => !open)}
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-[var(--silver)] transition hover:bg-[var(--surface-3)]"
         >
-          <MessageCircle size={17} aria-hidden="true" />{" "}
-          {post.comments + comments.length}
+          <MessageCircle size={17} aria-hidden /> {post.replyCount}
         </button>
         <button
           type="button"
-          aria-label="Repost"
-          aria-pressed={reposted}
-          onClick={() => {
-            setReposted((value) => !value);
-            showToast(
-              reposted ? "Repost removed" : "Reposted to your network"
-            );
-          }}
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition hover:bg-[var(--surface-3)] ${
-            reposted ? "text-white" : "text-[var(--silver)]"
-          }`}
+          aria-label="Share post"
+          onClick={share}
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-[var(--silver)] transition hover:bg-[var(--surface-3)]"
         >
-          <Repeat2 size={17} aria-hidden="true" />{" "}
-          {post.reposts + (reposted ? 1 : 0)}
+          <Send size={16} aria-hidden /> Share
         </button>
-        <button
-          type="button"
-          aria-label={`Share ${post.name}'s post`}
-          onClick={copyText}
-          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--silver)] transition hover:bg-[var(--surface-3)] hover:text-white"
-        >
-          <Share2 size={17} aria-hidden="true" />
-        </button>
+        {onRefresh ? (
+          <button type="button" onClick={onRefresh} className="ml-auto text-[12px] font-semibold text-[var(--muted)] hover:text-white">
+            Refresh
+          </button>
+        ) : null}
       </div>
 
-      {comments.length > 0 ? (
-        <ul className="mt-2 flex flex-col gap-2.5 border-t border-[var(--line)] pt-3">
-          {comments.map((comment, index) => (
-            <li key={index} className="flex items-start gap-2.5">
-              <Avatar
-                src={HOME_OWN_AVATAR}
-                name={HOME_PROFILE.name}
-                handle={HOME_PROFILE.handle}
-                size={30}
-                onProfile={onOpenProfile}
-              />
-              <p className="min-w-0 text-[14px] leading-relaxed [overflow-wrap:anywhere]">
-                <span className="font-bold">Captain Levi</span>{" "}
-                <span className="text-zinc-200">
-                  <LinkifiedText text={comment} />
-                </span>
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {commentOpen ? (
-        <ul
-          className="mt-2 flex flex-col gap-2.5 border-t border-[var(--line)] pt-3"
-          aria-label="Comments"
-        >
-          {[people.zara, people.devon]
-            .filter((person) => person.name !== post.name)
-            .slice(0, 2)
-            .map((person, index) => (
-              <li key={person.id} className="flex items-start gap-2.5">
-                <Avatar
-                  src={person.avatar}
-                  name={person.name}
-                  size={30}
-                  handle={person.handle}
-                  note={person.note}
-                  onProfile={onOpenProfile}
-                />
-                <p className="min-w-0 text-[14px] leading-relaxed [overflow-wrap:anywhere]">
-                  <span className="font-bold">{person.name}</span>{" "}
-                  <span className="text-zinc-200">
-                    {index === 0
-                      ? "Strong signal. This is exactly how the web should work."
-                      : "Reviewed and shipped with the network — counted in."}
-                  </span>
+      {post.replies.length > 0 || replyOpen || post.replyCount > 0 ? (
+        <div className="mt-3 border-t border-[var(--line)] pt-3">
+          {post.replies.map((reply) => (
+            <div key={reply.id} className="mb-2 flex items-start gap-2.5">
+              <Avatar src={reply.author.avatarUrl} name={reply.author.name} size={28} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-semibold text-zinc-200">
+                  {reply.author.name}
+                  {reply.author.username ? (
+                    <span className="ml-1 font-normal text-[var(--muted)]">@{reply.author.username}</span>
+                  ) : null}
                 </p>
-              </li>
-            ))}
-        </ul>
-      ) : null}
-      {commentOpen ? (
-        <div className="mt-3 flex items-center gap-2.5 border-t border-[var(--line)] pt-3">
-          <Avatar
-            src={HOME_OWN_AVATAR}
-            name={HOME_PROFILE.name}
-            handle={HOME_PROFILE.handle}
-            size={34}
-            onProfile={onOpenProfile}
-          />
-          <input
-            autoFocus
-            value={commentText}
-            onChange={(event) => setCommentText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") addComment();
-            }}
-            placeholder={`Reply to ${firstName}`}
-            aria-label={`Reply to ${firstName}`}
-            className="min-w-0 flex-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2.5 text-[14px] outline-none"
-          />
-          <button
-            type="button"
-            onClick={addComment}
-            className="post-btn inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[13px] font-bold text-zinc-950 transition hover:bg-zinc-200"
-          >
-            Reply <Send size={13} className="plane" aria-hidden="true" />
-          </button>
+                <p className="text-[13px] leading-relaxed text-[var(--silver)] [overflow-wrap:anywhere]">
+                  <LinkifiedText text={reply.body} />
+                </p>
+              </div>
+            </div>
+          ))}
+          {!replyOpen && post.replyCount > post.replies.length ? (
+            <button type="button" onClick={() => setReplyOpen(true)} className="text-[12px] font-semibold text-[var(--accent)]">
+              View {post.replyCount - post.replies.length} more replies
+            </button>
+          ) : null}
+          {replyOpen ? (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                value={replyText}
+                onChange={(event) => setReplyText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void submitReply();
+                  }
+                }}
+                placeholder="Write a reply"
+                aria-label="Write a reply"
+                className="min-w-0 flex-1 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-4 py-2 text-[13px] text-zinc-100 outline-none placeholder:text-[var(--muted)] focus:border-[var(--line-strong)]"
+              />
+              <button
+                type="button"
+                disabled={submitting || !replyText.trim()}
+                onClick={() => void submitReply()}
+                className="rounded-full bg-white px-4 py-2 text-[12px] font-bold text-zinc-950 disabled:opacity-40"
+              >
+                {submitting ? "Posting…" : "Reply"}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </article>
   );
 }
+
+export default PostCard;

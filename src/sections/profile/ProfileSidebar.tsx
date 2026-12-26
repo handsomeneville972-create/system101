@@ -22,7 +22,6 @@ import HoneycombBackdrop from "./HoneycombBackdrop";
 import { BulbIcon, OctIcon } from "./profileShared";
 import {
   PROFILE_LOGO,
-  PROFILE_OWN_AVATAR,
   type ProfileSection,
   type ProfileSheetKind,
 } from "./profileData";
@@ -35,22 +34,28 @@ type NavEntry = {
   icon: (size: number) => ReactNode;
 };
 
-const NAV: NavEntry[] = [
+function initialsOf(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "U";
+}
+
+function buildNav(ownAvatar?: string | null, ownName = "Member"): NavEntry[] {
+  return [
   { view: "home", label: "Home", icon: (size) => <House size={size} /> },
   {
     view: "profile",
     label: "Profile",
-    icon: (size) => (
-      // Local reference asset; not a fit for next/image.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={PROFILE_OWN_AVATAR}
-        alt=""
-        draggable={false}
-        className="oct rail-avatar object-cover"
-        style={{ width: size > 19 ? 38 : 22, height: size > 19 ? 38 : 22 }}
-      />
-    ),
+    icon: (size) => {
+      const px = size > 19 ? 38 : 22;
+      return ownAvatar ? (
+        // Signed Supabase URLs are short-lived, so next/image is not a fit.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={ownAvatar} alt={ownName} draggable={false} className="oct rail-avatar object-cover" style={{ width: px, height: px }} />
+      ) : (
+        <span aria-label={ownName} className="oct rail-avatar flex items-center justify-center bg-[#1e1e22] font-extrabold text-white" style={{ width: px, height: px, fontSize: Math.max(9, px * 0.34) }}>
+          {initialsOf(ownName)}
+        </span>
+      );
+    },
   },
   { view: "findem", label: "Find'em", icon: (size) => <Compass size={size} /> },
   { view: "suggy", label: "Suggy", icon: (size) => <BulbIcon size={size} /> },
@@ -80,7 +85,8 @@ const NAV: NavEntry[] = [
   },
   { view: "ebooku", label: "Ebooku", icon: (size) => <BookOpen size={size} /> },
   { view: "apps", label: "Apps", icon: (size) => <LayoutGrid size={size} /> },
-];
+  ];
+}
 
 type RailTip = { label: string; left: number; top: number };
 
@@ -88,6 +94,8 @@ function SidebarNavList({
   withNames,
   active,
   badges,
+  ownAvatar,
+  ownName,
   onNavigate,
   onRequestCloseMenus,
   onShowTip,
@@ -96,6 +104,8 @@ function SidebarNavList({
   withNames: boolean;
   active: ProfileSection;
   badges: Badges;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (section: ProfileSection) => void;
   onRequestCloseMenus?: () => void;
   onShowTip?: (
@@ -111,7 +121,7 @@ function SidebarNavList({
         withNames ? "gap-1.5" : "justify-between gap-[7px]"
       }`}
     >
-      {NAV.map((item) => {
+      {buildNav(ownAvatar, ownName).map((item) => {
         const isActive = active === item.view;
         const badge = badges[item.view] ?? 0;
         return (
@@ -299,6 +309,8 @@ export function ProfileDesktopSidebar({
   onToggleExpanded,
   active,
   badges,
+  ownAvatar,
+  ownName,
   onNavigate,
   onOpenSheet,
   onRequestCloseMenus,
@@ -308,6 +320,8 @@ export function ProfileDesktopSidebar({
   onToggleExpanded: () => void;
   active: ProfileSection;
   badges: Badges;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (section: ProfileSection) => void;
   onOpenSheet?: (kind: ProfileSheetKind) => void;
   onRequestCloseMenus?: () => void;
@@ -379,6 +393,8 @@ export function ProfileDesktopSidebar({
           withNames={withNames}
           active={active}
           badges={badges}
+          ownAvatar={ownAvatar}
+          ownName={ownName}
           onNavigate={onNavigate}
           onRequestCloseMenus={onRequestCloseMenus}
           onShowTip={showRailTip}
@@ -415,6 +431,8 @@ export function ProfileMobileDrawer({
   onClose,
   active,
   badges,
+  ownAvatar,
+  ownName,
   onNavigate,
   onOpenSheet,
 }: {
@@ -422,6 +440,8 @@ export function ProfileMobileDrawer({
   onClose: () => void;
   active: ProfileSection;
   badges: Badges;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (section: ProfileSection) => void;
   onOpenSheet?: (kind: ProfileSheetKind) => void;
 }) {
@@ -467,6 +487,8 @@ export function ProfileMobileDrawer({
               withNames
               active={active}
               badges={badges}
+              ownAvatar={ownAvatar}
+              ownName={ownName}
               onNavigate={onNavigate}
               onRequestCloseMenus={onClose}
             />

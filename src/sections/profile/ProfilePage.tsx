@@ -1,124 +1,98 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  BarChart3,
   Camera,
+  LayoutGrid,
   LogOut,
-  Menu,
-  MoreHorizontal,
-  Plus,
+  MessageCircle,
   Settings as GearIcon,
   Star,
-  UserRound,
+  Users,
 } from "lucide-react";
-import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { Avatar } from "@/components/ui/avatar";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   omitSeenSections,
   useSeenSidebarSections,
 } from "@/components/shell/sidebar-seen";
+import { updateOwnProfile } from "@/lib/actions/profile";
+import {
+  replyToHomePost,
+  toggleHomePostLike,
+} from "@/lib/actions/home-posts";
+import type { AppListItem } from "@/lib/data/apps";
+import type { EbookListItem } from "@/lib/data/ebooks";
+import type { ProfileGroup } from "@/lib/data/profiles";
+import type { NetworkPerson } from "@/lib/data/network";
+import type { ProfilePost } from "@/lib/home-feed";
+import type { HomePost } from "@/lib/home-feed";
+import { ProfileDesktopSidebar, ProfileMobileDrawer } from "./ProfileSidebar";
 import EditProfileSheet from "./EditProfileSheet";
 import HoneycombBackdrop from "./HoneycombBackdrop";
-import MemberProfileView from "./MemberProfileView";
-import NetworkSheet from "./NetworkSheet";
-import PostCard from "./PostCard";
 import ProfileBanner from "./ProfileBanner";
-import ProfileRightRail from "./ProfileRightRail";
+import { PostCard } from "@/sections/home/PostCard";
 import {
-  ProfileDesktopSidebar,
-  ProfileMobileDrawer,
-} from "./ProfileSidebar";
-import SuggestedNetworkCard from "./SuggestedNetworkCard";
-import {
-  Avatar,
-  OctIcon,
-  ProfileMenuItem,
-  ProfileTabs,
-  WebGraphic,
-  type ProfileTab,
-} from "./profileShared";
-import {
-  PROFILE_DEFAULTS,
-  PROFILE_LOGO,
-  PROFILE_OWN_AVATAR,
-  PROFILE_SETTINGS,
-  PROFILE_SIDEBAR_BADGES,
-  OWN_POST_SEEDS,
-  memberProfiles,
-  myApps,
-  myBooks,
-  suggested,
-  type Book,
-  type CommunityApp,
-  type OwnPost,
-  type OwnProfile,
-  type Person,
-  type ProfilePersonDetail,
-  type ProfileSection,
-  type ProfileSheetKind,
-} from "./profileData";
+  ProfileMediaInput,
+  useProfileMedia,
+} from "@/components/profile/profile-media";
+import type { OwnProfile, ProfileSection, ProfileSheetKind } from "./profileData";
 
-export type {
-  Book,
-  CommunityApp,
-  OwnProfile,
-  Person,
-  ProfilePersonDetail,
-  ProfileSection,
-  ProfileSheetKind,
+export type ProfileViewer = {
+  id: string;
+  email: string | null;
+  name: string;
+  username: string;
+  handle: string;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  bio: string;
+  goals: string;
+  category: string;
 };
+
+type Badges = Partial<Record<ProfileSection, number>>;
 
 export type ProfilePageProps = {
-  onNavigate?: (section: ProfileSection) => void;
-  onOpenSheet?: (kind: ProfileSheetKind) => void;
-  onOpenApp?: (app: CommunityApp) => void;
-  onOpenBook?: (book: Book) => void;
-  onOpenProfile?: (person: ProfilePersonDetail) => void;
-  onMessagePerson?: (personId: string) => void;
-  onBack?: () => void;
-  /** Optional label for the own-profile back button (defaults to "Back"). */
-  backLabel?: string;
-  /** Signed-in member id for per-user sidebar badge state. */
-  userId?: string;
+  viewer: ProfileViewer;
+  posts: ProfilePost[];
+  apps: AppListItem[];
+  books: EbookListItem[];
+  groups: ProfileGroup[];
+  connections: NetworkPerson[];
+  suggestions: NetworkPerson[];
+  initialBadges: Badges;
+  onNavigate: (section: ProfileSection) => void;
+  onSignOut: () => void;
 };
 
-export function ProfilePage(props: ProfilePageProps) {
-  const {
-    onNavigate,
-    onOpenSheet,
-    onOpenApp,
-    onOpenBook,
-    onOpenProfile,
-    onMessagePerson,
-    onBack,
-    backLabel,
-    userId,
-  } = props;
-
-  // Slim rail by default; the logo expands/collapses it.
+export function ProfilePage({
+  viewer,
+  posts: initialPosts,
+  apps,
+  books,
+  groups,
+  connections,
+  suggestions,
+  initialBadges,
+  onNavigate,
+  onSignOut,
+}: ProfilePageProps) {
+  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>("posts");
-  const [member, setMember] = useState<Person | null>(null);
-  const [sheet, setSheet] = useState<null | "editProfile" | "network">(null);
-  const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState<"posts" | "apps" | "books">("posts");
+  const [sheet, setSheet] = useState<null | "editProfile" | "signout">(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [networked, setNetworked] = useState<Set<string>>(
-    () => new Set(["maya", "kian"])
-  );
-  const [profile, setProfile] = useState<OwnProfile>(() => ({
-    ...PROFILE_DEFAULTS,
-  }));
+  const [posts, setPosts] = useState<ProfilePost[]>(initialPosts);
   const [clipRight, setClipRight] = useState(0);
-  const seenSections = useSeenSidebarSections(userId);
-  const sidebarBadges = omitSeenSections(PROFILE_SIDEBAR_BADGES, seenSections);
-
   const toastTimer = useRef<number | undefined>(undefined);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
-  const innerRef = useRef<HTMLDivElement | null>(null);
+  const seenSections = useSeenSidebarSections(viewer.id);
+  const badges = omitSeenSections(initialBadges, seenSections);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -133,17 +107,16 @@ export function ProfilePage(props: ProfilePageProps) {
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previous;
     };
   }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMenu(false);
         setSheet(null);
         setDrawer(false);
       }
@@ -152,12 +125,7 @@ export function ProfilePage(props: ProfilePageProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Sidebar-only honeycomb clipping: expanded clips at the sidebar right edge,
-  // slim clips before the middle column begins. Follows the width transition
-  // frame by frame so it settles cleanly with no layout shift.
   useEffect(() => {
-    let raf = 0;
-    let followRaf = 0;
     const update = () => {
       const sidebar = sidebarRef.current;
       const main = mainRef.current;
@@ -169,133 +137,68 @@ export function ProfilePage(props: ProfilePageProps) {
             : 0;
       setClipRight((previous) => (previous === next ? previous : next));
     };
-    const schedule = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(update);
-    };
-    const started = performance.now();
-    const follow = () => {
-      update();
-      if (performance.now() - started < 600) {
-        followRaf = requestAnimationFrame(follow);
-      }
-    };
-    followRaf = requestAnimationFrame(follow);
-    window.addEventListener("resize", schedule);
-    const inner = innerRef.current;
-    const onTransitionEnd = () => update();
-    inner?.addEventListener("transitionend", onTransitionEnd);
-    const observer =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(schedule)
-        : null;
-    if (sidebarRef.current) observer?.observe(sidebarRef.current);
-    if (mainRef.current) observer?.observe(mainRef.current);
-    const timers = [700, 1000].map((delay) =>
-      window.setTimeout(schedule, delay)
-    );
+    const timer = window.setTimeout(update, 0);
+    const inner = mainRef.current?.parentElement;
+    window.addEventListener("resize", update);
+    inner?.addEventListener("transitionend", update);
+    const timers = [300, 650].map((delay) => window.setTimeout(update, delay));
     return () => {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(followRaf);
-      window.removeEventListener("resize", schedule);
-      inner?.removeEventListener("transitionend", onTransitionEnd);
-      observer?.disconnect();
-      timers.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", update);
+      inner?.removeEventListener("transitionend", update);
+      timers.forEach((timerId) => window.clearTimeout(timerId));
     };
   }, [expanded]);
 
-  const toggleNetwork = (person: Person) => {
-    const removing = networked.has(person.id);
-    setNetworked((previous) => {
-      const next = new Set(previous);
-      if (removing) next.delete(person.id);
-      else next.add(person.id);
-      return next;
+  const bannerMedia = useProfileMedia("banner", showToast);
+  const avatarMedia = useProfileMedia("avatar", showToast);
+
+  const ownProfile: OwnProfile = {
+    displayName: viewer.name,
+    handle: viewer.handle || `@${viewer.username}`,
+    category: viewer.category,
+    bio: viewer.bio,
+  };
+
+  const saveProfile = async (next: OwnProfile) => {
+    const result = await updateOwnProfile({
+      displayName: next.displayName,
+      username: next.handle.replace(/^@+/, ""),
+      category: next.category,
+      bio: next.bio,
     });
-    showToast(
-      removing
-        ? `${person.name} removed from your network`
-        : `${person.name} added to your network`
-    );
+    if (result.error) return result.error;
+    showToast("Profile updated");
+    router.refresh();
+    return null;
   };
 
-  const openMember = (person: Person) => {
-    setMember(person);
-    setTab("posts");
-    setMenu(false);
-    setDrawer(false);
-    onOpenProfile?.({
-      name: person.name,
-      handle: person.handle,
-      avatar: person.avatar,
-      note: person.note,
-    });
-  };
-
-  const handleNavigate = (section: ProfileSection) => {
-    setMenu(false);
-    setDrawer(false);
-    if (section === "profile") setMember(null);
-    onNavigate?.(section);
-  };
-
-  const openSheet = (kind: ProfileSheetKind) => {
-    setMenu(false);
-    setDrawer(false);
-    if (kind === "signout") {
-      onOpenSheet?.(kind);
-      return;
-    }
-    if (kind === "editProfile" || kind === "network") {
-      // EditProfileSheet and NetworkSheet are kept local to this section.
-      setSheet(kind);
-      return;
-    }
-    onOpenSheet?.(kind);
-  };
-
-  const ownPosts: OwnPost[] = OWN_POST_SEEDS.map((post) => ({
-    ...post,
-    name: profile.displayName,
-    handle: profile.handle,
-    avatar: PROFILE_OWN_AVATAR,
+  const mappedPosts: HomePost[] = posts.map((post) => ({
+    id: post.id,
+    body: post.body,
+    hashtags: post.hashtags ?? [],
+    media: post.media ?? [],
+    createdAt: post.createdAt,
+    author: {
+      id: viewer.id,
+      name: viewer.name,
+      username: viewer.username || null,
+      avatarUrl: viewer.avatarUrl,
+    },
+    likeCount: 0,
+    likedByMe: false,
+    replyCount: 0,
+    replies: [],
+    isMine: true,
   }));
-
-  const openOwnProfile = () => {
-    onOpenProfile?.({
-      name: profile.displayName,
-      handle: profile.handle,
-      avatar: PROFILE_OWN_AVATAR,
-      note: profile.category,
-    });
-  };
-
-  const mp = member ? memberProfiles[member.id] : null;
-  const rightRail = (includeSuggested: boolean) => (
-    <ProfileRightRail
-      includeSuggested={includeSuggested}
-      networked={networked}
-      onToggleNetwork={toggleNetwork}
-      onOpenMember={openMember}
-      onMessagePerson={onMessagePerson}
-      onOpenNetwork={() => setSheet("network")}
-      showToast={showToast}
-    />
-  );
 
   return (
     <div
       data-safe-area-inset-root
-      onDragStart={(event) => event.preventDefault()}
       className="profile-shell relative h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)]"
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
-      {/* Sidebar-only honeycomb: no right-side clusters or gutter pattern. */}
-      {expanded ? (
-        <HoneycombBackdrop variant="expanded" clipRight={clipRight} />
-      ) : (
-        <HoneycombBackdrop variant="slim" clipRight={clipRight} />
-      )}
+      <HoneycombBackdrop variant={expanded ? "expanded" : "slim"} clipRight={clipRight} />
 
       <div
         className={`relative z-10 mx-auto flex h-full min-h-0 w-full flex-col px-3 transition-[max-width] duration-300 sm:px-5 lg:flex-row lg:gap-6 ${
@@ -307,16 +210,21 @@ export function ProfilePage(props: ProfilePageProps) {
           expanded={expanded}
           onToggleExpanded={() => setExpanded((value) => !value)}
           active="profile"
-          badges={sidebarBadges}
-          onNavigate={handleNavigate}
-          onOpenSheet={openSheet}
-          onRequestCloseMenus={() => setMenu(false)}
+          badges={badges}
+          ownAvatar={viewer.avatarUrl}
+          ownName={viewer.name}
+          onNavigate={(section) => {
+            setDrawer(false);
+            onNavigate(section);
+          }}
+          onOpenSheet={(kind: ProfileSheetKind) => {
+            if (kind === "signout") onSignOut();
+            else if (kind === "uploadApp") onNavigate("apps");
+          }}
+          onRequestCloseMenus={() => setDrawer(false)}
         />
 
-        <div
-          ref={innerRef}
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain lg:overflow-hidden xl:flex-row xl:gap-6"
-        >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain lg:overflow-hidden xl:flex-row xl:gap-6">
           <main
             ref={mainRef}
             className={`mx-auto w-full min-w-0 shrink-0 pb-10 pt-4 transition-[max-width] duration-300 lg:h-full lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:py-5 lg:pr-1 ${
@@ -331,356 +239,278 @@ export function ProfilePage(props: ProfilePageProps) {
                   onClick={() => setDrawer(true)}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-3)] text-zinc-100 transition hover:bg-zinc-700"
                 >
-                  <Menu size={19} aria-hidden="true" />
+                  <Users size={19} aria-hidden="true" />
                 </button>
-                {/* Local reference logo asset; not a fit for next/image. */}
+                {/* Brand logo asset. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={PROFILE_LOGO}
-                  alt="De'System"
-                  draggable={false}
-                  className="h-9 w-9 rounded-lg object-cover mix-blend-screen"
-                />
-                <span className="text-[15px] font-bold tracking-tight">
-                  Profile
-                </span>
+                <img src="/messages/logo.jpg" alt="De'System" draggable={false} className="h-9 w-9 rounded-lg object-cover mix-blend-screen" />
+                <span className="text-[15px] font-bold tracking-tight">Profile</span>
               </div>
             </div>
 
-            {!member ? (
-              <>
-                <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
-                  {onBack ? (
+            <section className="relative" aria-label="Your profile">
+              <ProfileBanner imageUrl={viewer.bannerUrl}>
+                <button
+                  type="button"
+                  aria-label="Change banner"
+                  title="Change banner"
+                  disabled={bannerMedia.busy}
+                  onClick={bannerMedia.openPicker}
+                  className="absolute bottom-4 right-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/70 text-white shadow-lg transition hover:bg-black disabled:opacity-50"
+                >
+                  <Camera size={18} aria-hidden="true" />
+                </button>
+              </ProfileBanner>
+              <ProfileMediaInput kind="banner" inputRef={bannerMedia.inputRef} onChange={bannerMedia.handleInput} />
+              <ProfileMediaInput kind="avatar" inputRef={avatarMedia.inputRef} onChange={avatarMedia.handleInput} />
+
+              <div className="relative z-10 px-2 pb-2 sm:px-4">
+                <div className="-mt-12 flex items-end gap-3 sm:-mt-14">
+                  <span className="relative inline-block shrink-0">
+                    <Avatar src={viewer.avatarUrl} name={viewer.name} alt={viewer.name} size={104} />
                     <button
                       type="button"
-                      onClick={onBack}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-4 text-[13px] font-bold transition hover:bg-zinc-700"
+                      aria-label="Change profile picture"
+                      title="Change profile picture"
+                      disabled={avatarMedia.busy}
+                      onClick={avatarMedia.openPicker}
+                      className="absolute -bottom-1 -right-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-black text-white shadow-lg transition hover:bg-zinc-900 disabled:opacity-50"
                     >
-                      <ArrowLeft size={15} aria-hidden="true" />{" "}
-                      {backLabel ?? "Back"}
+                      <Camera size={16} aria-hidden="true" />
                     </button>
-                  ) : null}
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-3 py-1 text-[12px] font-bold">
-                    <UserRound size={13} aria-hidden="true" /> Your profile
                   </span>
+                  <div className="relative ml-auto flex flex-wrap items-center justify-end gap-2 pb-1">
+                    {viewer.avatarUrl ? (
+                      <button type="button" onClick={() => void avatarMedia.remove()} disabled={avatarMedia.busy} className="rounded-full bg-[var(--surface-3)] px-3 py-2 text-[12px] font-bold text-[var(--silver)] hover:bg-zinc-700 disabled:opacity-50">
+                        Remove picture
+                      </button>
+                    ) : null}
+                    {viewer.bannerUrl ? (
+                      <button type="button" onClick={() => void bannerMedia.remove()} disabled={bannerMedia.busy} className="rounded-full bg-[var(--surface-3)] px-3 py-2 text-[12px] font-bold text-[var(--silver)] hover:bg-zinc-700 disabled:opacity-50">
+                        Remove banner
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
-                <section className="relative" aria-label="Your profile">
-                  <ProfileBanner>
-                    <button
-                      type="button"
-                      aria-label="Change banner"
-                      title="Change banner"
-                      onClick={() =>
-                        showToast("Photo uploads are not available yet")
-                      }
-                      className="absolute bottom-4 right-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/70 text-white shadow-lg transition hover:bg-black"
-                    >
-                      <Camera size={18} aria-hidden="true" />
-                    </button>
-                  </ProfileBanner>
-
-                  <div className="relative z-10 px-2 pb-2 sm:px-4">
-                    <div className="-mt-12 flex items-end gap-3 sm:-mt-14">
-                      <span className="relative inline-block shrink-0">
-                        <Avatar
-                          name={profile.displayName}
-                          src={PROFILE_OWN_AVATAR}
-                          size={104}
-                        />
-                        <button
-                          type="button"
-                          aria-label="Change profile picture"
-                          title="Change profile picture"
-                          onClick={() =>
-                            showToast("Photo uploads are not available yet")
-                          }
-                          className="absolute -bottom-1 -right-1 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-black text-white shadow-lg transition hover:bg-zinc-900"
-                        >
-                          <Camera size={16} aria-hidden="true" />
-                        </button>
-                      </span>
-
-                      <div className="relative ml-auto pb-1">
-                        <button
-                          type="button"
-                          aria-label="More profile actions"
-                          aria-expanded={menu}
-                          aria-haspopup="menu"
-                          onClick={() => setMenu((value) => !value)}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-3)] text-zinc-200 transition hover:bg-zinc-700"
-                        >
-                          <MoreHorizontal size={19} aria-hidden="true" />
-                        </button>
-                        {menu ? (
-                          <AnchoredMenu
-                            label="Profile actions"
-                            className="right-0 top-[calc(100%+6px)] w-52"
-                            innerClassName="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-1.5 shadow-2xl"
-                            onClose={() => setMenu(false)}
-                          >
-                            <ProfileMenuItem
-                              label="Edit profile"
-                              icon={<UserRound size={16} />}
-                              onClick={() => {
-                                setMenu(false);
-                                setSheet("editProfile");
-                              }}
-                            />
-                            <ProfileMenuItem
-                              label="Settings"
-                              icon={<GearIcon size={16} />}
-                              onClick={() => {
-                                setMenu(false);
-                                handleNavigate("settings");
-                              }}
-                            />
-                            <div className="mx-2 my-1.5 border-t border-[var(--line)]" />
-                            <ProfileMenuItem
-                              label="Sign out"
-                              icon={<LogOut size={16} />}
-                              danger
-                              onClick={() => {
-                                setMenu(false);
-                                openSheet("signout");
-                              }}
-                            />
-                          </AnchoredMenu>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <h1 className="mt-3 text-[32px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[38px]">
-                      {profile.displayName}
-                    </h1>
-                    <p className="mt-1 text-[15px] text-[var(--muted)]">
-                      {profile.handle}
-                    </p>
-                    <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--surface-3)] px-3 py-1 text-[13px] font-semibold">
-                      {profile.category}
-                    </p>
-                    <p className="mt-4 max-w-[520px] text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
-                      <LinkifiedText text={profile.bio} />
-                    </p>
-
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setSheet("editProfile")}
-                        className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
-                      >
-                        Edit profile
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleNavigate("dashboard")}
-                        aria-label="Dashboard"
-                        className="spin-hover inline-flex h-11 items-center gap-2 rounded-full bg-[var(--surface-3)] px-3 transition hover:bg-zinc-700 sm:px-4"
-                      >
-                        <OctIcon size={28}>
-                          <BarChart3 size={15} aria-hidden="true" />
-                        </OctIcon>
-                        <span className="hidden text-[14px] font-bold sm:inline">
-                          Dashboard
-                        </span>
-                      </button>
-                      {PROFILE_SETTINGS.showNetworkingCount ? (
-                        <button
-                          type="button"
-                          onClick={() => setSheet("network")}
-                          aria-label="Networking"
-                          className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-3)] py-2.5 pl-3 pr-4 text-[14px] font-bold transition hover:bg-zinc-700"
-                        >
-                          <WebGraphic size={26} />
-                          <span className="font-semibold text-[var(--silver)]">
-                            Networking
-                          </span>
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div
-                      className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-[var(--line)] py-4"
-                      aria-label="Profile stats"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSheet("network")}
-                        className="text-left text-[15px] font-bold tracking-tight transition hover:text-white"
-                      >
-                        Networking
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => showToast("986 networked with you")}
-                        className="text-left text-[15px] font-bold tracking-tight transition hover:text-white"
-                      >
-                        Networked{" "}
-                        <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">
-                          986
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </section>
-
-                <ProfileTabs
-                  tab={tab}
-                  onTabChange={setTab}
-                  postsCount="124"
-                />
-
-                {tab === "posts" ? (
-                  <div
-                    id="profile-panel-posts"
-                    role="tabpanel"
-                    aria-labelledby="profile-tab-posts"
-                    className="mt-5 flex flex-col gap-5"
-                  >
-                    {ownPosts.map((post) => (
-                      <PostCard
-                        key={post.id}
-                        post={post}
-                        showToast={showToast}
-                        onOpenProfile={() => openOwnProfile()}
-                      />
-                    ))}
-                  </div>
+                <h1 className="mt-3 text-[32px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[38px]">
+                  {viewer.name}
+                </h1>
+                <p className="mt-1 text-[15px] text-[var(--muted)]">{viewer.handle}</p>
+                <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--surface-3)] px-3 py-1 text-[13px] font-semibold">
+                  {viewer.category}
+                </p>
+                {viewer.bio ? (
+                  <p className="mt-4 max-w-[520px] text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
+                    <LinkifiedText text={viewer.bio} />
+                  </p>
                 ) : null}
 
-                {tab === "apps" ? (
-                  <div
-                    id="profile-panel-apps"
-                    role="tabpanel"
-                    aria-labelledby="profile-tab-apps"
-                    className="mt-5"
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSheet("editProfile")}
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpenSheet?.("uploadApp");
-                        onNavigate?.("apps");
+                    Edit profile
+                  </button>
+                  <Link
+                    href="/settings"
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-3)] px-4 py-3 text-[14px] font-bold transition hover:bg-zinc-700"
+                  >
+                    <GearIcon size={15} aria-hidden /> Settings
+                  </Link>
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-[var(--line)] py-4" aria-label="Profile stats">
+                  <span className="text-[15px] font-bold">
+                    Posts <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">{posts.length}</span>
+                  </span>
+                  <span className="text-[15px] font-bold">
+                    Network{" "}
+                    <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">{connections.length}</span>
+                  </span>
+                  <span className="text-[15px] font-bold">
+                    Groups <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">{groups.length}</span>
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="Profile sections">
+              {(
+                [
+                  ["posts", `Posts`, posts.length],
+                  ["apps", "Apps", apps.length],
+                  ["books", "Books", books.length],
+                ] as const
+              ).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === value}
+                  onClick={() => setTab(value)}
+                  className={`rounded-full px-4 py-2 text-[13px] font-bold transition ${
+                    tab === value ? "bg-white text-zinc-950" : "bg-[var(--surface-3)] text-zinc-200 hover:bg-zinc-700"
+                  }`}
+                >
+                  {label} <span className="ml-1 opacity-70">{count}</span>
+                </button>
+              ))}
+            </div>
+
+            {tab === "posts" ? (
+              <div id="profile-panel-posts" role="tabpanel" aria-labelledby="profile-tab-posts" className="mt-5 flex flex-col gap-5">
+                {mappedPosts.length === 0 ? (
+                  <section className="card p-8 text-center">
+                    <h2 className="text-lg font-bold">No posts yet</h2>
+                    <p className="mt-1 text-sm text-[var(--silver)]">Share something from the Home feed.</p>
+                    <Link href="/home" className="mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-zinc-950">
+                      Go to Home
+                    </Link>
+                  </section>
+                ) : (
+                  mappedPosts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      showToast={showToast}
+                      onOpenProfile={() => onNavigate("profile")}
+                      onLike={async (item, liked) => {
+                        const result = await toggleHomePostLike(item.id, liked);
+                        if (!result.ok) showToast(result.error ?? "Could not update that like.");
                       }}
-                      className="spin-hover flex w-full items-center justify-center gap-3 rounded-[20px] border border-dashed border-[var(--line-strong)] bg-black/30 px-5 py-5 text-[15px] font-bold transition hover:border-zinc-300"
-                    >
-                      <OctIcon size={40}>
-                        <Plus size={19} aria-hidden="true" />
-                      </OctIcon>{" "}
-                      Upload an app
-                    </button>
-                    {myApps.length === 0 ? (
-                      <p className="py-8 text-center text-[14px] text-[var(--silver)]">
-                        No apps uploaded yet. Upload your first app to the
-                        community shelf.
-                      </p>
-                    ) : (
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        {myApps.map((app) => (
-                          <button
-                            key={app.id}
-                            type="button"
-                            onClick={() => onOpenApp?.(app)}
-                            className="card p-4 text-left"
-                          >
-                            <p className="font-bold">{app.name}</p>
-                            <p className="mt-1 text-[13px] text-[var(--muted)]">
-                              <LinkifiedText text={app.desc} />
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-
-                {tab === "books" ? (
-                  <div
-                    id="profile-panel-books"
-                    role="tabpanel"
-                    aria-labelledby="profile-tab-books"
-                    className="mt-5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        showToast("Book uploads are not available yet")
-                      }
-                      className="spin-hover flex w-full items-center justify-center gap-3 rounded-[20px] border border-dashed border-[var(--line-strong)] bg-black/30 px-5 py-5 text-[15px] font-bold transition hover:border-zinc-300"
-                    >
-                      <OctIcon size={40}>
-                        <Plus size={19} aria-hidden="true" />
-                      </OctIcon>{" "}
-                      Upload a book to Ebooku
-                    </button>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      {myBooks.map((book) => (
-                        <article key={book.id} className="card p-3">
-                          <div
-                            className="flex h-36 flex-col justify-between rounded-2xl p-3"
-                            style={{ background: book.cover }}
-                          >
-                            <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-                              Ebooku
-                            </span>
-                            <span className="text-[16px] font-bold leading-tight">
-                              {book.title}
-                            </span>
-                          </div>
-                          <div className="mt-3 flex items-center gap-1 text-[13px] font-semibold">
-                            <Star
-                              size={14}
-                              className="fill-white text-white"
-                              aria-hidden="true"
-                            />{" "}
-                            {book.rating.toFixed(1)}
-                            <span className="ml-auto font-bold">
-                              {book.price}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onOpenBook?.(book)}
-                            className="mt-2.5 w-full rounded-full bg-[var(--surface-3)] py-2 text-[13px] font-bold transition hover:bg-zinc-700"
-                          >
-                            Summary
-                          </button>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <SuggestedNetworkCard
-                  className="mt-5"
-                  people={suggested}
-                  networked={networked}
-                  onToggleNetwork={toggleNetwork}
-                  onOpenMember={openMember}
-                  onMessagePerson={onMessagePerson}
-                />
-              </>
-            ) : mp && member ? (
-              <MemberProfileView
-                member={member}
-                profile={mp}
-                networked={networked.has(member.id)}
-                tab={tab}
-                onTabChange={setTab}
-                onToggleNetwork={toggleNetwork}
-                onMessagePerson={onMessagePerson}
-                onBack={() => {
-                  setMember(null);
-                  setTab("posts");
-                }}
-                showToast={showToast}
-                onOpenProfile={onOpenProfile}
-              />
+                      onReply={async (item, body) => {
+                        const result = await replyToHomePost(item.id, body);
+                        if (!result.ok) {
+                          showToast(result.error ?? "Could not post that reply.");
+                          return false;
+                        }
+                        showToast("Reply posted");
+                        return true;
+                      }}
+                      onDelete={async (item) => {
+                        const { deleteHomePost } = await import("@/lib/actions/home-posts");
+                        const result = await deleteHomePost(item.id);
+                        if (!result.ok) {
+                          showToast(result.error ?? "Could not delete that post.");
+                          return;
+                        }
+                        setPosts((previous) => previous.filter((entry) => entry.id !== item.id));
+                        showToast("Post deleted");
+                      }}
+                      onRefresh={() => router.refresh()}
+                    />
+                  ))
+                )}
+              </div>
             ) : null}
 
-            {/* Right-rail sections stack below the profile below xl. */}
-            <div className="mt-5 flex flex-col gap-5 xl:hidden">
-              {rightRail(member !== null)}
-            </div>
+            {tab === "apps" ? (
+              <div id="profile-panel-apps" role="tabpanel" aria-labelledby="profile-tab-apps" className="mt-5">
+                {apps.length === 0 ? (
+                  <section className="card p-8 text-center">
+                    <h2 className="text-lg font-bold">No apps yet</h2>
+                    <p className="mt-1 text-sm text-[var(--silver)]">Upload your first app from the Apps page.</p>
+                    <Link href="/apps/publish" className="mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-zinc-950">
+                      Upload an app
+                    </Link>
+                  </section>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {apps.map((app) => (
+                      <Link key={app.id} href="/apps" className="card p-4 text-left transition hover:border-[var(--line-strong)]">
+                        <div className="flex items-center gap-2">
+                          <LayoutGrid size={15} aria-hidden />
+                          <p className="font-bold">{app.title}</p>
+                        </div>
+                        <p className="mt-1 text-[13px] text-[var(--muted)]">
+                          <LinkifiedText text={app.tagline || app.description || "App"} />
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {tab === "books" ? (
+              <div id="profile-panel-books" role="tabpanel" aria-labelledby="profile-tab-books" className="mt-5">
+                {books.length === 0 ? (
+                  <section className="card p-8 text-center">
+                    <h2 className="text-lg font-bold">No books yet</h2>
+                    <p className="mt-1 text-sm text-[var(--silver)]">Published books will appear here.</p>
+                    <Link href="/ebooku" className="mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-zinc-950">
+                      Open Ebooku
+                    </Link>
+                  </section>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {books.map((book) => (
+                      <Link key={book.id} href="/ebooku" className="card overflow-hidden p-3">
+                        {book.cover_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={book.cover_url} alt={book.title} className="h-36 w-full rounded-2xl object-cover" />
+                        ) : (
+                          <div className="flex h-36 flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2a2a30] to-[#0c0c0e] p-3">
+                            <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">Ebooku</span>
+                            <span className="text-[16px] font-bold leading-tight">{book.title}</span>
+                          </div>
+                        )}
+                        <p className="mt-2 truncate text-[14px] font-bold">{book.title}</p>
+                        <div className="mt-1 flex items-center gap-1 text-[12px] font-semibold text-[var(--silver)]">
+                          <Star size={13} className="fill-white text-white" aria-hidden />
+                          {book.rating_avg != null ? book.rating_avg.toFixed(1) : "New"}
+                          <span className="ml-auto font-bold">
+                            {book.price_cents === 0 ? "Free" : `$${(book.price_cents / 100).toFixed(2)}`}
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            <section className="card mt-5 p-5" aria-label="Your groups">
+              <h2 className="text-[15px] font-bold tracking-tight">Groups</h2>
+              {groups.length === 0 ? (
+                <p className="mt-2 text-[13px] text-[var(--silver)]">You are not in any groups yet.</p>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {groups.map((group) => (
+                    <li key={group.slug}>
+                      <Link href={`/groups/${group.slug}`} className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100 hover:underline">
+                        <Users size={14} aria-hidden /> {group.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card mt-5 p-5" aria-label="People on De'System">
+              <h2 className="text-[15px] font-bold tracking-tight">People</h2>
+              {suggestions.length === 0 && connections.length === 0 ? (
+                <p className="mt-2 text-[13px] text-[var(--silver)]">No other members yet.</p>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-3">
+                  {[...connections, ...suggestions].slice(0, 8).map((person) => (
+                    <li key={person.id} className="flex items-center gap-2.5">
+                      <Avatar src={person.avatarUrl} name={person.name} size={34} />
+                      <Link href={`/@${person.username}`} className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-zinc-100">{person.name}</span>
+                        <span className="block truncate text-[11px] text-[var(--muted)]">@{person.username}</span>
+                      </Link>
+                      <Link href={`/messages?dm=${encodeURIComponent(person.username)}`} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-3)] text-zinc-100 hover:bg-zinc-700" aria-label={`Message ${person.name}`}>
+                        <MessageCircle size={14} aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </main>
 
           <aside
@@ -689,7 +519,28 @@ export function ProfilePage(props: ProfilePageProps) {
               expanded ? "xl:w-[308px]" : "xl:w-[336px]"
             }`}
           >
-            <div className="flex flex-col gap-5">{rightRail(true)}</div>
+            <div className="flex flex-col gap-4">
+              <section className="card p-5" aria-label="Your web">
+                <h2 className="text-[17px] font-bold tracking-tight">Your web</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
+                  {connections.length} networked with you. Signals you pass travel the whole web.
+                </p>
+                <Link href="/findem" className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-white py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200">
+                  See your network
+                </Link>
+              </section>
+              <section className="card p-5" aria-label="About">
+                <h2 className="text-[15px] font-bold tracking-tight">Account</h2>
+                <p className="mt-2 truncate text-[13px] text-[var(--silver)]">{viewer.email ?? "No email"}</p>
+                <p className="truncate text-[13px] text-[var(--muted)]">{viewer.handle}</p>
+                {viewer.goals ? (
+                  <>
+                    <h3 className="mt-4 text-[13px] font-bold text-[var(--silver)]">Goals</h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">{viewer.goals}</p>
+                  </>
+                ) : null}
+              </section>
+            </div>
           </aside>
         </div>
       </div>
@@ -698,37 +549,45 @@ export function ProfilePage(props: ProfilePageProps) {
         open={drawer}
         onClose={() => setDrawer(false)}
         active="profile"
-        badges={sidebarBadges}
-        onNavigate={handleNavigate}
-        onOpenSheet={openSheet}
+        badges={badges}
+        ownAvatar={viewer.avatarUrl}
+        ownName={viewer.name}
+        onNavigate={(section) => {
+          setDrawer(false);
+          onNavigate(section);
+        }}
+        onOpenSheet={(kind: ProfileSheetKind) => {
+          setDrawer(false);
+          if (kind === "signout") onSignOut();
+          else if (kind === "uploadApp") onNavigate("apps");
+        }}
       />
 
       {sheet === "editProfile" ? (
         <EditProfileSheet
-          initial={profile}
+          initial={ownProfile}
           onClose={() => setSheet(null)}
-          onSave={(next) => {
-            setProfile(next);
-            setSheet(null);
-            showToast("Profile updated");
-          }}
+          onSave={saveProfile}
         />
       ) : null}
 
-      {sheet === "network" ? (
-        <NetworkSheet
-          networked={networked}
-          onToggleNetwork={toggleNetwork}
-          onClose={() => setSheet(null)}
-        />
+      {sheet === "signout" ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div role="dialog" aria-modal="true" aria-label="Sign out" className="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface-2)] p-6">
+            <h2 className="text-lg font-bold">Sign out?</h2>
+            <p className="mt-2 text-sm text-[var(--silver)]">You will need to sign in again to access your account.</p>
+            <div className="mt-5 flex gap-2">
+              <button type="button" onClick={() => setSheet(null)} className="flex-1 rounded-full bg-[var(--surface-3)] py-2.5 text-sm font-bold">Cancel</button>
+              <button type="button" onClick={() => { setSheet(null); onSignOut(); }} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white py-2.5 text-sm font-bold text-zinc-950">
+                <LogOut size={15} aria-hidden /> Sign out
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {toast ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="toast-in fixed bottom-6 left-1/2 z-[90] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-white px-5 py-3 text-center text-[14px] font-bold text-zinc-950 shadow-2xl"
-        >
+        <div role="status" aria-live="polite" className="toast-in fixed bottom-6 left-1/2 z-[90] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-white px-5 py-3 text-center text-[14px] font-bold text-zinc-950 shadow-2xl">
           {toast}
         </div>
       ) : null}

@@ -808,19 +808,46 @@ export async function directMessageCandidates(): Promise<DirectPeer[]> {
   const ids = ((data ?? []) as { a: string; b: string }[]).map((row) =>
     row.a === user.id ? row.b : row.a
   );
-  if (ids.length === 0) return [];
 
-  const { data: profiles } = await sb
-    .from("profiles")
-    .select("id, display_name, username, avatar_url")
-    .in("id", ids.slice(0, 200));
+  const [{ data: connectedProfiles }, { data: allProfiles }] = await Promise.all([
+    ids.length > 0
+      ? sb
+          .from("profiles")
+          .select("id, display_name, username, avatar_url")
+          .in("id", ids.slice(0, 200))
+      : Promise.resolve({ data: [] as unknown[] }),
+    sb
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .neq("id", user.id)
+      .not("username", "is", null)
+      .order("display_name", { ascending: true })
+      .limit(200),
+  ]);
 
-  const rows = (profiles ?? []) as {
+  const byId = new Map<string, {
     id: string;
     display_name: string | null;
     username: string | null;
     avatar_url: string | null;
-  }[];
+  }>();
+  for (const row of [
+    ...((connectedProfiles ?? []) as {
+      id: string;
+      display_name: string | null;
+      username: string | null;
+      avatar_url: string | null;
+    }[]),
+    ...((allProfiles ?? []) as {
+      id: string;
+      display_name: string | null;
+      username: string | null;
+      avatar_url: string | null;
+    }[]),
+  ]) {
+    byId.set(row.id, row);
+  }
+  const rows = Array.from(byId.values());
 
   const peers = await Promise.all(
     rows.map(async (row): Promise<DirectPeer | null> => {

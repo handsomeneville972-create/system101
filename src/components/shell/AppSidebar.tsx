@@ -25,10 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import {
-  MESSAGES_LOGO,
-  MESSAGES_OWN_AVATAR,
-} from "@/lib/messages-reference";
+import { MESSAGES_LOGO } from "@/lib/messages-reference";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -43,6 +40,8 @@ import {
 type SidebarProps = {
   profileHref: string;
   userId?: string;
+  avatarUrl?: string | null;
+  userName?: string;
   unreadMessages: number;
   unreadNotifications: number;
   signedIn: boolean;
@@ -290,6 +289,8 @@ function SidebarSignOutRow({
 export function AppSidebar({
   profileHref,
   userId,
+  avatarUrl,
+  userName,
   unreadMessages,
   unreadNotifications,
   signedIn,
@@ -513,15 +514,15 @@ export function AppSidebar({
                     icon={null}
                     expandedIcon={
                       <OctAvatar
-                        src={MESSAGES_OWN_AVATAR}
-                        name="Profile"
+                        src={avatarUrl ?? undefined}
+                        name={userName || "Profile"}
                         size={34}
                       />
                     }
                     collapsedIcon={
                       <OctAvatar
-                        src={MESSAGES_OWN_AVATAR}
-                        name="Profile"
+                        src={avatarUrl ?? undefined}
+                        name={userName || "Profile"}
                         size={46}
                       />
                     }

@@ -5,7 +5,6 @@
  */
 
 export const SETTINGS_LOGO = "/messages/logo.jpg";
-export const SETTINGS_OWN_AVATAR = "/messages/own-avatar.webp";
 
 export type SettingsViewName =
   | "home"
@@ -39,29 +38,7 @@ export type Group = {
   blurb: string;
 };
 
-export const groups: Group[] = [
-  {
-    id: "g1",
-    name: "Coding Circle KE",
-    members: "12.4k members",
-    online: 318,
-    blurb: "Daily code reviews and weekend builds.",
-  },
-  {
-    id: "g2",
-    name: "Design Arena",
-    members: "8.1k members",
-    online: 204,
-    blurb: "Teardowns, type clinics, portfolio nights.",
-  },
-  {
-    id: "g3",
-    name: "Founders Web",
-    members: "5.6k members",
-    online: 129,
-    blurb: "Office hours and honest numbers.",
-  },
-];
+export const groups: Group[] = [];
 
 export const CATEGORIES = [
   "Account",
@@ -105,13 +82,13 @@ export const DEFAULT_NOTIFICATION_TOPICS: [string, string][] = [
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
-  displayName: "Captain Levi",
-  username: "captainlevi",
-  email: "captain@desystem.network",
-  phone: "+254 700 000 000",
+  displayName: "",
+  username: "",
+  email: "",
+  phone: "",
   accountCategory: "Builder",
   category: "Builder",
-  bio: "Building De'System in the open — signals, networks, and small systems that ship.",
+  bio: "",
   showNetworkingCount: true,
   showOnlineWeb: true,
   profileVisibility: "Public",
@@ -145,7 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pinnedSignalAlerts: true,
   whoCanAttach: "Everyone",
   slowMode: "Off",
-  suggyDefaultGroup: "Coding Circle KE",
+  suggyDefaultGroup: "",
   suggyDuration: "48h",
   voteVisibility: "Group only",
   commentsOnMySuggy: true,
@@ -155,7 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shelfGroups: true,
   showTrending: true,
   showSuggested: true,
-  interests: ["Open Source", "Typography", "Founders"],
+  interests: [],
   activeFirstSorting: true,
   locationSuggestions: false,
   authorStorefront: true,
@@ -164,7 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   libraryVisibility: "Public",
   appUpdateNotifications: true,
   installPermissions: "Ask first",
-  developerName: "Captain Levi",
+  developerName: "",
   imageQuality: "High",
   autoCompress: true,
   attachPdf: true,
@@ -188,6 +165,6 @@ export function createDefaultSettings(): Settings {
   };
 }
 
-export const DEFAULT_BLOCKED_ACCOUNTS = ["@signal_spam"];
-export const DEFAULT_MUTED_ACCOUNTS = ["@loud_signals"];
-export const DEFAULT_SESSIONS = ["This device · Nairobi", "Chrome · Nairobi"];
+export const DEFAULT_BLOCKED_ACCOUNTS: string[] = [];
+export const DEFAULT_MUTED_ACCOUNTS: string[] = [];
+export const DEFAULT_SESSIONS = ["This device"];

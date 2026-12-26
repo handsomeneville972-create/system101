@@ -7,9 +7,13 @@ import type { SettingsViewName } from "./settingsData";
 export function SettingsRoute({
   myAppsCount = 0,
   userId,
+  viewer,
+  badges,
 }: {
   myAppsCount?: number;
   userId?: string;
+  viewer?: React.ComponentProps<typeof SettingsPage>["viewer"];
+  badges?: React.ComponentProps<typeof SettingsPage>["badges"];
 }) {
   const router = useRouter();
 
@@ -35,6 +39,8 @@ export function SettingsRoute({
       onNavigate={navigate}
       myAppsCount={myAppsCount}
       userId={userId}
+      viewer={viewer}
+      badges={badges}
     />
   );
 }

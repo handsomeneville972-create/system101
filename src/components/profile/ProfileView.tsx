@@ -144,7 +144,7 @@ export function ProfileView({
   return (
     <div className="mx-auto w-full max-w-3xl px-2 py-4 sm:px-4 sm:py-6">
       <section className="relative">
-        <ProfileBanner />
+        <ProfileBanner imageUrl={profile.banner_url} />
 
         <div className="relative z-10 px-2 pb-2 sm:px-4">
           <div className="-mt-12 flex items-end gap-3 sm:-mt-14">

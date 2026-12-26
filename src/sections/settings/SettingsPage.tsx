@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { updateOwnProfile } from "@/lib/actions/profile";
+import { signOut } from "@/lib/actions/auth";
+import { ProfileMediaInput, useProfileMedia } from "@/components/profile/profile-media";
 import { Sheet } from "@/components/ui/sheet";
 import {
   omitSeenSections,
@@ -13,7 +17,6 @@ import {
   LegalSheet,
 } from "./SettingsSheets";
 import {
-  DEFAULT_BADGES as SETTINGS_SIDEBAR_BADGES,
   SettingsDesktopSidebar,
   SettingsMobileDrawer,
 } from "./SettingsSidebar";
@@ -22,7 +25,6 @@ import {
   DEFAULT_MUTED_ACCOUNTS,
   DEFAULT_SESSIONS,
   SETTINGS_LOGO,
-  SETTINGS_OWN_AVATAR,
   createDefaultSettings,
   type LegalKind,
   type Settings,
@@ -53,6 +55,17 @@ export type SettingsPageProps = {
   storageKey?: string;
   /** Signed-in member id for per-user sidebar badge state. */
   userId?: string;
+  viewer?: {
+    id: string;
+    email: string | null;
+    name: string;
+    username: string;
+    handle: string;
+    avatarUrl: string | null;
+    bannerUrl: string | null;
+    bio: string;
+    category: string;
+  };
 };
 
 const LEGAL_KINDS: LegalKind[] = [
@@ -65,7 +78,7 @@ const LEGAL_KINDS: LegalKind[] = [
 
 export default function SettingsPage({
   logoUrl = SETTINGS_LOGO,
-  ownAvatar = SETTINGS_OWN_AVATAR,
+  ownAvatar,
   onNavigate,
   badges,
   myAppsCount = 0,
@@ -73,12 +86,12 @@ export default function SettingsPage({
   onPersistSettings,
   storageKey = "ds.settings.reference.v1",
   userId,
+  viewer,
 }: SettingsPageProps) {
+  const router = useRouter();
+  const displayAvatar = ownAvatar ?? viewer?.avatarUrl ?? null;
   const seenSections = useSeenSidebarSections(userId);
-  const sidebarBadges = omitSeenSections(
-    badges ?? SETTINGS_SIDEBAR_BADGES,
-    seenSections,
-  );
+  const sidebarBadges = omitSeenSections(badges ?? {}, seenSections);
   const [expanded, setExpanded] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -86,9 +99,21 @@ export default function SettingsPage({
   const [settingsCategory, setSettingsCategory] = useState(
     focusCategory ?? "Account"
   );
-  const [settings, setSettings] = useState<Settings>(() =>
-    createDefaultSettings()
-  );
+  const [settings, setSettings] = useState<Settings>(() => {
+    const base = createDefaultSettings();
+    if (!viewer) return base;
+    return {
+      ...base,
+      displayName: viewer.name,
+      username: viewer.username,
+      email: viewer.email ?? "",
+      phone: "",
+      accountCategory: viewer.category,
+      category: viewer.category,
+      bio: viewer.bio,
+      developerName: viewer.name,
+    };
+  });
   const [signedOut, setSignedOut] = useState(false);
   const [blockedList, setBlockedList] = useState<string[]>(() => [
     ...DEFAULT_BLOCKED_ACCOUNTS,
@@ -108,6 +133,8 @@ export default function SettingsPage({
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
+  const avatarMedia = useProfileMedia("avatar", showToast);
+  const bannerMedia = useProfileMedia("banner", showToast);
 
   useEffect(() => {
     return () => {
@@ -144,6 +171,16 @@ export default function SettingsPage({
                 ...(createDefaultSettings().interests as string[]),
               ];
             }
+            if (viewer) {
+              merged.displayName = viewer.name;
+              merged.username = viewer.username;
+              merged.email = viewer.email ?? "";
+              merged.phone = "";
+              merged.accountCategory = viewer.category;
+              merged.category = viewer.category;
+              merged.bio = viewer.bio;
+              merged.developerName = viewer.name;
+            }
             settingsRef.current = merged;
             setSettings(merged);
             setExpanded(merged.sidebarDefault === "expanded");
@@ -171,7 +208,7 @@ export default function SettingsPage({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [storageKey]);
+  }, [storageKey, viewer]);
 
   // Live display settings: reduce motion, hover spin, high contrast, text size.
   useEffect(() => {
@@ -296,10 +333,7 @@ export default function SettingsPage({
     setSheet("signout");
   };
 
-  const myHandle = `@${String(settings.username || "captainlevi").replace(
-    /^@/,
-    ""
-  )}`;
+  const myHandle = `@${String(settings.username || viewer?.username || "").replace(/^@/, "")}`;
 
   const toastNode = toast ? (
     <div
@@ -397,7 +431,8 @@ export default function SettingsPage({
           onToggleExpanded={() => setExpanded((value) => !value)}
           badges={sidebarBadges}
           logoUrl={logoUrl}
-          ownAvatar={ownAvatar}
+          ownAvatar={displayAvatar}
+          ownName={viewer?.name}
           onNavigate={navigate}
           onSettingsClick={() => setSettingsCategory("Account")}
           onSignOut={openSignOut}
@@ -412,6 +447,8 @@ export default function SettingsPage({
           onLegal={openLegal}
           onGoApps={() => navigate("apps")}
           onEditProfile={() => setSheet("editProfile")}
+          onChangeAvatar={avatarMedia.openPicker}
+          onChangeBanner={bannerMedia.openPicker}
           myAppsCount={myAppsCount}
           activeCategory={settingsCategory}
           onCategoryChange={setSettingsCategory}
@@ -429,7 +466,8 @@ export default function SettingsPage({
         onClose={() => setDrawer(false)}
         badges={sidebarBadges}
         logoUrl={logoUrl}
-        ownAvatar={ownAvatar}
+        ownAvatar={displayAvatar}
+        ownName={viewer?.name}
         onNavigate={navigate}
         onSettingsClick={() => setSettingsCategory("Account")}
         onSignOut={openSignOut}
@@ -475,8 +513,7 @@ export default function SettingsPage({
               type="button"
               onClick={() => {
                 setSheet(null);
-                setSignedOut(true);
-                showToast("Signed out");
+                void signOut();
               }}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
             >
@@ -490,14 +527,27 @@ export default function SettingsPage({
         <EditProfileSheet
           settings={settings}
           onClose={() => setSheet(null)}
-          showToast={showToast}
-          onSave={(patch) => {
-            updateSettings(patch);
+          onChangeAvatar={avatarMedia.openPicker}
+          onChangeBanner={bannerMedia.openPicker}
+          onSave={async (patch) => {
+            const result = await updateOwnProfile({
+              displayName: String(patch.displayName ?? settings.displayName ?? ""),
+              username: String(patch.username ?? settings.username ?? "").replace(/^@+/, ""),
+              category: String(patch.category ?? settings.category ?? ""),
+              bio: String(patch.bio ?? settings.bio ?? ""),
+            });
+            if (result.error) return result.error;
+            updateSettings(patch, true, true);
+            showToast("Profile updated");
+            router.refresh();
             setSheet(null);
+            return null;
           }}
         />
       ) : null}
 
+      <ProfileMediaInput kind="avatar" inputRef={avatarMedia.inputRef} onChange={avatarMedia.handleInput} />
+      <ProfileMediaInput kind="banner" inputRef={bannerMedia.inputRef} onChange={bannerMedia.handleInput} />
       {toastNode}
     </div>
   );

@@ -30,6 +30,8 @@ export function SettingsView({
   onLegal,
   onGoApps,
   onEditProfile,
+  onChangeAvatar,
+  onChangeBanner,
   myAppsCount,
   activeCategory,
   onCategoryChange,
@@ -47,6 +49,8 @@ export function SettingsView({
   onLegal: (kind: LegalKind) => void;
   onGoApps: () => void;
   onEditProfile: () => void;
+  onChangeAvatar?: () => void;
+  onChangeBanner?: () => void;
   myAppsCount: number;
   activeCategory: string;
   onCategoryChange: (category: string) => void;
@@ -90,7 +94,9 @@ export function SettingsView({
         onLegal(control.action);
         break;
       case "photo":
-        showToast("Photo uploads are not available yet");
+        if (control.id === "profilePicture") onChangeAvatar?.();
+        else if (control.id === "banner") onChangeBanner?.();
+        else showToast("Photo uploads are not available yet");
         break;
       case "editProfile":
         onEditProfile();

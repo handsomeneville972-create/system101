@@ -90,34 +90,48 @@ export function EditProfileSheet({
   settings,
   onClose,
   onSave,
-  showToast,
+  onChangeAvatar,
+  onChangeBanner,
 }: {
   settings: Settings;
   onClose: () => void;
-  onSave: (patch: Record<string, SettingValue>) => void;
-  showToast: (message: string) => void;
+  onSave: (patch: Record<string, SettingValue>) => Promise<string | null | void> | string | null | void;
+  onChangeAvatar?: () => void;
+  onChangeBanner?: () => void;
 }) {
   const [name, setName] = useState(String(settings.displayName ?? ""));
   const [handle, setHandle] = useState(String(settings.username ?? ""));
   const [category, setCategory] = useState(String(settings.category ?? "Builder"));
   const [bio, setBio] = useState(String(settings.bio ?? ""));
   const [errors, setErrors] = useState<{ name?: string; handle?: string }>({});
+  const [pending, setPending] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const field =
     "w-full rounded-2xl border border-[var(--line)] bg-black/30 px-4 py-3 text-[15px] outline-none transition focus:border-[var(--line-strong)]";
 
-  const save = () => {
+  const save = async () => {
+    if (pending) return;
     const nextErrors: { name?: string; handle?: string } = {};
     if (!name.trim()) nextErrors.name = "Your name cannot be empty.";
     if (!handle.trim()) nextErrors.handle = "Your handle cannot be empty.";
     setErrors(nextErrors);
     if (nextErrors.name || nextErrors.handle) return;
-    onSave({
-      displayName: name.trim(),
-      username: handle.trim().replace(/^@/, ""),
-      category,
-      accountCategory: category,
-      bio: bio.trim(),
-    });
+    setPending(true);
+    setSaveError(null);
+    try {
+      const result = await onSave({
+        displayName: name.trim(),
+        username: handle.trim().replace(/^@/, ""),
+        category,
+        accountCategory: category,
+        bio: bio.trim(),
+      });
+      if (typeof result === "string" && result) setSaveError(result);
+    } catch {
+      setSaveError("Could not save your profile.");
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -132,7 +146,7 @@ export function EditProfileSheet({
           <button
             key={label}
             type="button"
-            onClick={() => showToast("Photo uploads are not available yet")}
+            onClick={() => label === "Change profile picture" ? onChangeAvatar?.() : onChangeBanner?.()}
             className="flex w-full items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-left transition hover:bg-[var(--surface-3)]"
           >
             <span className="spin-hover inline-flex">
@@ -221,6 +235,12 @@ export function EditProfileSheet({
           />
         </label>
 
+        {saveError ? (
+          <p className="text-[13px] font-semibold text-red-300" role="alert">
+            {saveError}
+          </p>
+        ) : null}
+
         <div className="flex gap-2.5 pt-1">
           <button
             type="button"
@@ -231,10 +251,11 @@ export function EditProfileSheet({
           </button>
           <button
             type="button"
-            onClick={save}
-            className="flex-1 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+            onClick={() => void save()}
+            disabled={pending}
+            className="flex-1 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
           >
-            Save
+            {pending ? "Saving?" : "Save"}
           </button>
         </div>
       </div>

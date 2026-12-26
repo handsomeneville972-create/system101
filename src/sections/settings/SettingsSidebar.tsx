@@ -22,7 +22,6 @@ import { OctIcon } from "@/components/shell/oct-icon";
 import { Honeycomb } from "@/components/ui/honeycomb";
 import {
   SETTINGS_LOGO,
-  SETTINGS_OWN_AVATAR,
   type LegalKind,
   type SettingsViewName,
 } from "./settingsData";
@@ -63,25 +62,30 @@ function BulbIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-export const DEFAULT_BADGES: Badges = { messages: 3, group: 10, notifications: 7 };
+export const DEFAULT_BADGES: Badges = {};
 
-function buildNav(ownAvatar: string): NavEntry[] {
+function initialsOf(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "U";
+}
+
+function buildNav(ownAvatar: string | null | undefined, ownName = "Member"): NavEntry[] {
   return [
     { view: "home", label: "Home", icon: (size) => <House size={size} /> },
     {
       view: "profile",
       label: "Profile",
-      icon: (size) => (
-        // Local reference asset; not a fit for next/image.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={ownAvatar}
-          alt=""
-          draggable={false}
-          className="oct rail-avatar object-cover"
-          style={{ width: size > 19 ? 38 : 22, height: size > 19 ? 38 : 22 }}
-        />
-      ),
+      icon: (size) => {
+        const px = size > 19 ? 38 : 22;
+        return ownAvatar ? (
+          // Signed Supabase URLs are short-lived, so next/image is not a fit.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={ownAvatar} alt={ownName} draggable={false} className="oct rail-avatar object-cover" style={{ width: px, height: px }} />
+        ) : (
+          <span aria-label={ownName} className="oct rail-avatar flex items-center justify-center bg-[#1e1e22] font-extrabold text-white" style={{ width: px, height: px, fontSize: Math.max(9, px * 0.34) }}>
+            {initialsOf(ownName)}
+          </span>
+        );
+      },
     },
     {
       view: "findem",
@@ -128,6 +132,7 @@ function SidebarNavList({
   withNames,
   badges,
   ownAvatar,
+  ownName,
   onNavigate,
   onRequestCloseMenus,
   onShowTip,
@@ -135,7 +140,8 @@ function SidebarNavList({
 }: {
   withNames: boolean;
   badges: Badges;
-  ownAvatar: string;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onRequestCloseMenus?: () => void;
   onShowTip?: (
@@ -143,7 +149,7 @@ function SidebarNavList({
   ) => (event: SyntheticEvent<HTMLButtonElement>) => void;
   onHideTip?: () => void;
 }) {
-  const nav = buildNav(ownAvatar);
+  const nav = buildNav(ownAvatar, ownName);
   return (
     <nav
       aria-label="De'System projects"
@@ -340,7 +346,8 @@ export function SettingsDesktopSidebar({
   onToggleExpanded,
   badges = DEFAULT_BADGES,
   logoUrl = SETTINGS_LOGO,
-  ownAvatar = SETTINGS_OWN_AVATAR,
+  ownAvatar = null,
+  ownName,
   onNavigate,
   onSettingsClick,
   onSignOut,
@@ -352,7 +359,8 @@ export function SettingsDesktopSidebar({
   onToggleExpanded: () => void;
   badges?: Badges;
   logoUrl?: string;
-  ownAvatar?: string;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onSettingsClick: () => void;
   onSignOut: () => void;
@@ -436,6 +444,7 @@ export function SettingsDesktopSidebar({
             withNames={withNames}
             badges={badges}
             ownAvatar={ownAvatar}
+            ownName={ownName}
             onNavigate={onNavigate}
             onRequestCloseMenus={onRequestCloseMenus}
             onShowTip={showRailTip}
@@ -478,7 +487,8 @@ export function SettingsMobileDrawer({
   onClose,
   badges = DEFAULT_BADGES,
   logoUrl = SETTINGS_LOGO,
-  ownAvatar = SETTINGS_OWN_AVATAR,
+  ownAvatar = null,
+  ownName,
   onNavigate,
   onSettingsClick,
   onSignOut,
@@ -488,7 +498,8 @@ export function SettingsMobileDrawer({
   onClose: () => void;
   badges?: Badges;
   logoUrl?: string;
-  ownAvatar?: string;
+  ownAvatar?: string | null;
+  ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onSettingsClick: () => void;
   onSignOut: () => void;
@@ -541,6 +552,7 @@ export function SettingsMobileDrawer({
               withNames
               badges={badges}
               ownAvatar={ownAvatar}
+              ownName={ownName}
               onNavigate={onNavigate}
               onRequestCloseMenus={onClose}
             />

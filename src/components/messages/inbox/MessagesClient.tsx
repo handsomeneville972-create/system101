@@ -31,17 +31,9 @@ import type {
 import type { GiphyMedia } from "@/lib/giphy-types";
 import {
   clockTime,
-  isChatMsg,
-  isReferenceActiveNow,
   lastThreadMessage,
-  MESSAGES_OWN_AVATAR,
   messagePreview,
-  REFERENCE_CONVERSATIONS,
-  REFERENCE_THREADS,
-  referencePersonByUsername,
   type ChatMsg,
-  type MessagePerson,
-  type SentOverlay,
 } from "@/lib/messages-reference";
 import { profilePath } from "@/lib/urls";
 import { ConversationList } from "./ConversationList";
@@ -55,41 +47,16 @@ import type {
 import type { ConversationView, RealThreadPayload } from "./types";
 
 export type MessagesClientProps = {
-  me: { id: string; name: string };
-  initialRealThread: RealThreadPayload | null;
-  initialReferenceId?: string | null;
+  me: { id: string; name: string; avatarUrl?: string | null };
+  initialRealThreads: RealThreadPayload[];
+  initialKey?: string | null;
   candidates: DirectPeer[];
-  referencePeerIds: Record<string, string>;
   groups: { id: string; name: string; slug: string }[];
 };
 
 type OutgoingPayload = ComposerPayload & { giphy?: GiphyMedia | null };
 type CallState = { mode: "voice" | "video"; name: string; avatar: string | null; activeNow: boolean };
 type SuggyContext = { title: string; body: string };
-
-function cloneReferenceThreads(): Record<string, ChatMsg[]> {
-  const copy: Record<string, ChatMsg[]> = {};
-  for (const [id, list] of Object.entries(REFERENCE_THREADS)) {
-    copy[id] = list.map((message) => ({ ...message }));
-  }
-  return copy;
-}
-
-function mergeOverlay(
-  base: Record<string, ChatMsg[]>,
-  overlay: SentOverlay
-): Record<string, ChatMsg[]> {
-  const next: Record<string, ChatMsg[]> = { ...base };
-  for (const [contactId, extra] of Object.entries(overlay)) {
-    const existing = next[contactId] ?? [];
-    const seen = new Set(existing.map((message) => message.id));
-    const fresh = extra
-      .filter((message) => !seen.has(message.id))
-      .map((message) => ({ ...message, own: true, avatar: MESSAGES_OWN_AVATAR }));
-    if (fresh.length > 0) next[contactId] = [...existing, ...fresh];
-  }
-  return next;
-}
 
 function realKeyOf(peer: { id: string; username: string | null }): string {
   return `real:${peer.username ?? peer.id}`;
@@ -98,7 +65,8 @@ function realKeyOf(peer: { id: string; username: string | null }): string {
 function directToChatMsg(
   message: DirectMessage,
   peer: DirectPeer,
-  meId: string
+  meId: string,
+  meAvatar?: string | null,
 ): ChatMsg {
   const mine = message.senderId === meId;
   const kind: ChatMsg["kind"] = message.deletedAt
@@ -114,7 +82,7 @@ function directToChatMsg(
     id: message.id,
     own: mine,
     name: mine ? "You" : message.senderName || peer.name,
-    avatar: mine ? MESSAGES_OWN_AVATAR : message.senderAvatarUrl ?? peer.avatarUrl ?? "",
+    avatar: mine ? meAvatar ?? "" : message.senderAvatarUrl ?? peer.avatarUrl ?? "",
     text: message.deletedAt ? "Message deleted" : message.body,
     time: clockTime(message.createdAt),
     kind,
@@ -176,46 +144,25 @@ async function uploadChatAttachment(
 
 export function MessagesClient({
   me,
-  initialRealThread,
-  initialReferenceId = null,
+  initialRealThreads,
+  initialKey = null,
   candidates,
-  referencePeerIds,
   groups,
 }: MessagesClientProps) {
   const router = useRouter();
   const { collapsed } = useSidebar();
-  const [threads, setThreads] = useState<Record<string, ChatMsg[]>>(() =>
-    cloneReferenceThreads()
-  );
-  const overlayRef = useRef<SentOverlay>({});
   const [realThreads, setRealThreads] = useState<Record<string, RealThreadPayload>>(
-    () =>
-      initialRealThread
-        ? { [initialRealThread.key]: initialRealThread }
-        : {}
+    () => Object.fromEntries(initialRealThreads.map((thread) => [thread.key, thread])),
   );
   const [realPending, setRealPending] = useState<Record<string, ChatMsg[]>>({});
-  const initialKey = initialRealThread
-    ? initialRealThread.key
-    : initialReferenceId
-      ? `ref:${initialReferenceId}`
-      : null;
   const [activeKey, setActiveKey] = useState<string | null>(initialKey);
   const [mobileThread, setMobileThread] = useState(Boolean(initialKey));
   const [query, setQuery] = useState("");
-  const [readKeys, setReadKeys] = useState<Set<string>>(
-    () =>
-      new Set([
-        ...REFERENCE_CONVERSATIONS.map((person) => `ref:${person.id}`),
-        ...(initialKey?.startsWith("ref:") ? [initialKey] : []),
-      ])
-  );
   const [mutedKeys, setMutedKeys] = useState<Set<string>>(() => new Set());
   const [blockedKeys, setBlockedKeys] = useState<Set<string>>(() => new Set());
   const [archivedKeys, setArchivedKeys] = useState<Set<string>>(() => new Set());
   const [rightOpen, setRightOpen] = useState(false);
   const [startingPeerId, setStartingPeerId] = useState<string | null>(null);
-  const [dbConversationIds, setDbConversationIds] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const [call, setCall] = useState<CallState | null>(null);
@@ -241,47 +188,6 @@ export function MessagesClient({
   // Viewing Messages clears the sidebar badge for both sidebars.
   useEffect(() => {
     markSidebarSectionSeen("messages", me.id);
-  }, [me.id]);
-
-  // Load locally persisted messages sent to reference contacts.
-  useEffect(() => {
-    const load = () => {
-      try {
-        const raw = window.localStorage.getItem(`ds.messages.sent.v1:${me.id}`);
-        if (!raw) return;
-        const parsed: unknown = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object") return;
-        const overlay: SentOverlay = {};
-        for (const [contactId, list] of Object.entries(
-          parsed as Record<string, unknown>
-        )) {
-          if (!Array.isArray(list)) continue;
-          const messages = list
-            .filter(isChatMsg)
-            .filter(
-              (message) =>
-                !(
-                  message.attachmentUrl &&
-                  message.attachmentUrl.startsWith("blob:")
-                )
-            )
-            .map((message) => ({
-              ...message,
-              own: true,
-              avatar: MESSAGES_OWN_AVATAR,
-            }));
-          if (messages.length > 0) overlay[contactId] = messages;
-        }
-        overlayRef.current = overlay;
-        if (Object.keys(overlay).length > 0) {
-          setThreads((previous) => mergeOverlay(previous, overlay));
-        }
-      } catch {
-        // Ignore malformed or unavailable local storage.
-      }
-    };
-    const timer = window.setTimeout(load, 0);
-    return () => window.clearTimeout(timer);
   }, [me.id]);
 
   // Keep the Messages view locked to the viewport and above the mobile keyboard.
@@ -324,42 +230,11 @@ export function MessagesClient({
     return () => window.removeEventListener("keydown", onKey);
   }, [gifOpen, gifBusy]);
 
-  const referenceViews: ConversationView[] = REFERENCE_CONVERSATIONS.filter(
-    (person) => !archivedKeys.has(`ref:${person.id}`)
-  ).map((person) => {
-    const key = `ref:${person.id}`;
-    const list = threads[person.id] ?? [];
-    const last = lastThreadMessage(list);
-    const peerId = referencePeerIds[person.username] ?? null;
-    const unread = activeKey === key || readKeys.has(key) ? 0 : person.unread;
-    return {
-      key,
-      kind: "reference",
-      id: person.id,
-      name: person.name,
-      handle: person.handle,
-      username: person.username,
-      avatar: person.avatar,
-      note: person.note,
-      presence: person.presence,
-      activeNow: isReferenceActiveNow(person),
-      unread,
-      preview: messagePreview(last),
-      time: last?.time ?? "",
-      muted: mutedKeys.has(key),
-      blocked: blockedKeys.has(key),
-      realProfileHref: peerId ? `/@${person.username}` : null,
-      realPeerId: peerId,
-      conversationId: peerId ? dbConversationIds[peerId] ?? null : null,
-      messages: list,
-    };
-  });
-
   const realViews: ConversationView[] = Object.entries(realThreads)
     .filter(([key]) => !archivedKeys.has(key))
     .map(([key, real]) => {
       const persisted = real.messages.map((message) =>
-        directToChatMsg(message, real.peer, real.me.id)
+        directToChatMsg(message, real.peer, real.me.id, me.avatarUrl)
       );
       const messages = [...persisted, ...(realPending[key] ?? [])];
       const last = lastThreadMessage(messages);
@@ -389,7 +264,29 @@ export function MessagesClient({
       } satisfies ConversationView;
     });
 
-  const allViews = [...referenceViews, ...realViews];
+  const groupViews: ConversationView[] = groups.map((group) => ({
+    key: `group:${group.id}`,
+    kind: "group",
+    groupSlug: group.slug,
+    id: group.id,
+    name: group.name,
+    handle: "Group chat",
+    username: "",
+    avatar: null,
+    note: "Group chat",
+    presence: "hidden",
+    activeNow: false,
+    unread: 0,
+    preview: "Open group chat",
+    time: "",
+    muted: false,
+    blocked: false,
+    realProfileHref: `/groups/${group.slug}`,
+    realPeerId: null,
+    conversationId: null,
+    messages: [],
+  }));
+  const allViews = [...groupViews, ...realViews];
   const activeView = allViews.find((view) => view.key === activeKey) ?? null;
   const trimmedQuery = query.trim().toLowerCase();
   const visibleViews = allViews.filter((view) => {
@@ -407,15 +304,18 @@ export function MessagesClient({
   }, [activeRealConversationId]);
 
   const selectKey = (key: string) => {
+    const group = groupViews.find((entry) => entry.key === key);
+    if (group?.groupSlug) {
+      router.push(`/messages/${group.groupSlug}`);
+      return;
+    }
     setActiveKey(key);
     setMobileThread(true);
-    setReadKeys((previous) => new Set(previous).add(key));
     setRightOpen(false);
     setCall(null);
   };
 
-  const markRead = (key: string) => {
-    setReadKeys((previous) => new Set(previous).add(key));
+  const markRead = () => {
     showToast("Marked as read");
   };
 
@@ -469,121 +369,6 @@ export function MessagesClient({
     showToast(`Showing ${view.name}'s profile details`);
   };
 
-  const persistOverlayMessage = (contactId: string, message: ChatMsg) => {
-    const next: SentOverlay = {
-      ...overlayRef.current,
-      [contactId]: [...(overlayRef.current[contactId] ?? []), message],
-    };
-    overlayRef.current = next;
-    try {
-      window.localStorage.setItem(
-        `ds.messages.sent.v1:${me.id}`,
-        JSON.stringify(next)
-      );
-    } catch {
-      // Local overlay is best-effort; the message is still visible now.
-    }
-  };
-
-  const persistReferencePayload = async (
-    person: MessagePerson,
-    payload: OutgoingPayload
-  ) => {
-    const peerId = referencePeerIds[person.username];
-    if (!peerId) return;
-    if (!payload.text.trim() && !payload.attachment && !payload.giphy) return;
-    try {
-      let conversationId = dbConversationIds[peerId];
-      if (!conversationId) {
-        const started = await startDirectConversation(peerId);
-        if (!started.ok) return;
-        conversationId = started.conversationId;
-        setDbConversationIds((previous) => ({
-          ...previous,
-          [peerId]: conversationId as string,
-        }));
-      }
-      let uploadedPath: string | null = null;
-      try {
-        let attachmentInput: DirectAttachmentInput | null = null;
-        if (payload.attachment) {
-          const uploaded = await uploadChatAttachment(
-            conversationId,
-            me.id,
-            payload.attachment
-          );
-          uploadedPath = uploaded.path;
-          attachmentInput = uploaded.input;
-        }
-        const result = await sendDirectMessage({
-          conversationId,
-          body: payload.text.trim(),
-          giphy: payload.giphy
-            ? {
-                id: payload.giphy.id,
-                url: payload.giphy.url,
-                surface: payload.giphy.surface,
-                width: payload.giphy.width,
-                height: payload.giphy.height,
-              }
-            : null,
-          attachment: payload.giphy ? null : attachmentInput,
-        });
-        if (!result.ok) throw new Error(result.error);
-      } catch (cause) {
-        if (uploadedPath) {
-          void supabaseBrowser()
-            .storage.from("chat")
-            .remove([uploadedPath])
-            .catch(() => {});
-        }
-        console.warn("Reference message persisted locally only", cause);
-      }
-    } catch (cause) {
-      console.warn("Reference conversation could not be opened", cause);
-    }
-  };
-
-  const sendReference = (view: ConversationView, payload: OutgoingPayload) => {
-    const person =
-      REFERENCE_CONVERSATIONS.find((entry) => entry.id === view.id) ?? null;
-    if (!person) return { ok: false as const, error: "Conversation not found." };
-    const attachmentUrl = payload.giphy
-      ? payload.giphy.url
-      : payload.attachment
-        ? URL.createObjectURL(payload.attachment.file)
-        : null;
-    const kind: ChatMsg["kind"] = payload.giphy
-      ? "gif"
-      : payload.attachment
-        ? payload.attachment.kind
-        : "text";
-    const message: ChatMsg = {
-      id: `local-${newId()}`,
-      own: true,
-      name: me.name || "Captain Levi",
-      avatar: MESSAGES_OWN_AVATAR,
-      text: payload.text.trim(),
-      time: clockTime(),
-      kind,
-      attachmentUrl,
-      attachmentMime: payload.giphy
-        ? "image/gif"
-        : payload.attachment?.mime ?? null,
-      filename: payload.attachment?.filename ?? null,
-      createdAt: new Date().toISOString(),
-    };
-    setThreads((previous) => ({
-      ...previous,
-      [view.id]: [...(previous[view.id] ?? []), message],
-    }));
-    if (!message.attachmentUrl || !message.attachmentUrl.startsWith("blob:")) {
-      persistOverlayMessage(view.id, message);
-    }
-    void persistReferencePayload(person, payload);
-    return { ok: true as const };
-  };
-
   const sendReal = async (
     key: string,
     payload: OutgoingPayload
@@ -614,7 +399,7 @@ export function MessagesClient({
       id: pendingId,
       own: true,
       name: data.me.name || me.name,
-      avatar: MESSAGES_OWN_AVATAR,
+      avatar: me.avatarUrl ?? "",
       text: payload.text.trim(),
       time: clockTime(),
       kind: payload.giphy ? "gif" : payload.attachment?.kind ?? "text",
@@ -700,18 +485,13 @@ export function MessagesClient({
 
   const handleSend = async (payload: ComposerPayload): Promise<ComposerResult> => {
     if (!activeView) return { ok: false, error: "Select a profile to chat." };
-    if (activeView.kind === "reference") {
-      return sendReference(activeView, payload);
+    if (activeView.kind !== "real") {
+      return { ok: false, error: "This conversation is not available." };
     }
     return sendReal(activeView.key, payload);
   };
 
   const handleNewConversationPick = async (peer: DirectPeer) => {
-    const reference = referencePersonByUsername(peer.username);
-    if (reference) {
-      selectKey(`ref:${reference.id}`);
-      return;
-    }
     if (startingPeerId) return;
     setStartingPeerId(peer.id);
     showToast(`Opening conversation with ${peer.name}…`);
@@ -729,7 +509,7 @@ export function MessagesClient({
           key,
           conversationId: thread.conversationId,
           peer: thread.peer,
-          me: thread.me,
+          me: { ...thread.me, avatarUrl: me.avatarUrl ?? null },
           messages: thread.messages,
         },
       }));
@@ -753,10 +533,9 @@ export function MessagesClient({
     if (!activeView || gifBusy) return;
     setGifBusy(true);
     setGifError(null);
-    if (activeView.kind === "reference") {
-      sendReference(activeView, { text: "", attachment: null, giphy: media });
+    if (activeView.kind !== "real") {
       setGifBusy(false);
-      setGifOpen(false);
+      setGifError("GIFs are available in direct messages.");
       return;
     }
     const result = await sendReal(activeView.key, {

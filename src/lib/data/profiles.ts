@@ -22,6 +22,7 @@ export type PublicProfile = {
   username: string;
   avatar_path: string | null;
   avatar_url: string | null;
+  banner_url: string | null;
   interest: string | null;
   interest_label: string | null;
   bio: string | null;
@@ -47,6 +48,23 @@ export async function signedAvatar(path: string | null): Promise<string | null> 
   const urls = await cachedSignedUrls("avatars", [path]);
   return urls[path] ?? null;
 }
+
+/** Signed URL for a banner stored in the private avatars bucket. */
+export async function signedBannerUrl(path: string | null): Promise<string | null> {
+  return signedAvatar(path);
+}
+
+/**
+ * Banners live beside avatars in Storage; their path is stored in auth
+ * user_metadata.banner_url so no extra public table/column is required.
+ */
+export const signedBannerForUser = cache(async (userId: string): Promise<string | null> => {
+  const { data, error } = await supabaseAdmin().auth.admin.getUserById(userId);
+  if (error || !data.user) return null;
+  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+  const path = typeof meta.banner_url === "string" ? meta.banner_url : null;
+  return signedBannerUrl(path);
+});
 
 /**
  * Resolve a public handle to its profile. Accepts a current username, a kept
@@ -106,7 +124,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     .maybeSingle();
   if (!data) return null;
 
-  const [{ data: memberships }, ebooks, apps, avatarUrl] = await Promise.all([
+  const [{ data: memberships }, ebooks, apps, avatarUrl, bannerUrl] = await Promise.all([
     sb
       .from("group_members")
       .select("role, groups(id, slug, name, interest, active)")
@@ -114,6 +132,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     listEbooks("all", 6, id),
     appsByUploader(id, 6),
     signedAvatar(data.avatar_url ?? null),
+    signedBannerForUser(id),
   ]);
 
   const groups = ((memberships ?? []) as { groups: GroupJoin }[])
@@ -129,6 +148,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     username: (data.username as string | null) ?? "",
     avatar_path: (data.avatar_url as string | null) ?? null,
     avatar_url: avatarUrl,
+    banner_url: bannerUrl,
     interest,
     interest_label: interestLabel(interest),
     bio: (data.bio as string | null) ?? null,

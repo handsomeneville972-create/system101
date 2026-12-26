@@ -6,18 +6,14 @@ import {
   MediaUploader,
   type MediaUploaderHandle,
 } from "@/components/media/MediaUploader";
+import { Avatar } from "@/components/ui/avatar";
 import {
-  Avatar,
   BulbIcon,
   MenuShell,
   OctIcon,
   PostsIcon,
 } from "./homeShared";
-import {
-  HOME_DEFAULTS,
-  HOME_OWN_AVATAR,
-  type HomeProfileDetail,
-} from "./homeData";
+import type { HomeProfileDetail } from "./homeData";
 
 export function Composer({
   openMenu,
@@ -27,6 +23,9 @@ export function Composer({
   showToast,
   onOpenProfile,
   userId,
+  viewerAvatar,
+  viewerName,
+  viewerHandle,
 }: {
   openMenu: string | null;
   setOpenMenu: (value: string | null) => void;
@@ -40,6 +39,9 @@ export function Composer({
   onOpenProfile?: (detail: HomeProfileDetail) => void;
   /** Signed-in member id used for post-media uploads. */
   userId?: string;
+  viewerAvatar?: string | null;
+  viewerName?: string;
+  viewerHandle?: string;
 }) {
   const [text, setText] = useState("");
   const [postMode, setPostMode] = useState(false);
@@ -113,14 +115,21 @@ export function Composer({
       ) : null}
       <div className="flex items-start gap-3">
         <span className="mt-1.5 shrink-0">
-          <Avatar
-            src={HOME_OWN_AVATAR}
-            name={HOME_DEFAULTS.displayName}
-            handle={HOME_DEFAULTS.handle}
-            note={HOME_DEFAULTS.category ?? "Builder"}
-            size={44}
-            onProfile={onOpenProfile}
-          />
+          <button
+            type="button"
+            aria-label="View your profile"
+            onClick={() =>
+              onOpenProfile?.({ name: viewerName ?? "Member", handle: viewerHandle })
+            }
+            className="inline-flex rounded-full"
+          >
+            <Avatar
+              src={viewerAvatar}
+              name={viewerName ?? "Member"}
+              alt={viewerName ?? "Your profile"}
+              size={44}
+            />
+          </button>
         </span>
         <textarea
           ref={inputRef}
