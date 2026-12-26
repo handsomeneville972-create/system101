@@ -63,7 +63,7 @@ function BulbIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-const DEFAULT_BADGES: Badges = { messages: 3, group: 10, notifications: 7 };
+export const DEFAULT_BADGES: Badges = { messages: 3, group: 10, notifications: 7 };
 
 function buildNav(ownAvatar: string): NavEntry[] {
   return [

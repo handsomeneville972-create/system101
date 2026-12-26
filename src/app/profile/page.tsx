@@ -16,5 +16,5 @@ export default async function ProfileRoutePage() {
   const profile = await getProfile();
   if (!profile?.interest) redirect("/onboarding");
 
-  return <ProfileRoute />;
+  return <ProfileRoute userId={user.id} />;
 }

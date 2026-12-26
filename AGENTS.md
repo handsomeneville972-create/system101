@@ -10,6 +10,7 @@
 - Supabase RLS required on every table. Use signed URLs for private files. Never expose service key client-side.
 - Paystack: verify webhook via HMAC-SHA512 of raw body (`x-paystack-signature`). Never trust client price. USD min $2.00; paid ebook floor $2.99. Author payouts via subaccounts/splits (platform 10%).
 - Voting logic: 80% yes of cast votes after 48h OR all members voted early = pass. Leader tie-break. Save dissenter reason.
+- Sidebar never disappears: viewing Messages, Notifications or Group Chat clears only its unread count badge; never hide or unmount the persistent navigation sidebar for that.
 - Keep files small, minimal words UI copy. Update `.opencode/memory/MEMORY.md` when stack/flow changes.
 
 <!-- BEGIN:nextjs-agent-rules -->

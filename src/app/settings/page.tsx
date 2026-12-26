@@ -16,5 +16,5 @@ export default async function SettingsRoutePage() {
   const profile = await getProfile();
   if (!profile?.interest) redirect("/onboarding");
 
-  return <SettingsRoute myAppsCount={0} />;
+  return <SettingsRoute myAppsCount={0} userId={user.id} />;
 }

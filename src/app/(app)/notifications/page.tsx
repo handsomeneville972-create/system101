@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getUser } from "@/lib/auth";
-import { listInbox, purgeMyNotifications } from "@/lib/data/notifications";
+import {
+  listInbox,
+  markAllNotificationsRead,
+  purgeMyNotifications,
+} from "@/lib/data/notifications";
 import { InboxBrowser } from "@/components/inbox/inbox-browser";
 
 export const instant = false;
@@ -17,8 +21,10 @@ export default async function NotificationsPage() {
 
   await connection();
   await purgeMyNotifications();
+  await markAllNotificationsRead();
 
   const items = await listInbox();
 
-  return <InboxBrowser items={items} now={Date.now()} />;
+  // eslint-disable-next-line react-hooks/purity
+  return <InboxBrowser items={items} now={Date.now()} userId={user.id} />;
 }

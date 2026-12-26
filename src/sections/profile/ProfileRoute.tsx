@@ -5,7 +5,7 @@ import { signOut } from "@/lib/actions/auth";
 import { ProfilePage } from "./ProfilePage";
 import type { ProfileSection, ProfileSheetKind } from "./profileData";
 
-export function ProfileRoute() {
+export function ProfileRoute({ userId }: { userId?: string }) {
   const router = useRouter();
 
   const navigate = (section: ProfileSection) => {
@@ -54,6 +54,7 @@ export function ProfileRoute() {
       onMessagePerson={(personId) =>
         router.push(`/messages?to=${encodeURIComponent(personId)}`)
       }
+      userId={userId}
     />
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MenuButton } from "@/components/shell/MenuButton";
 import { setGroupChatUnread } from "@/components/shell/groupchat-unread";
+import { markSidebarSectionSeen } from "@/components/shell/sidebar-seen";
 import {
   GroupChat,
   bookCoverDefault,
@@ -100,9 +101,16 @@ export function GroupChatPage({
     };
   }, []);
 
+  // Opening Group Chat counts as viewing every group, so all unread counts
+  // clear and stay cleared across reloads.
+  useEffect(() => {
+    markSidebarSectionSeen("group", userId);
+  }, [userId]);
+
   // Restore saved Group Chat state after mount so SSR/first paint stay deterministic.
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      let nextGroups = groupFulls;
       try {
         const raw = window.localStorage.getItem(storageKey);
         if (raw) {
@@ -111,10 +119,8 @@ export function GroupChatPage({
             Array.isArray(saved.groupFulls) &&
             saved.groupFulls.some((group) => group?.id === "g1")
           ) {
+            nextGroups = saved.groupFulls;
             setGroupFulls(saved.groupFulls);
-          }
-          if (Array.isArray(saved.readGroups)) {
-            setReadGroups(new Set(saved.readGroups));
           }
           if (Array.isArray(saved.groupMessages)) {
             setGroupMessages(saved.groupMessages);
@@ -132,9 +138,12 @@ export function GroupChatPage({
       } catch {
         // Ignore malformed or unavailable local storage.
       }
+      setReadGroups(new Set(nextGroups.map((group) => group.id)));
       hydratedRef.current = true;
     }, 0);
     return () => window.clearTimeout(timer);
+    // groupFulls is the initial seed; saved groups are applied inside once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
   useEffect(() => {

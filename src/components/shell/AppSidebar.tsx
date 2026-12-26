@@ -35,9 +35,14 @@ import { SignOutButton } from "@/components/SignOutButton";
 import { useSidebar } from "@/components/shell/sidebar-context";
 import { isStandaloneShellPath } from "@/components/shell/shell-visibility";
 import { useGroupChatUnread } from "@/components/shell/groupchat-unread";
+import {
+  useLiveUnreadCount,
+  useSeenSidebarSections,
+} from "@/components/shell/sidebar-seen";
 
 type SidebarProps = {
   profileHref: string;
+  userId?: string;
   unreadMessages: number;
   unreadNotifications: number;
   signedIn: boolean;
@@ -284,6 +289,7 @@ function SidebarSignOutRow({
 
 export function AppSidebar({
   profileHref,
+  userId,
   unreadMessages,
   unreadNotifications,
   signedIn,
@@ -299,6 +305,13 @@ export function AppSidebar({
   const pathname = usePathname();
   const closeRef = useRef<HTMLButtonElement>(null);
   const groupChatUnread = useGroupChatUnread();
+  const liveMessages = useLiveUnreadCount("messages", unreadMessages);
+  const liveNotifications = useLiveUnreadCount(
+    "notifications",
+    unreadNotifications,
+  );
+  const seenSections = useSeenSidebarSections(userId);
+  const groupBadge = seenSections.has("group") ? 0 : groupChatUnread;
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -545,7 +558,7 @@ export function AppSidebar({
                     collapsed={collapsed}
                     showTooltip={showTooltip}
                     icon={navIcon(UsersRound)}
-                    badge={groupChatUnread}
+                    badge={groupBadge}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -557,7 +570,7 @@ export function AppSidebar({
                     collapsed={collapsed}
                     showTooltip={showTooltip}
                     icon={navIcon(MessageSquare)}
-                    badge={unreadMessages}
+                    badge={liveMessages}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -569,7 +582,7 @@ export function AppSidebar({
                     collapsed={collapsed}
                     showTooltip={showTooltip}
                     icon={navIcon(Bell)}
-                    badge={unreadNotifications}
+                    badge={liveNotifications}
                     onNavigate={closeMobile}
                   />
                 </li>

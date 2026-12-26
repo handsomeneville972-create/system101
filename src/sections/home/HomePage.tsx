@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createHomePost } from "@/lib/actions/home-posts";
+import {
+  omitSeenSections,
+  useSeenSidebarSections,
+} from "@/components/shell/sidebar-seen";
 import { Composer } from "./Composer";
 import { HoneycombBackdrop } from "./HoneycombBackdrop";
 import { HomeDesktopSidebar, HomeMobileDrawer } from "./HomeSidebar";
@@ -87,6 +91,8 @@ export function HomePage({
   const [networked, setNetworked] = useState<Set<string>>(() => new Set());
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [clipRight, setClipRight] = useState(0);
+  const seenSections = useSeenSidebarSections(userId);
+  const sidebarBadges = omitSeenSections(HOME_SIDEBAR_BADGES, seenSections);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -363,7 +369,7 @@ export function HomePage({
           expanded={expanded}
           onToggleExpanded={() => setExpanded((value) => !value)}
           active={activeSection}
-          badges={HOME_SIDEBAR_BADGES}
+          badges={sidebarBadges}
           onNavigate={handleNavigate}
           onOpenSheet={handleOpenSheet}
           onRequestCloseMenus={() => setOpenMenu(null)}
@@ -459,7 +465,7 @@ export function HomePage({
         open={drawer}
         onClose={() => setDrawer(false)}
         active={activeSection}
-        badges={HOME_SIDEBAR_BADGES}
+        badges={sidebarBadges}
         onNavigate={handleNavigate}
         onOpenSheet={handleOpenSheet}
       />

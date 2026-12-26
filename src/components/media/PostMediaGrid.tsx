@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
 
 /**
- * 1-4 post/suggy images: single 16/10 cover, two-up squares, hero + two up,
- * or a 2x2 collage. Opens the shared fullscreen lightbox on click.
+ * 1-4 post/suggy images displayed one at a time as a carousel. Small edge
+ * arrows, a counter and dots let members browse without opening the lightbox;
+ * clicking the image still opens the shared fullscreen viewer at that slide.
  */
 export function PostMediaGrid({
   media,
@@ -18,42 +20,135 @@ export function PostMediaGrid({
   title?: string;
   onOpen?: (index: number) => void;
 }) {
-  const [index, setIndex] = useState<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const touchX = useRef<number | null>(null);
+  const swiped = useRef(false);
   const shown = media.filter(Boolean).slice(0, 4);
-  if (shown.length === 0) return null;
+  const total = shown.length;
+  if (total === 0) return null;
+
+  const safeIndex = ((index % total) + total) % total;
+  const go = (next: number) => setIndex(((next % total) + total) % total);
   const open = (next: number) => {
     if (onOpen) onOpen(next);
-    else setIndex(next);
+    else setLightboxIndex(next);
   };
 
   return (
     <>
-      <div className="ds-media-grid" data-count={shown.length}>
-        {shown.map((url, position) => (
-          <button
-            key={`${url}-${position}`}
-            type="button"
-            className="ds-media-cell"
-            aria-label={`${title ?? alt} — open image ${position + 1} of ${shown.length}`}
-            onClick={() => open(position)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={url}
-              alt={`${alt} ${position + 1}`}
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-            />
-          </button>
-        ))}
+      <div
+        className="ds-media-grid ds-media-carousel"
+        data-count={total}
+        role="group"
+        aria-roledescription="carousel"
+        aria-label={title ? `${title} images` : `${alt} images`}
+        tabIndex={total > 1 ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (total < 2) return;
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            go(safeIndex - 1);
+          } else if (event.key === "ArrowRight") {
+            event.preventDefault();
+            go(safeIndex + 1);
+          }
+        }}
+        onTouchStart={(event) => {
+          touchX.current = event.touches[0]?.clientX ?? null;
+          swiped.current = false;
+        }}
+        onTouchEnd={(event) => {
+          if (touchX.current === null || total < 2) return;
+          const dx = (event.changedTouches[0]?.clientX ?? touchX.current) - touchX.current;
+          touchX.current = null;
+          if (Math.abs(dx) <= 40) return;
+          swiped.current = true;
+          go(safeIndex + (dx < 0 ? 1 : -1));
+        }}
+      >
+        <button
+          type="button"
+          className="ds-media-cell"
+          aria-label={`${title ?? alt} — open image ${safeIndex + 1} of ${total}`}
+          onClick={() => {
+            if (swiped.current) {
+              swiped.current = false;
+              return;
+            }
+            open(safeIndex);
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={shown[safeIndex]}
+            src={shown[safeIndex]}
+            alt={`${alt} ${safeIndex + 1}`}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        </button>
+
+        {total > 1 ? (
+          <>
+            <button
+              type="button"
+              className="ds-media-nav is-left"
+              aria-label="Previous image"
+              onClick={(event) => {
+                event.stopPropagation();
+                go(safeIndex - 1);
+              }}
+            >
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="ds-media-nav is-right"
+              aria-label="Next image"
+              onClick={(event) => {
+                event.stopPropagation();
+                go(safeIndex + 1);
+              }}
+            >
+              <ChevronRight size={18} aria-hidden />
+            </button>
+            <span className="ds-media-counter" aria-live="polite">
+              {safeIndex + 1} / {total}
+            </span>
+            <div className="ds-media-dots" role="tablist" aria-label="Images">
+              {shown.map((_, dot) => (
+                <button
+                  key={dot}
+                  type="button"
+                  role="tab"
+                  aria-selected={dot === safeIndex}
+                  aria-label={`View image ${dot + 1}`}
+                  className="ds-media-dot"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setIndex(dot);
+                  }}
+                >
+                  <span className={dot === safeIndex ? "is-on" : undefined} />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
-      {index !== null && !onOpen ? (
+
+      {lightboxIndex !== null && !onOpen ? (
         <MediaLightbox
           urls={shown}
-          index={index}
-          onIndex={setIndex}
-          onClose={() => setIndex(null)}
+          index={lightboxIndex}
+          onIndex={(next) => {
+            const wrapped = ((next % total) + total) % total;
+            setIndex(wrapped);
+            setLightboxIndex(wrapped);
+          }}
+          onClose={() => setLightboxIndex(null)}
           title={title ?? alt}
         />
       ) : null}

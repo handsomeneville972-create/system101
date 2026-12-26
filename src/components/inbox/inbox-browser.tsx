@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CheckCheck, Menu, Search, X } from "lucide-react";
 import { useSidebar } from "@/components/shell/sidebar-context";
+import { markSidebarSectionSeen } from "@/components/shell/sidebar-seen";
 import {
   decideJoinRequest,
   markAllInboxRead,
@@ -34,7 +35,15 @@ const TYPE_LABEL: Record<Exclude<InboxTypeFilter, "all">, string> = {
   members: "member",
 };
 
-export function InboxBrowser({ items, now }: { items: InboxItem[]; now: number }) {
+export function InboxBrowser({
+  items,
+  now,
+  userId,
+}: {
+  items: InboxItem[];
+  now: number;
+  userId?: string;
+}) {
   const router = useRouter();
   const { openMobile } = useSidebar();
   const [list, setList] = useState(items);
@@ -50,8 +59,14 @@ export function InboxBrowser({ items, now }: { items: InboxItem[]; now: number }
 
   // Keep the optimistic list in step with fresh server data.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setList(items);
   }, [items]);
+
+  // Viewing the inbox clears the Notifications sidebar count.
+  useEffect(() => {
+    markSidebarSectionSeen("notifications", userId);
+  }, [userId]);
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();

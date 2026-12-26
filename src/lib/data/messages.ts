@@ -91,3 +91,28 @@ export const unreadMessageCount = cache(async (): Promise<number> => {
   return typeof data === "number" ? data : 0;
 });
 
+/**
+ * Mark every conversation the signed-in member can read as seen. Visiting
+ * Messages clears the sidebar count; future messages still raise it again.
+ */
+export async function markAllConversationsRead(): Promise<void> {
+  const user = await getUser();
+  if (!user) return;
+
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("my_conversations");
+  if (error) return;
+  const ids = Array.from(
+    new Set(
+      ((data ?? []) as { conversation_id?: string }[])
+        .map((row) => row.conversation_id)
+        .filter((id): id is string => !!id),
+    ),
+  );
+  await Promise.all(
+    ids.map((conversationId) =>
+      sb.rpc("mark_conversation_read", { p_conversation: conversationId }),
+    ),
+  );
+}
+

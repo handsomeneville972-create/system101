@@ -15,6 +15,10 @@ import {
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
+import {
+  omitSeenSections,
+  useSeenSidebarSections,
+} from "@/components/shell/sidebar-seen";
 import EditProfileSheet from "./EditProfileSheet";
 import HoneycombBackdrop from "./HoneycombBackdrop";
 import MemberProfileView from "./MemberProfileView";
@@ -76,6 +80,8 @@ export type ProfilePageProps = {
   onBack?: () => void;
   /** Optional label for the own-profile back button (defaults to "Back"). */
   backLabel?: string;
+  /** Signed-in member id for per-user sidebar badge state. */
+  userId?: string;
 };
 
 export function ProfilePage(props: ProfilePageProps) {
@@ -88,6 +94,7 @@ export function ProfilePage(props: ProfilePageProps) {
     onMessagePerson,
     onBack,
     backLabel,
+    userId,
   } = props;
 
   // Slim rail by default; the logo expands/collapses it.
@@ -105,6 +112,8 @@ export function ProfilePage(props: ProfilePageProps) {
     ...PROFILE_DEFAULTS,
   }));
   const [clipRight, setClipRight] = useState(0);
+  const seenSections = useSeenSidebarSections(userId);
+  const sidebarBadges = omitSeenSections(PROFILE_SIDEBAR_BADGES, seenSections);
 
   const toastTimer = useRef<number | undefined>(undefined);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -298,7 +307,7 @@ export function ProfilePage(props: ProfilePageProps) {
           expanded={expanded}
           onToggleExpanded={() => setExpanded((value) => !value)}
           active="profile"
-          badges={PROFILE_SIDEBAR_BADGES}
+          badges={sidebarBadges}
           onNavigate={handleNavigate}
           onOpenSheet={openSheet}
           onRequestCloseMenus={() => setMenu(false)}
@@ -689,7 +698,7 @@ export function ProfilePage(props: ProfilePageProps) {
         open={drawer}
         onClose={() => setDrawer(false)}
         active="profile"
-        badges={PROFILE_SIDEBAR_BADGES}
+        badges={sidebarBadges}
         onNavigate={handleNavigate}
         onOpenSheet={openSheet}
       />

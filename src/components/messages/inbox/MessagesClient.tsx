@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Phone, Video, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useSidebar } from "@/components/shell/sidebar-context";
+import { markSidebarSectionSeen } from "@/components/shell/sidebar-seen";
 import { GiphyPicker } from "@/components/messages/giphy/GiphyPicker";
 import {
   directUploadErrorMessage,
@@ -203,7 +204,11 @@ export function MessagesClient({
   const [mobileThread, setMobileThread] = useState(Boolean(initialKey));
   const [query, setQuery] = useState("");
   const [readKeys, setReadKeys] = useState<Set<string>>(
-    () => new Set(initialKey?.startsWith("ref:") ? [initialKey] : [])
+    () =>
+      new Set([
+        ...REFERENCE_CONVERSATIONS.map((person) => `ref:${person.id}`),
+        ...(initialKey?.startsWith("ref:") ? [initialKey] : []),
+      ])
   );
   const [mutedKeys, setMutedKeys] = useState<Set<string>>(() => new Set());
   const [blockedKeys, setBlockedKeys] = useState<Set<string>>(() => new Set());
@@ -232,6 +237,11 @@ export function MessagesClient({
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
   }, []);
+
+  // Viewing Messages clears the sidebar badge for both sidebars.
+  useEffect(() => {
+    markSidebarSectionSeen("messages", me.id);
+  }, [me.id]);
 
   // Load locally persisted messages sent to reference contacts.
   useEffect(() => {

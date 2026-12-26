@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
+import {
+  omitSeenSections,
+  useSeenSidebarSections,
+} from "@/components/shell/sidebar-seen";
 import { SettingsView } from "./SettingsView";
 import {
   EditProfileSheet,
   LegalSheet,
 } from "./SettingsSheets";
 import {
+  DEFAULT_BADGES as SETTINGS_SIDEBAR_BADGES,
   SettingsDesktopSidebar,
   SettingsMobileDrawer,
 } from "./SettingsSidebar";
@@ -46,6 +51,8 @@ export type SettingsPageProps = {
   onPersistSettings?: (settings: Settings) => Promise<void> | void;
   /** Optional localStorage key override for preview persistence. */
   storageKey?: string;
+  /** Signed-in member id for per-user sidebar badge state. */
+  userId?: string;
 };
 
 const LEGAL_KINDS: LegalKind[] = [
@@ -65,7 +72,13 @@ export default function SettingsPage({
   focusCategory,
   onPersistSettings,
   storageKey = "ds.settings.reference.v1",
+  userId,
 }: SettingsPageProps) {
+  const seenSections = useSeenSidebarSections(userId);
+  const sidebarBadges = omitSeenSections(
+    badges ?? SETTINGS_SIDEBAR_BADGES,
+    seenSections,
+  );
   const [expanded, setExpanded] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -382,7 +395,7 @@ export default function SettingsPage({
         <SettingsDesktopSidebar
           expanded={expanded}
           onToggleExpanded={() => setExpanded((value) => !value)}
-          badges={badges}
+          badges={sidebarBadges}
           logoUrl={logoUrl}
           ownAvatar={ownAvatar}
           onNavigate={navigate}
@@ -414,7 +427,7 @@ export default function SettingsPage({
       <SettingsMobileDrawer
         open={drawer}
         onClose={() => setDrawer(false)}
-        badges={badges}
+        badges={sidebarBadges}
         logoUrl={logoUrl}
         ownAvatar={ownAvatar}
         onNavigate={navigate}

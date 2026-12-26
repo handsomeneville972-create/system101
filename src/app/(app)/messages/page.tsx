@@ -7,6 +7,7 @@ import {
   directThreadByUsername,
 } from "@/lib/data/direct-messages";
 import { myGroups } from "@/lib/data/groups";
+import { markAllConversationsRead } from "@/lib/data/messages";
 import {
   REFERENCE_PEOPLE,
   referencePersonByUsername,
@@ -27,6 +28,10 @@ type MessagesPageProps = {
 export default async function MessagesPage({ searchParams }: MessagesPageProps) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/messages");
+
+  // Visiting Messages clears the unread sidebar badge and marks every
+  // conversation read so the count stays gone after a reload.
+  await markAllConversationsRead();
 
   const { dm, to } = await searchParams;
   const referenceUsernames = Object.values(REFERENCE_PEOPLE).map(

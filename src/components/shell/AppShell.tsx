@@ -30,6 +30,7 @@ async function SidebarWithData() {
   return (
     <AppSidebar
       profileHref={profileHref(profile?.username, user.id) ?? "/settings"}
+      userId={user.id}
       unreadMessages={messages}
       unreadNotifications={notifications}
       signedIn

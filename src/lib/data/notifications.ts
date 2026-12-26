@@ -66,6 +66,22 @@ export const unreadCount = cache(async (): Promise<number> => {
   return count ?? 0;
 });
 
+/**
+ * Opening Notifications counts as viewing the whole inbox, so every unread
+ * notification is marked read and the sidebar badge clears.
+ */
+export async function markAllNotificationsRead(): Promise<void> {
+  const user = await getUser();
+  if (!user) return;
+
+  const sb = await supabaseServer();
+  await sb
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", user.id)
+    .is("read_at", null);
+}
+
 type NotificationRow = {
   id: string;
   kind: string;

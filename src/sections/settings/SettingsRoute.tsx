@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import SettingsPage from "./SettingsPage";
 import type { SettingsViewName } from "./settingsData";
 
-export function SettingsRoute({ myAppsCount = 0 }: { myAppsCount?: number }) {
+export function SettingsRoute({
+  myAppsCount = 0,
+  userId,
+}: {
+  myAppsCount?: number;
+  userId?: string;
+}) {
   const router = useRouter();
 
   const navigate = (view: SettingsViewName) => {
@@ -24,7 +30,13 @@ export function SettingsRoute({ myAppsCount = 0 }: { myAppsCount?: number }) {
     router.push(paths[view]);
   };
 
-  return <SettingsPage onNavigate={navigate} myAppsCount={myAppsCount} />;
+  return (
+    <SettingsPage
+      onNavigate={navigate}
+      myAppsCount={myAppsCount}
+      userId={userId}
+    />
+  );
 }
 
 export default SettingsRoute;
