@@ -132,7 +132,7 @@ export function DesktopSidebar({
 
         <nav
           aria-label="Primary"
-          className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto pr-0.5"
+          className="sidebar-scroll flex min-h-0 flex-col gap-1.5 overflow-x-hidden overflow-y-auto pr-0.5"
         >
           {PRIMARY_NAV.map((item) => {
             const active = isNavActive(pathname, item.href);
@@ -228,7 +228,7 @@ export function DesktopSidebar({
           ) : null}
         </div>
 
-        <div className="mt-3 shrink-0 border-t border-[var(--line)] pt-3">
+        <div className="mt-auto shrink-0 border-t border-[var(--line)] pt-3">
           <Link
             href="/settings"
             aria-current={

@@ -92,7 +92,7 @@ export async function listEbooks(
   let q = sb
     .from("ebooks")
     .select(
-      "id,title,description,price_cents,currency,tags,cover_path,created_at,uploader_id,profiles(display_name,username),reviews(rating)"
+      "id,title,description,price_cents,currency,tags,cover_path,created_at,uploader_id,profiles!ebooks_uploader_id_fkey(display_name,username),reviews(rating)"
     )
     .eq("status", "published")
     .order("created_at", { ascending: false })
@@ -130,7 +130,7 @@ export const ebookDetail = cache(async (id: string): Promise<EbookDetail | null>
   const { data } = await sb
     .from("ebooks")
     .select(
-      "id,title,description,author_bio,price_cents,currency,tags,cover_path,file_path,uploader_id,status,created_at,profiles(display_name,username),reviews(id,rating,body,verified_purchase,created_at,user_id,profiles(display_name,username))"
+      "id,title,description,author_bio,price_cents,currency,tags,cover_path,file_path,uploader_id,status,created_at,profiles!ebooks_uploader_id_fkey(display_name,username),reviews(id,rating,body,verified_purchase,created_at,user_id,profiles!reviews_user_id_fkey(display_name,username))"
     )
     .eq("id", id)
     .maybeSingle();

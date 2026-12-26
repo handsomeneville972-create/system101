@@ -242,7 +242,10 @@ export async function toggleEbookSave(
   const result = saved
     ? await sb
         .from("ebook_saves")
-        .upsert({ ebook_id: ebookId, user_id: user.id }, { onConflict: "ebook_id,user_id" })
+        .upsert(
+          { ebook_id: ebookId, user_id: user.id },
+          { onConflict: "ebook_id,user_id", ignoreDuplicates: true },
+        )
     : await sb
         .from("ebook_saves")
         .delete()

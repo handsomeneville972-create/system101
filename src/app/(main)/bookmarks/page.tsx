@@ -219,9 +219,9 @@ export default async function BookmarksPage({
           </section>
         ) : null}
 
-        {total > 0 && show("apps") && data.apps.length === 0 && active === "apps" ? (
+        {total > 0 && active !== "all" && counts[active] === 0 ? (
           <p className="rounded-2xl border border-neutral-800 bg-neutral-950 p-6 text-center text-sm text-neutral-500">
-            No saved apps yet. Save apps from Discover to see them here.
+            Nothing saved in this category yet.
           </p>
         ) : null}
       </div>

@@ -52,6 +52,11 @@ export function HomePage({
     };
   }, []);
 
+  useEffect(() => {
+    setPosts(initialFeed);
+    setCursor(initialCursor);
+  }, [initialFeed, initialCursor]);
+
   const handleLike = useCallback(
     async (post: HomePost, liked: boolean) => {
       const result = await toggleHomePostLike(post.id, liked);

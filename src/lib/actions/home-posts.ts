@@ -215,7 +215,10 @@ export async function toggleHomePostSave(
   const result = saved
     ? await sb
         .from("home_post_saves")
-        .upsert({ post_id: postId, user_id: user.id }, { onConflict: "post_id,user_id" })
+        .upsert(
+          { post_id: postId, user_id: user.id },
+          { onConflict: "post_id,user_id", ignoreDuplicates: true },
+        )
     : await sb
         .from("home_post_saves")
         .delete()

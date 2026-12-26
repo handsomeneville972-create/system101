@@ -34,10 +34,11 @@ courses. A project of C. Levi Company.
 | Area | Route | Data / actions |
 | --- | --- | --- |
 | Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`) |
-| Home | `/home` | Real-data Home surface (`src/sections/home/*`, route `src/app/(home)/home/page.tsx`): viewer's real profile/avatar, live `home_posts` feed with 1-4 photo uploads (shared `MediaUploader` -> `post-media`), real like/reply/delete/load-more actions, one-image arrow carousel (`PostMediaGrid` + `MediaLightbox`), blue auto-linked URLs, real right-rail network/groups/Suggy/apps/books; no seed posts/people/assets |
+| Home | `/home` | Real-data Home feed (`src/sections/home/*`, route `src/app/(main)/home/page.tsx`): viewer identity, live `home_posts` with 1-4 photo uploads (shared `MediaUploader` -> `post-media`), like/reply/save/delete/load-more, one-image carousel, blue auto-linked URLs; no composer card in the feed ? Create Post opens from the sidebar Upload button as a modal, and Create Suggy goes to `/suggy` |
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
-| Messages | `/messages`, `/messages/[slug]`, `/messages/dm/[username]` | Real `conversations`, `messages`, `conversation_reads`, `message_reactions`; inbox lists real direct threads and joined group conversations (groups open `/messages/[slug]`), real profile picker, signed viewer/peer avatars and names, GIF picker, unread clearing on visit; no seed contacts or local-message overlay |
-| Group Chat | `/groups`, `/messages/[slug]` | `/groups` lists real groups from `groups`/`group_members` with member counts and join/view/open-chat actions; `/messages/[slug]` is the realtime group room. Reference seed groups/messages/assets were removed |
+| Messages | `/messages`, `/messages/dm/[username]` | Real direct-message inbox only ? group chats never appear here (`inboxThreads` filters `kind=direct`); real `conversations`, `messages`, `conversation_reads`, signed viewer/peer avatars, GIF picker, unread clearing on visit; `/messages/[slug]` legacy group-chat URLs redirect to `/groups?group=<slug>` |
+| Group Chat | `/groups`, `/groups/[slug]` | `/groups` is the reference split workspace: 340px real group list with search/Create group on the left and the selected group's realtime `GroupChat` (embedded, not full-screen) in the right panel with border/honeycomb; no selection shows the Select group to chat placeholder; mobile hides the list while chatting and shows a back link; `/groups/[slug]` remains the group info page |
+| Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Suggy signals (`suggy_saves`), Home posts (`home_post_saves`) and Ebooku books (`ebook_saves`) with All/Apps/Suggy/Posts/Books tabs; real bookmark buttons on app cards, Suggy, Home/Profile posts and Ebooku detail |
 | Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
 | Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `request_votes`, `group_invites` |
 | Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish`, `/dashboard/apps` | Signed-in `AppShell`; `apps`, `app_likes`, `app_saves`, `app_events`, `app_ad_campaigns`, `app_ad_events`, `payments`. Discover/Alternatives/Categories/Collections/My Apps/Submit App/Advertise, compact cards, real 30-min GitHub status cache (`github_cache`), $4.99 Paystack listing fee (paid listings go live as `live_under_review` with Under review badge until admin approval at `/admin/apps`), KES Paystack sponsored campaigns (Silver/Gold/Platinum monthly or yearly) with real impression/click stats |
@@ -89,6 +90,7 @@ Recent feature migrations:
   `messages` insert policy for `kind='gif'`.
 - `20261225_post_media_limit.sql` — raises the `post-media` bucket limit to
   10 MB (large phone photos are resized/compressed in-browser before upload).
+- `20261227_bookmarks.sql` ? `home_post_saves` and `ebook_saves` tables with self-only RLS/grants for personal bookmarks.
 - `20261226_apps_v3.sql` — Apps v3: new app metadata columns incl. GitHub cache,
   statuses `unpaid | live_under_review | approved` (`draft→unpaid`,
   `removed→unpaid+removed_at`, `published→approved`), `app_likes`, `app_saves`,

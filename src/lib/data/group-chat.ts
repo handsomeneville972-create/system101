@@ -567,7 +567,7 @@ async function loadShelf(
   const result = await sb
     .from("group_shelf")
     .select(
-      "ebook_id, added_by, created_at, ebooks!group_shelf_ebook_id_fkey(id,title,price_cents,currency,cover_path,tags,profiles(display_name,username))"
+      "ebook_id, added_by, created_at, ebooks!group_shelf_ebook_id_fkey(id,title,price_cents,currency,cover_path,tags,profiles!ebooks_uploader_id_fkey(display_name,username))"
     )
     .eq("group_id", groupId)
     .order("created_at", { ascending: false })
@@ -1241,7 +1241,7 @@ export async function loadGroupShelfChoices(
     sb
       .from("ebooks")
       .select(
-        "id,title,price_cents,currency,cover_path,tags,profiles(display_name,username),reviews(rating)"
+        "id,title,price_cents,currency,cover_path,tags,profiles!ebooks_uploader_id_fkey(display_name,username),reviews(rating)"
       )
       .eq("status", "published")
       .order("created_at", { ascending: false })
