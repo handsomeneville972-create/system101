@@ -6,6 +6,7 @@ import {
   Film,
   Image as ImageIcon,
   Plus,
+  Reply,
   Send,
   Smile,
   X,
@@ -31,6 +32,7 @@ export type ComposerAttachment = {
 export type ComposerPayload = {
   text: string;
   attachment: ComposerAttachment | null;
+  replyToId?: string | null;
 };
 
 export type ComposerResult = { ok: true } | { ok: false; error?: string };
@@ -44,6 +46,8 @@ export function MessageComposer({
   onOpenGif,
   onToast,
   blockedName,
+  replyingTo,
+  onCancelReply,
 }: {
   placeholder: string;
   onSend: (payload: ComposerPayload) => Promise<ComposerResult>;
@@ -51,6 +55,8 @@ export function MessageComposer({
   onOpenGif: () => void;
   onToast: (message: string) => void;
   blockedName?: string | null;
+  replyingTo?: { name: string; text: string } | null;
+  onCancelReply?: () => void;
 }) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<ComposerAttachment | null>(null);
@@ -164,6 +170,27 @@ export function MessageComposer({
 
   return (
     <div className="relative shrink-0 border-t border-[var(--line)] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+      {replyingTo ? (
+        <div className="mb-2 flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
+          <Reply size={14} className="shrink-0 text-zinc-400" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] font-semibold text-zinc-300">
+              Replying to {replyingTo.name}
+            </span>
+            <span className="block truncate text-[12px] text-[var(--muted)]">
+              {replyingTo.text}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            aria-label="Cancel reply"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-3)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       {attachment ? (
         <div className="mb-2 flex items-center gap-2.5 rounded-[16px] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
           {attachment.kind === "pdf" ? (

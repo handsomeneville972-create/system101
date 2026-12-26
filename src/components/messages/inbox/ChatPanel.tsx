@@ -22,7 +22,7 @@ import {
   OctAvatar,
   WebGraphic,
 } from "@/components/messages/messages-ui";
-import { presenceText } from "@/lib/messages-reference";
+import { presenceText, type ChatMsg } from "@/lib/messages-reference";
 import { MessageBubble } from "./MessageBubble";
 import {
   MessageComposer,
@@ -91,6 +91,9 @@ export function ChatPanel({
   onCreateSuggy,
   onOpenGif,
   onToast,
+  onDeleteMessage,
+  onReactMessage,
+  onForwarded,
 }: {
   view: ConversationView;
   mobileActive: boolean;
@@ -106,8 +109,13 @@ export function ChatPanel({
   onCreateSuggy: (draft: string) => void;
   onOpenGif: () => void;
   onToast: (message: string) => void;
+  onDeleteMessage: (messageId: string) => void | Promise<void>;
+  onReactMessage: (messageId: string, emoji: string) => void;
+  onForwarded?: () => void;
 }) {
   const now = useClock();
+  const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
+  const [replyTarget, setReplyTarget] = useState<ChatMsg | null>(null);
   const {
     callForConversation,
     joinCall,
@@ -135,6 +143,33 @@ export function ChatPanel({
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [view.key, messageCount]);
+
+  const activeReplyTarget =
+    replyTarget &&
+    view.messages.some(
+      (message) => message.id === replyTarget.id && !message.deletedAt
+    )
+      ? replyTarget
+      : null;
+
+  const sendWithReply = async (payload: ComposerPayload): Promise<ComposerResult> => {
+    const result = await onSend({
+      ...payload,
+      replyToId: activeReplyTarget?.id ?? null,
+    });
+    if (result.ok) setReplyTarget(null);
+    return result;
+  };
+
+  const replySnippet = (message: ChatMsg): string => {
+    if (message.deletedAt) return "Message removed";
+    if (message.text.trim()) return message.text.trim();
+    if (message.kind === "pdf") return "PDF";
+    if (message.kind === "image" || message.kind === "gif") {
+      return message.kind === "gif" ? "GIF" : "Photo";
+    }
+    return "Message";
+  };
 
   const headerButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-zinc-100 transition hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
@@ -295,6 +330,18 @@ export function ChatPanel({
             msg={message}
             viewerId={viewerId}
             peerId={view.realPeerId}
+            activeActionsId={activeActionsId}
+            onActiveActionsChange={setActiveActionsId}
+            onReply={(target) => {
+              setActiveActionsId(null);
+              setReplyTarget(target);
+            }}
+            onDelete={async (target) => {
+              await onDeleteMessage(target.id);
+            }}
+            onReact={(target, emoji) => onReactMessage(target.id, emoji)}
+            onForwarded={onForwarded}
+            onNotify={onToast}
           />
         ))}
         {view.messages.length === 0 ? (
@@ -307,11 +354,20 @@ export function ChatPanel({
       <MessageComposer
         key={view.key}
         placeholder={`Message ${view.name}`}
-        onSend={onSend}
+        onSend={sendWithReply}
         onCreateSuggy={onCreateSuggy}
         onOpenGif={onOpenGif}
         onToast={onToast}
         blockedName={view.blocked ? view.name : null}
+        replyingTo={
+          activeReplyTarget
+            ? {
+                name: activeReplyTarget.own ? "You" : activeReplyTarget.name,
+                text: replySnippet(activeReplyTarget),
+              }
+            : null
+        }
+        onCancelReply={() => setReplyTarget(null)}
       />
     </section>
   );

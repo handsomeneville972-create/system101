@@ -23,6 +23,10 @@ type MessageGroupProps = {
   onReact: (message: ChatMessage, emoji: string) => void;
   onPin: (message: ChatMessage) => void;
   onJumpTo: (id: string) => void;
+  activeActionsId: string | null;
+  onActiveActionsChange: (id: string | null) => void;
+  onNotify?: (message: string) => void;
+  onForwarded?: () => void;
 };
 
 export function MessageGroup({
@@ -40,6 +44,10 @@ export function MessageGroup({
   onReact,
   onPin,
   onJumpTo,
+  activeActionsId,
+  onActiveActionsChange,
+  onNotify,
+  onForwarded,
 }: MessageGroupProps) {
   const firstMessage = cluster.messages[0];
   if (!firstMessage) return null;
@@ -106,6 +114,12 @@ export function MessageGroup({
               onReact={onReact}
               onPin={onPin}
               onJumpTo={onJumpTo}
+              actionsOpen={activeActionsId === message.id}
+              onActionsOpenChange={(open) =>
+                onActiveActionsChange(open ? message.id : null)
+              }
+              onNotify={onNotify}
+              onForwarded={onForwarded}
             />
           ),
         )}

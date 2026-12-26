@@ -970,7 +970,6 @@ export function GroupChat({
           event: "INSERT",
           schema: "public",
           table: "message_reactions",
-          filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
           applyReactionRow(payload.new as ReactionEventRow, true);
@@ -982,7 +981,6 @@ export function GroupChat({
           event: "DELETE",
           schema: "public",
           table: "message_reactions",
-          filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
           applyReactionRow(payload.old as ReactionEventRow, false);
@@ -1556,8 +1554,7 @@ export function GroupChat({
 
   const handleDelete = useCallback(
     async (message: GroupChatMessage) => {
-      if (!message.canDelete || message.deletedAt) return;
-      if (!window.confirm("Delete this message?")) return;
+      if (!message.canDelete || message.deletedAt || message.senderId !== me.id) return;
 
       const previousMessages = messages;
       const previousPinned = pinned;
@@ -1611,7 +1608,7 @@ export function GroupChat({
         showToast("Could not delete that message. Try again.");
       }
     },
-    [messages, pinned, showToast]
+    [me.id, messages, pinned, showToast]
   );
 
   const handlePin = useCallback(
@@ -2328,6 +2325,7 @@ export function GroupChat({
                 onOpenLightbox={openLightbox}
                 lastOwnId={lastOwnId}
                 seenLabel={seenLabel}
+                onNotify={showToast}
               />
             </>
           ) : section === "suggy" ? (

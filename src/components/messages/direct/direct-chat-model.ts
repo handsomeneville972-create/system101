@@ -188,6 +188,14 @@ export function applyDirectReaction(
 
   if (add) {
     if (already) return message;
+    // One reaction per user per message: adding a different emoji replaces the
+    // user's previous reaction optimistically (mirrors set_message_reaction).
+    for (const other of groups) {
+      if (other.emoji === emoji) continue;
+      const before = other.users.length;
+      other.users = other.users.filter((user) => user.id !== userId);
+      if (other.users.length !== before) other.count = other.users.length;
+    }
     if (!group) {
       group = { emoji, count: 0, mine: false, users: [] };
       groups.push(group);

@@ -1,18 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Bookmark,
-  CheckCheck,
-  Pencil,
-  Pin,
-  Reply,
-  SmilePlus,
-  Trash2,
-} from "lucide-react";
+import { CheckCheck } from "lucide-react";
 import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
+import { MessageActionWrapper } from "@/components/messages/quick-actions/MessageActionWrapper";
+import { MessageReactions } from "@/components/messages/quick-actions/MessageReactions";
 import { chatDayLabel, chatMessageTime } from "@/lib/chat";
-import type { ChatReaction } from "@/lib/data/messages";
 import type {
   GroupChatMember,
   GroupChatMessage,
@@ -46,7 +38,6 @@ export type PendingGroupSend = {
   replyTo?: { author: string; body: string } | null;
 };
 
-const QUICK_REACTIONS = ["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙌", "💡"];
 
 type BubbleKind = "text" | "image" | "gif" | "pdf";
 
@@ -153,10 +144,6 @@ function entryMatches(entry: TimelineEntry, query: string): boolean {
   }
 }
 
-function reactionLabel(emoji: string): string {
-  return `${emoji} reaction`;
-}
-
 type MessageTimelineProps = {
   messages: GroupChatMessage[];
   pending: PendingGroupSend[];
@@ -183,6 +170,7 @@ type MessageTimelineProps = {
   onOpenLightbox: (url: string) => void;
   lastOwnId: string | null;
   seenLabel: string | null;
+  onNotify?: (message: string) => void;
 };
 
 export function MessageTimeline({
@@ -211,8 +199,8 @@ export function MessageTimeline({
   onOpenLightbox,
   lastOwnId,
   seenLabel,
+  onNotify,
 }: MessageTimelineProps) {
-  const [emojiFor, setEmojiFor] = useState<string | null>(null);
   const normalizedQuery = query.trim().toLowerCase();
   const signalById = new Map(signals.map((signal) => [signal.id, signal]));
   const shelfById = new Map(shelf.map((book) => [book.id, book]));
@@ -372,35 +360,6 @@ export function MessageTimeline({
     );
   }
 
-  const canReactTo = (message: GroupChatMessage) => !message.deletedAt;
-
-  const reactionChips = (message: GroupChatMessage, own: boolean) => {
-    const reactions = message.reactions ?? [];
-    if (reactions.length === 0) return null;
-    return (
-      <div className={`mt-2 flex flex-wrap gap-1.5 ${own ? "justify-end" : ""}`}>
-        {reactions.map((reaction: ChatReaction) => (
-          <button
-            key={reaction.emoji}
-            type="button"
-            aria-pressed={reaction.mine}
-            aria-label={`${reactionLabel(reaction.emoji)}, ${reaction.count}`}
-            onClick={() => onReact(message, reaction.emoji)}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors active:scale-95"
-            style={{
-              background: reaction.mine ? "#ffffff" : "#1f1f1f",
-              color: reaction.mine ? "#000000" : "#f5f5f4",
-              border: "1px solid rgba(235,235,235,0.14)",
-            }}
-          >
-            <span aria-hidden>{reaction.emoji}</span>
-            {reaction.count}
-          </button>
-        ))}
-      </div>
-    );
-  };
-
   const replyQuote = (message: GroupChatMessage) => {
     if (!message.replyToId) return null;
     const reply = message.replyTo;
@@ -420,101 +379,6 @@ export function MessageTimeline({
     );
   };
 
-  const actionBar = (message: GroupChatMessage, own: boolean) => {
-    if (selectedId !== message.id) return null;
-    if (!canReactTo(message)) return null;
-    const canEdit = message.canEdit && message.kind === "text";
-    const pill =
-      "flex items-center gap-1.5 rounded-full border border-[rgba(235,235,235,0.38)] bg-[#1f1f1f] px-3.5 py-1.5 text-[12.5px] font-semibold text-white active:scale-95";
-    return (
-      <>
-        <div
-          className={`mt-2 flex flex-wrap items-center gap-1.5 ${
-            own ? "justify-end pr-[60px]" : "pl-[62px]"
-          }`}
-        >
-          <button
-            type="button"
-            className={pill}
-            onClick={() => {
-              onSelect(null);
-              onReply(message);
-            }}
-          >
-            <Reply size={13} /> Reply
-          </button>
-          <button
-            type="button"
-            className={pill}
-            aria-expanded={emojiFor === message.id}
-            onClick={() => setEmojiFor(emojiFor === message.id ? null : message.id)}
-          >
-            <SmilePlus size={13} /> React
-          </button>
-          {canEdit ? (
-            <button
-              type="button"
-              className={pill}
-              onClick={() => {
-                onSelect(null);
-                onEdit(message);
-              }}
-            >
-              <Pencil size={13} /> Edit
-            </button>
-          ) : null}
-          {isLeader ? (
-            <button
-              type="button"
-              className={pill}
-              onClick={() => {
-                onSelect(null);
-                onPin(message);
-              }}
-            >
-              {message.pinnedAt ? <Bookmark size={13} /> : <Pin size={13} />}
-              {message.pinnedAt ? "Unpin" : "Pin"}
-            </button>
-          ) : null}
-          {message.canDelete ? (
-            <button
-              type="button"
-              className={pill}
-              onClick={() => {
-                onSelect(null);
-                onDelete(message);
-              }}
-            >
-              <Trash2 size={13} /> Delete
-            </button>
-          ) : null}
-        </div>
-        {emojiFor === message.id ? (
-          <div
-            className={`mt-1.5 flex flex-wrap gap-1.5 ${
-              own ? "justify-end pr-[60px]" : "pl-[62px]"
-            }`}
-          >
-            {QUICK_REACTIONS.map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                aria-label={`React with ${emoji}`}
-                onClick={() => {
-                  onReact(message, emoji);
-                  setEmojiFor(null);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[rgba(235,235,235,0.38)] bg-[#1f1f1f] text-[16px] active:scale-95"
-              >
-                <span aria-hidden>{emoji}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </>
-    );
-  };
-
   const ownReceipt = (createdAt: string, isLastOwn: boolean) => (
     <p className="mt-1.5 flex items-center gap-1.5 pr-1 text-[12px] text-[#a3a3a3]">
       <span>{chatMessageTime(createdAt)}</span>
@@ -522,6 +386,83 @@ export function MessageTimeline({
       {isLastOwn && seenLabel ? <span>{seenLabel}</span> : null}
     </p>
   );
+
+  const forwardedFrom = (message: GroupChatMessage): string | null => {
+    const forwarded = message.meta?.forwarded;
+    if (!forwarded || typeof forwarded !== "object" || Array.isArray(forwarded)) {
+      return null;
+    }
+    const name = (forwarded as { senderName?: unknown }).senderName;
+    return typeof name === "string" && name.trim() ? name.trim() : null;
+  };
+
+  const forwardedLabel = (message: GroupChatMessage) => {
+    const name = forwardedFrom(message);
+    return name ? (
+      <span className="mb-1 block text-[11px] font-medium text-[#a3a3a3]">
+        Forwarded from {name}
+      </span>
+    ) : null;
+  };
+
+  const bubbleBody = (
+    message: GroupChatMessage,
+    entry: Extract<TimelineEntry, { type: "bubble" }>,
+    own: boolean
+  ) => {
+    const bKind = entry.bubbleKind;
+    if (bKind === "text") {
+      return (
+        <div
+          className={
+            own
+              ? "max-w-full rounded-[16px] bg-[#2b2b2b] px-4 py-3 text-left"
+              : "block max-w-[88%] rounded-[16px] bg-[#1d1d1d] px-4 py-3 text-left"
+          }
+        >
+          {forwardedLabel(message)}
+          {replyQuote(message)}
+          <span className="block whitespace-pre-wrap text-[15.5px] leading-[1.5] text-[#f5f5f4] [overflow-wrap:anywhere]">
+            {entry.text || "\u00a0"}
+          </span>
+        </div>
+      );
+    }
+    if (bKind === "pdf") {
+      return (
+        <div className="block max-w-full text-left">
+          {forwardedLabel(message)}
+          {replyQuote(message)}
+          <PdfCard
+            filename={
+              typeof message.meta?.filename === "string"
+                ? message.meta.filename
+                : previewImageName(message.attachmentPath)
+            }
+            bytes={message.attachmentBytes ?? null}
+            url={message.attachmentUrl}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className={own ? "max-w-full text-left" : "block max-w-full text-left"}>
+        {forwardedLabel(message)}
+        {replyQuote(message)}
+        <MediaCard
+          url={message.attachmentUrl}
+          kind={bKind === "gif" ? "gif" : "image"}
+          alt={own ? `Photo shared by ${me.name}` : `Photo shared by ${entry.senderName}`}
+          onOpen={onOpenLightbox}
+        />
+        {entry.text ? (
+          <span className="mt-1.5 block max-w-[240px] whitespace-pre-wrap text-[14px] leading-relaxed text-[#f5f5f4] [overflow-wrap:anywhere]">
+            {entry.text}
+          </span>
+        ) : null}
+      </div>
+    );
+  };
 
   const renderBubbleEntry = (
     entry: Extract<TimelineEntry, { type: "bubble" }>,
@@ -533,6 +474,37 @@ export function MessageTimeline({
     const bKind = entry.bubbleKind;
     const otherOnline = !own && onlineIds.has(entry.senderId);
     const time = chatMessageTime(entry.createdAt);
+    const actions = (
+      <MessageActionWrapper
+        messageId={message.id}
+        mine={own}
+        text={message.body}
+        hasBody={message.body.trim().length > 0}
+        kind={bKind}
+        canEdit={message.canEdit && message.kind === "text"}
+        canPin={isLeader}
+        pinned={!!message.pinnedAt}
+        canDelete={message.canDelete && own}
+        createdAt={message.createdAt}
+        senderName={own ? "You" : message.senderName}
+        editedAt={message.editedAt}
+        pinnedAt={message.pinnedAt}
+        reactions={message.reactions}
+        active={selectedId === message.id}
+        setActive={(open) => {
+          onSelect(open ? message.id : null);
+        }}
+        onReply={() => onReply(message)}
+        onEdit={() => onEdit(message)}
+        onPin={() => onPin(message)}
+        onDelete={() => onDelete(message)}
+        onReact={(emoji) => onReact(message, emoji)}
+        onNotify={onNotify}
+        className={own ? undefined : bKind === "text" ? "max-w-[88%]" : "max-w-full"}
+      >
+        {bubbleBody(message, entry, own)}
+      </MessageActionWrapper>
+    );
 
     if (own) {
       return (
@@ -545,57 +517,12 @@ export function MessageTimeline({
                   <span className="text-[12.5px] text-[#a3a3a3]">{time}</span>
                 </p>
               ) : null}
-
-              {bKind === "text" ? (
-                <button
-                  type="button"
-                  onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                  className="max-w-full rounded-[16px] bg-[#2b2b2b] px-4 py-3 text-left"
-                >
-                  {replyQuote(message)}
-                  <span className="block whitespace-pre-wrap text-[15.5px] leading-[1.5] text-[#f5f5f4] [overflow-wrap:anywhere]">
-                    {entry.text || "\u00a0"}
-                  </span>
-                </button>
-              ) : bKind === "pdf" ? (
-                <button
-                  type="button"
-                  onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                  className="max-w-full text-left"
-                >
-                  {replyQuote(message)}
-                  <PdfCard
-                    filename={
-                      typeof message.meta?.filename === "string"
-                        ? message.meta.filename
-                        : previewImageName(message.attachmentPath)
-                    }
-                    bytes={message.attachmentBytes ?? null}
-                    url={message.attachmentUrl}
-                  />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                  className="max-w-full text-left"
-                >
-                  {replyQuote(message)}
-                  <MediaCard
-                    url={message.attachmentUrl}
-                    kind={bKind === "gif" ? "gif" : "image"}
-                    alt={`Photo shared by ${me.name}`}
-                    onOpen={onOpenLightbox}
-                  />
-                  {entry.text ? (
-                    <span className="mt-1.5 block max-w-[240px] whitespace-pre-wrap text-[14px] leading-relaxed text-[#f5f5f4] [overflow-wrap:anywhere]">
-                      {entry.text}
-                    </span>
-                  ) : null}
-                </button>
-              )}
-
-              {reactionChips(message, true)}
+              {actions}
+              <MessageReactions
+                reactions={message.reactions ?? []}
+                align="end"
+                onToggle={(emoji) => onReact(message, emoji)}
+              />
               {ownReceipt(entry.createdAt, isLastOwn)}
             </div>
             {firstOfGroup ? (
@@ -604,7 +531,6 @@ export function MessageTimeline({
               <span aria-hidden className="block w-12 shrink-0" />
             )}
           </div>
-          {actionBar(message, true)}
         </div>
       );
     }
@@ -626,63 +552,17 @@ export function MessageTimeline({
                 <span className="text-[12.5px] text-[#a3a3a3]">{time}</span>
               </p>
             ) : null}
-
-            {bKind === "text" ? (
-              <button
-                type="button"
-                onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                className="block max-w-[88%] rounded-[16px] bg-[#1d1d1d] px-4 py-3 text-left"
-              >
-                {replyQuote(message)}
-                <span className="block whitespace-pre-wrap text-[15.5px] leading-[1.5] text-[#f5f5f4] [overflow-wrap:anywhere]">
-                  {entry.text || "\u00a0"}
-                </span>
-              </button>
-            ) : bKind === "pdf" ? (
-              <button
-                type="button"
-                onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                className="block max-w-full text-left"
-              >
-                {replyQuote(message)}
-                <PdfCard
-                  filename={
-                    typeof message.meta?.filename === "string"
-                      ? message.meta.filename
-                      : previewImageName(message.attachmentPath)
-                  }
-                  bytes={message.attachmentBytes ?? null}
-                  url={message.attachmentUrl}
-                />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelect(selectedId === message.id ? null : message.id)}
-                className="block max-w-full text-left"
-              >
-                {replyQuote(message)}
-                <MediaCard
-                  url={message.attachmentUrl}
-                  kind={bKind === "gif" ? "gif" : "image"}
-                  alt={`Photo shared by ${entry.senderName}`}
-                  onOpen={onOpenLightbox}
-                />
-                {entry.text ? (
-                  <span className="mt-1.5 block max-w-[240px] whitespace-pre-wrap text-[14px] leading-relaxed text-[#f5f5f4] [overflow-wrap:anywhere]">
-                    {entry.text}
-                  </span>
-                ) : null}
-              </button>
-            )}
-
+            {actions}
             {message.editedAt ? (
               <span className="mt-1 block text-[11.5px] text-[#737373]">edited</span>
             ) : null}
-            {reactionChips(message, false)}
+            <MessageReactions
+              reactions={message.reactions ?? []}
+              align="start"
+              onToggle={(emoji) => onReact(message, emoji)}
+            />
           </div>
         </div>
-        {actionBar(message, false)}
       </div>
     );
   };

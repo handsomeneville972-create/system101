@@ -24,6 +24,11 @@ import {
   openDirectThreadAction,
   type DirectAttachmentInput,
 } from "@/lib/actions/direct-messages";
+import { deleteChatMessage, toggleChatReaction } from "@/lib/actions/messages";
+import {
+  applyDirectReaction,
+  directAsDeleted,
+} from "@/components/messages/direct/direct-chat-model";
 import type {
   DirectMessage,
   DirectPeer,
@@ -61,6 +66,16 @@ function realKeyOf(peer: { id: string; username: string | null }): string {
   return `real:${peer.username ?? peer.id}`;
 }
 
+function replyPreviewText(message: DirectMessage): string {
+  if (message.deletedAt) return "Message removed";
+  if (message.body.trim()) return message.body.trim();
+  if (message.kind === "pdf") return "PDF";
+  if (message.kind === "image" || message.kind === "gif") {
+    return message.kind === "gif" ? "GIF" : "Photo";
+  }
+  return "Message";
+}
+
 function directToChatMsg(
   message: DirectMessage,
   peer: DirectPeer,
@@ -68,7 +83,8 @@ function directToChatMsg(
   meAvatar?: string | null,
 ): ChatMsg {
   const mine = message.senderId === meId;
-  const kind: ChatMsg["kind"] = message.deletedAt
+  const deleted = !!message.deletedAt;
+  const kind: ChatMsg["kind"] = deleted
     ? "text"
     : message.kind === "image" ||
         message.kind === "gif" ||
@@ -85,17 +101,42 @@ function directToChatMsg(
     own: mine,
     name: mine ? "You" : message.senderName || peer.name,
     avatar: mine ? meAvatar ?? "" : message.senderAvatarUrl ?? peer.avatarUrl ?? "",
-    text: message.deletedAt ? "Message deleted" : message.body,
+    text: deleted ? "Message deleted" : message.body,
     time: clockTime(message.createdAt),
     kind,
-    attachmentUrl: message.deletedAt ? null : message.attachmentUrl,
-    attachmentMime: message.deletedAt ? null : message.attachmentMime,
+    attachmentUrl: deleted ? null : message.attachmentUrl,
+    attachmentMime: deleted ? null : message.attachmentMime,
     filename,
     createdAt: message.createdAt,
     pending: message.id.startsWith("pending-"),
     meta: message.meta,
     conversationId: message.conversationId,
     peerId: peer.id,
+    senderId: message.senderId,
+    reactions: deleted ? [] : message.reactions,
+    canDelete: !deleted && message.canDelete,
+    canEdit: false,
+    deletedAt: message.deletedAt,
+    editedAt: message.editedAt,
+    pinnedAt: message.pinnedAt,
+    replyToId: message.replyToId,
+    replyTo: message.replyTo
+      ? `${message.replyTo.senderName}: ${replyPreviewText(
+          {
+            ...message,
+            body: message.replyTo.body,
+            deletedAt: message.replyTo.deleted ? "deleted" : null,
+            kind:
+              message.replyTo.mediaMime === "application/pdf"
+                ? "pdf"
+                : message.replyTo.hasImage
+                  ? message.replyTo.mediaMime === "image/gif"
+                    ? "gif"
+                    : "image"
+                  : "text",
+          } as DirectMessage
+        )}`
+      : undefined,
   };
 }
 
@@ -189,6 +230,158 @@ export function MessagesClient({
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
   }, []);
+
+  const realThreadsRef = useRef(realThreads);
+  useEffect(() => {
+    realThreadsRef.current = realThreads;
+  }, [realThreads]);
+
+  const setThreadMessage = useCallback(
+    (key: string, messageId: string, updater: (current: DirectMessage) => DirectMessage, fallback?: DirectMessage) => {
+      setRealThreads((previous) => {
+        const thread = previous[key];
+        if (!thread) return previous;
+        let changed = false;
+        const messages = thread.messages.map((message) => {
+          if (message.id !== messageId) return message;
+          const next = fallback && !thread.messages.some((item) => item.id === messageId)
+            ? fallback
+            : updater(message);
+          if (next !== message) changed = true;
+          return next;
+        });
+        return changed ? { ...previous, [key]: { ...thread, messages } } : previous;
+      });
+    },
+    []
+  );
+
+  const handleInboxReact = useCallback(
+    async (key: string, messageId: string, emoji: string) => {
+      const thread = realThreadsRef.current[key];
+      const current = thread?.messages.find((message) => message.id === messageId);
+      if (!thread || !current || current.deletedAt) return;
+      const mine = current.reactions.some(
+        (group) =>
+          group.emoji === emoji &&
+          group.users.some((user) => user.id === me.id)
+      );
+      const add = !mine;
+      setThreadMessage(key, messageId, (item) =>
+        applyDirectReaction(item, me.id, me.name, emoji, add, me.id)
+      );
+      try {
+        const result = await toggleChatReaction(messageId, emoji);
+        if (!result.ok) {
+          setThreadMessage(key, messageId, () => current);
+          showToast(result.error);
+          return;
+        }
+        if (result.added !== add) {
+          setThreadMessage(key, messageId, (item) =>
+            applyDirectReaction(item, me.id, me.name, emoji, result.added, me.id)
+          );
+        }
+      } catch {
+        setThreadMessage(key, messageId, () => current);
+        showToast("Could not update that reaction. Try again.");
+      }
+    },
+    [me.id, me.name, setThreadMessage, showToast]
+  );
+
+  const handleInboxDelete = useCallback(
+    async (key: string, messageId: string) => {
+      const thread = realThreadsRef.current[key];
+      const current = thread?.messages.find((message) => message.id === messageId);
+      if (!thread || !current || !current.canDelete || current.deletedAt) return;
+      setThreadMessage(key, messageId, () => directAsDeleted(current));
+      try {
+        const result = await deleteChatMessage(messageId);
+        if (!result.ok) {
+          setThreadMessage(key, messageId, () => current);
+          showToast(result.error);
+          throw new Error(result.error);
+        }
+        showToast("Message deleted");
+      } catch (cause) {
+        if (cause instanceof Error && cause.message) {
+          throw cause;
+        }
+        setThreadMessage(key, messageId, () => current);
+        showToast("Could not delete that message. Try again.");
+        throw new Error("delete failed");
+      }
+    },
+    [setThreadMessage, showToast]
+  );
+
+  const refreshInboxThread = useCallback(
+    async (key: string) => {
+      const thread = realThreadsRef.current[key];
+      if (!thread) return;
+      try {
+        const result = await openDirectThreadAction(thread.peer.id);
+        if (!result.ok) return;
+        const updated = result.thread;
+        setRealThreads((previous) => ({
+          ...previous,
+          [key]: {
+            key,
+            conversationId: updated.conversationId,
+            peer: updated.peer,
+            me: { ...updated.me, avatarUrl: me.avatarUrl ?? null },
+            messages: updated.messages,
+          },
+        }));
+      } catch {
+        // The next thread open or refresh will reconcile.
+      }
+    },
+    [me.avatarUrl]
+  );
+
+  useEffect(() => {
+    const sb = supabaseBrowser();
+    const applyReactionEvent = (
+      row: {
+        message_id?: string;
+        conversation_id?: string;
+        user_id?: string;
+        emoji?: string;
+      },
+      add: boolean
+    ) => {
+      if (!row.message_id || !row.conversation_id || !row.user_id || !row.emoji) {
+        return;
+      }
+      const entry = Object.entries(realThreadsRef.current).find(
+        ([, thread]) => thread.conversationId === row.conversation_id
+      );
+      if (!entry) return;
+      const [key, thread] = entry;
+      const name = row.user_id === me.id ? me.name : thread.peer.name;
+      setThreadMessage(key, row.message_id, (item) =>
+        applyDirectReaction(item, row.user_id!, name, row.emoji!, add, me.id)
+      );
+    };
+    const channel = sb
+      .channel(`inbox:reactions:${me.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "message_reactions" },
+        (payload) => applyReactionEvent(payload.new as Record<string, string>, true)
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "message_reactions" },
+        (payload) => applyReactionEvent(payload.old as Record<string, string>, false)
+      )
+      .subscribe();
+    return () => {
+      void sb.removeChannel(channel);
+    };
+  }, [me.id, me.name, setThreadMessage]);
 
   // Viewing Messages clears the sidebar badge for both sidebars.
   useEffect(() => {
@@ -363,6 +556,9 @@ export function MessagesClient({
     }
     const activeConversationId = conversationId;
     const pendingId = `pending-${newId()}`;
+    const replyTarget = payload.replyToId
+      ? data.messages.find((message) => message.id === payload.replyToId)
+      : null;
     const pendingMessage: ChatMsg = {
       id: pendingId,
       own: true,
@@ -377,6 +573,7 @@ export function MessagesClient({
         : payload.attachment?.mime ?? null,
       filename: payload.attachment?.filename ?? null,
       pending: true,
+      replyTo: replyTarget ? replyPreviewText(replyTarget) : undefined,
     };
     setRealPending((previous) => ({
       ...previous,
@@ -397,6 +594,7 @@ export function MessagesClient({
       const result = await sendDirectMessage({
         conversationId: activeConversationId,
         body: payload.text.trim(),
+        replyToId: payload.replyToId ?? null,
         giphy: payload.giphy
           ? {
               id: payload.giphy.id,
@@ -594,6 +792,15 @@ export function MessagesClient({
             onCreateSuggy={openSuggySheet}
             onOpenGif={openGifPicker}
             onToast={showToast}
+            onDeleteMessage={(messageId) =>
+              activeView ? handleInboxDelete(activeView.key, messageId) : undefined
+            }
+            onReactMessage={(messageId, emoji) => {
+              if (activeView) void handleInboxReact(activeView.key, messageId, emoji);
+            }}
+            onForwarded={() => {
+              if (activeView?.kind === "real") void refreshInboxThread(activeView.key);
+            }}
           />
         ) : (
           <EmptyChatPanel />

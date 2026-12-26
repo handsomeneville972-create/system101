@@ -139,6 +139,7 @@ export function DirectChat({
     Map<string, { name: string; at: number }>
   >(() => new Map());
   const [lightbox, setLightbox] = useState<ChatMessage | null>(null);
+  const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -583,7 +584,6 @@ export function DirectChat({
           event: "INSERT",
           schema: "public",
           table: "message_reactions",
-          filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
           applyReactionRow(payload.new as ReactionEventRow, true);
@@ -595,7 +595,6 @@ export function DirectChat({
           event: "DELETE",
           schema: "public",
           table: "message_reactions",
-          filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
           applyReactionRow(payload.old as ReactionEventRow, false);
@@ -1062,8 +1061,12 @@ export function DirectChat({
       cancelEdit();
       return;
     }
-    if (replyTo) setReplyTo(null);
-  }, [cancelEdit, editing, lightbox, replyTo]);
+    if (replyTo) {
+      setReplyTo(null);
+      return;
+    }
+    if (activeActionsId) setActiveActionsId(null);
+  }, [activeActionsId, cancelEdit, editing, lightbox, replyTo]);
 
   const handleSend = useCallback(async () => {
     if (sendingRef.current) return;
@@ -1747,6 +1750,12 @@ export function DirectChat({
                 onReact={handleReact}
                 onPin={handlePin}
                 onJumpTo={jumpToMessage}
+                activeActionsId={activeActionsId}
+                onActiveActionsChange={setActiveActionsId}
+                onNotify={showToast}
+                onForwarded={() => {
+                  window.setTimeout(() => void refreshNow(), 350);
+                }}
               />
             );
           })}

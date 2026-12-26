@@ -41,6 +41,14 @@ export type ChatMsg = {
   meta?: Record<string, unknown>;
   conversationId?: string | null;
   peerId?: string | null;
+  senderId?: string | null;
+  reactions?: import("@/lib/data/messages").ChatReaction[];
+  canDelete?: boolean;
+  canEdit?: boolean;
+  deletedAt?: string | null;
+  editedAt?: string | null;
+  pinnedAt?: string | null;
+  replyToId?: string | null;
 };
 
 function startOfDay(timestamp: number): number {

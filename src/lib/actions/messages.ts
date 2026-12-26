@@ -160,10 +160,26 @@ export async function toggleChatReaction(
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("toggle_message_reaction", {
+  let { data, error } = await sb.rpc("set_message_reaction", {
     p_message: messageId,
     p_emoji: emoji,
   });
+
+  // Older databases only have the toggle RPC; fall back without breaking
+  // reaction delivery. New databases atomically replace the user's reaction.
+  if (
+    error &&
+    (error.code === "PGRST202" ||
+      error.code === "42883" ||
+      /set_message_reaction/.test(error.message ?? ""))
+  ) {
+    const fallback = await sb.rpc("toggle_message_reaction", {
+      p_message: messageId,
+      p_emoji: emoji,
+    });
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     console.error("toggleChatReaction", error);
@@ -185,6 +201,20 @@ export async function deleteChatMessage(messageId: string): Promise<DeleteChatMe
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
+  const { data: target, error: targetError } = await sb
+    .from("messages")
+    .select("sender_id")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (targetError) {
+    return { ok: false, error: "Could not delete this message." };
+  }
+  if (!target) {
+    return { ok: false, error: "Message not found." };
+  }
+  if (target.sender_id !== user.id) {
+    return { ok: false, error: "You can only delete your own messages." };
+  }
   const { data, error } = await sb.rpc("delete_message", { p_message: messageId });
   if (error) {
     const text = error.message ?? "";
