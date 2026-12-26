@@ -14,8 +14,6 @@ const STORAGE_KEY = "sys.sidebar.collapsed";
 const MEDIA_QUERY = "(min-width: 768px)";
 
 const listeners = new Set<() => void>();
-// Desktop starts expanded (248px); the logo toggles the slim rail.
-let fallbackCollapsed = false;
 
 function subscribeCollapsed(callback: () => void) {
   listeners.add(callback);
@@ -30,12 +28,8 @@ function subscribeCollapsed(callback: () => void) {
 }
 
 function getCollapsedSnapshot() {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === null ? fallbackCollapsed : stored === "1";
-  } catch {
-    return fallbackCollapsed;
-  }
+  // Desktop navigation is permanent and never collapses.
+  return false;
 }
 
 function getServerCollapsedSnapshot() {
@@ -99,12 +93,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const toggleCollapsed = useCallback(() => {
-    const next = !getCollapsedSnapshot();
-    fallbackCollapsed = next;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
-    } catch {}
-    listeners.forEach((listener) => listener());
+    // No-op: the desktop sidebar never collapses into an icon rail.
   }, []);
 
   const openMobile = useCallback(() => {

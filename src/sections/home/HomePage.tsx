@@ -39,7 +39,6 @@ export function HomePage({
   const [posts, setPosts] = useState<HomePost[]>(initialFeed);
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const showToast = useCallback((message: string) => {
@@ -217,10 +216,7 @@ export function HomePage({
       <div className="flex flex-col gap-4 p-3 sm:p-4">
         <div id="home-composer">
           <Composer
-            openMenu={openMenu}
-            setOpenMenu={setOpenMenu}
             onPost={publishPost}
-            onCreateSuggy={() => onNavigate("suggy")}
             showToast={showToast}
             onOpenProfile={openProfile}
             userId={viewer.id}

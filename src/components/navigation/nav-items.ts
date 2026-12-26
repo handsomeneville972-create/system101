@@ -1,32 +1,62 @@
 import {
   Bell,
   Bookmark,
+  BookOpen,
   Compass,
   House,
+  LayoutGrid,
+  Lightbulb,
   MessageCircle,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
+
+export type NavBadge = "messages" | "notifications" | "group";
 
 export type PrimaryNavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  badge?: "messages" | "notifications";
+  badge?: NavBadge;
+  avatar?: boolean;
 };
 
+/** The reference De'System sidebar order. */
 export const PRIMARY_NAV: PrimaryNavItem[] = [
   { href: "/home", label: "Home", icon: House },
-  { href: "/findem", label: "Explore", icon: Compass },
+  { href: "/profile", label: "Profile", icon: UserRound, avatar: true },
+  { href: "/findem", label: "Find'em", icon: Compass },
+  { href: "/suggy", label: "Suggy", icon: Lightbulb },
+  { href: "/groups", label: "Group Chat", icon: UsersRound, badge: "group" },
+  { href: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
   {
     href: "/notifications",
     label: "Notifications",
     icon: Bell,
     badge: "notifications",
   },
-  { href: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
+  { href: "/ebooku", label: "Ebooku", icon: BookOpen },
+  { href: "/apps", label: "Apps", icon: LayoutGrid },
+];
+
+/** Compact bottom navigation for phones (more routes live in More). */
+export const MOBILE_NAV: PrimaryNavItem[] = [
+  "/home",
+  "/findem",
+  "/notifications",
+  "/messages",
+  "/profile",
+]
+  .map((href) => PRIMARY_NAV.find((item) => item.href === href))
+  .filter((item): item is PrimaryNavItem => Boolean(item));
+
+export const SHEET_LINKS = [
+  { href: "/apps", label: "Apps", icon: LayoutGrid },
+  { href: "/ebooku", label: "Ebooku", icon: BookOpen },
+  { href: "/suggy", label: "Suggy", icon: Lightbulb },
+  { href: "/groups", label: "Group Chat", icon: UsersRound },
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
 export function isNavActive(pathname: string | null, href: string): boolean {

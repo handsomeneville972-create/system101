@@ -306,7 +306,6 @@ function SidebarBottom({
 export function ProfileDesktopSidebar({
   asideRef,
   expanded,
-  onToggleExpanded,
   active,
   badges,
   ownAvatar,
@@ -353,23 +352,9 @@ export function ProfileDesktopSidebar({
         expanded ? "w-[248px] px-1 py-5" : "w-16 px-0 py-2 lg:w-[76px]"
       }`}
     >
-      <button
-        type="button"
-        onClick={() => {
-          setRailTip(null);
-          onRequestCloseMenus?.();
-          onToggleExpanded();
-        }}
-        aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-        onMouseEnter={expanded ? undefined : showRailTip("Expand sidebar")}
-        onMouseLeave={expanded ? undefined : hideRailTip}
-        onFocus={expanded ? undefined : showRailTip("Expand sidebar")}
-        onBlur={expanded ? undefined : hideRailTip}
-        className={
-          expanded
-            ? "flex shrink-0 items-center gap-3 rounded-2xl px-1 py-1 text-left"
-            : "rail-tile relative mx-2 flex h-[60px] w-[calc(100%-16px)] shrink-0 items-center justify-center"
-        }
+      <div
+        aria-label="De'System"
+        className="flex shrink-0 items-center gap-3 rounded-2xl px-1 py-1 text-left"
       >
         {/* Local reference logo asset; not a fit for next/image. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -386,7 +371,7 @@ export function ProfileDesktopSidebar({
             De&apos;System
           </span>
         ) : null}
-      </button>
+      </div>
 
       <div className={`flex min-h-0 flex-1 ${expanded ? "mt-6" : "mt-2"}`}>
         <SidebarNavList

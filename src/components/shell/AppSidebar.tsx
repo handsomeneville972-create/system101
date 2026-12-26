@@ -300,7 +300,6 @@ export function AppSidebar({
     mounted,
     mobileOpen,
     isDesktop,
-    toggleCollapsed,
     closeMobile,
   } = useSidebar();
   const pathname = usePathname();
@@ -331,14 +330,9 @@ export function AppSidebar({
     profileHref.startsWith("/@") &&
     (pathname === profileHref || pathname.startsWith(`${profileHref}/`));
   const showTooltip = collapsed && isDesktop;
-  const brandLabel = isDesktop
-    ? collapsed
-      ? "Expand sidebar"
-      : "Collapse sidebar"
-    : "Close navigation";
+  const brandLabel = isDesktop ? "De'System" : "Close navigation";
   const handleBrandClick = () => {
-    if (isDesktop) toggleCollapsed();
-    else closeMobile();
+    if (!isDesktop) closeMobile();
   };
 
   const iconClass = "h-[19px] w-[19px]";

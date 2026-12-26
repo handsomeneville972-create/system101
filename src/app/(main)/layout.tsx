@@ -85,6 +85,13 @@ export default async function MainLayout({
     slug: app.slug,
   }));
 
+  const connections: RightRailPerson[] = network.connections.slice(0, 4).map((person) => ({
+    id: person.id,
+    name: person.name,
+    username: person.username,
+    avatarUrl: person.avatarUrl,
+  }));
+
   const people: RightRailPerson[] = network.suggestions.slice(0, 4).map((person) => ({
     id: person.id,
     name: person.name,
@@ -112,6 +119,7 @@ export default async function MainLayout({
               groups={groups}
               signals={railSignals}
               apps={railApps}
+              connections={connections}
               people={people}
             />
           </RightRailSlot>
@@ -119,6 +127,10 @@ export default async function MainLayout({
       </div>
       <MobileBottomNav
         userId={user.id}
+        user={{
+          name: displayName,
+          avatarUrl: resolvedAvatar,
+        }}
         unreadMessages={messages}
         unreadNotifications={notifications}
       />

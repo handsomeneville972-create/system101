@@ -83,7 +83,7 @@ export function ProfilePage({
   onSignOut,
 }: ProfilePageProps) {
   const router = useRouter();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded] = useState(true);
   const [drawer, setDrawer] = useState(false);
   const [tab, setTab] = useState<"posts" | "apps" | "books">("posts");
   const [sheet, setSheet] = useState<null | "editProfile" | "signout">(null);
@@ -329,7 +329,7 @@ export function ProfilePage({
         <ProfileDesktopSidebar
           asideRef={sidebarRef}
           expanded={expanded}
-          onToggleExpanded={() => setExpanded((value) => !value)}
+          onToggleExpanded={() => {}}
           active="profile"
           badges={badges}
           ownAvatar={viewer.avatarUrl}

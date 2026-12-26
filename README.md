@@ -50,29 +50,26 @@ courses. A project of C. Levi Company.
 
 Authenticated product routes (`/home`, `/apps`, `/messages`, `/notifications`,
 `/findem`, `/suggy`, `/ebooku`, `/groups`, `/dashboard`, `/bookmarks`, etc.)
-live under the `(main)` route group. Its layout renders the X-inspired
-permanent, non-collapsing navigation shell
+live under the `(main)` route group. Its layout renders the permanent,
+non-collapsing De'System reference navigation shell
 (`src/components/navigation/DesktopSidebar.tsx` and
 `MobileBottomNav.tsx`): a centered `max-w-[1265px]` flex container with a
-sticky 275px labeled sidebar (`hidden md:flex`, Home / Explore / Notifications
-/ Messages / Bookmarks / Profile / More, Post CTA, pinned profile pill), a
-window-scrolling `max-w-[600px]` center feed column, and a `hidden lg:block`
-350px sticky right rail with search, trending groups/Suggy and follow
-suggestions. Below `md` the sidebar is hidden and a fixed bottom navigation bar
-is shown instead. `/messages` widens its center column on desktop and hides the
-right rail. `/home` uses the shared layout with the real-data feed
-(`src/sections/home/*`: composer, posts, likes, replies, load-more). `/profile`,
-`/@username`, and `/settings` keep their standalone rich reference surfaces
-with their own sidebars and honeycomb backdrops.
-
-`/settings` is another standalone reference surface (outside `(app)`): the left
-sidebar (expanded 248px or slim rail toggle) carries large thin pointy-top
-honeycomb outlines behind Settings/Sign out/footer, while the right settings
-panel card carries the same honeycomb in its top-right and bottom-left corners.
-The panel and category column scroll independently; below `md` the header logo
-button opens the mobile drawer and categories become horizontally scrolling
-chips. Shared UI lives in `src/components/ui/sheet.tsx`,
-`src/components/ui/honeycomb.tsx` and `src/components/shell/oct-icon.tsx`.
+sticky 275px sidebar (`hidden md:flex`) using the De'System logo + wordmark,
+octagon icon tiles, honeycomb bottom backdrop, reference nav order (Home,
+Profile, Find'em, Suggy, Group Chat, Messages, Notifications, Ebooku, Apps),
+active white pill, bottom Upload button opening the Create Post / Create Suggy
+menu, Settings, Sign out and legal links. No collapse toggle or icon-only rail
+exists. The center feed column is `w-full max-w-[600px] min-h-screen` and
+scrolls naturally with the window; the `hidden lg:block` 350px sticky right
+rail keeps the search bar at the top-right followed by real-data Your web cards
+(Network, Suggested to network with working Network buttons, Trending in the
+web). Below `md` the sidebar is hidden and a fixed bottom navigation bar with a
+More/Upload sheet is shown. `/messages` widens its center column on desktop and
+hides the right rail. `/home` uses the shared layout with the real-data feed
+(`src/sections/home/*`); its composer has photo attach + Post only, with the
+Create menu moved to the sidebar Upload button. `/profile`, `/@username`, and
+`/settings` keep their rich reference surfaces with permanently expanded
+sidebars (no collapse control).
 
 ## Database & migrations
 

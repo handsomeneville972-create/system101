@@ -92,7 +92,7 @@ export default function SettingsPage({
   const displayAvatar = ownAvatar ?? viewer?.avatarUrl ?? null;
   const seenSections = useSeenSidebarSections(userId);
   const sidebarBadges = omitSeenSections(badges ?? {}, seenSections);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded] = useState(true);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -183,7 +183,7 @@ export default function SettingsPage({
             }
             settingsRef.current = merged;
             setSettings(merged);
-            setExpanded(merged.sidebarDefault === "expanded");
+            // The desktop sidebar is permanent and never collapses.
           }
         }
         const blocked = window.localStorage.getItem(`${storageKey}.blocked`);
@@ -278,7 +278,7 @@ export default function SettingsPage({
     settingsRef.current = next;
     setSettings(next);
     if (patch.sidebarDefault !== undefined) {
-      setExpanded(patch.sidebarDefault === "expanded");
+      // The desktop sidebar is permanent and never collapses.
     }
     if (!silent) void persistSettings(next, quiet);
   };
@@ -428,7 +428,7 @@ export default function SettingsPage({
       >
         <SettingsDesktopSidebar
           expanded={expanded}
-          onToggleExpanded={() => setExpanded((value) => !value)}
+          onToggleExpanded={() => {}}
           badges={sidebarBadges}
           logoUrl={logoUrl}
           ownAvatar={displayAvatar}
