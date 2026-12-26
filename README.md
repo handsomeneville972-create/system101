@@ -40,10 +40,10 @@ courses. A project of C. Levi Company.
 | Group Chat | `/groups`, `/messages/[slug]` | `/groups` lists real groups from `groups`/`group_members` with member counts and join/view/open-chat actions; `/messages/[slug]` is the realtime group room. Reference seed groups/messages/assets were removed |
 | Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
 | Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `request_votes`, `group_invites` |
-| Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish` | `apps`, `app_events`, `payments`; Paystack checkout |
+| Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish`, `/dashboard/apps` | Signed-in `AppShell`; `apps`, `app_likes`, `app_saves`, `app_events`, `app_ad_campaigns`, `app_ad_events`, `payments`. Discover/Alternatives/Categories/Collections/My Apps/Submit App/Advertise, compact cards, real 30-min GitHub status cache (`github_cache`), $4.99 Paystack listing fee with auto-approve webhook, KES Paystack sponsored campaigns (Silver/Gold/Platinum monthly or yearly) with real impression/click stats |
 | Ebooku | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | `ebooks`, `reviews`, `payments`; private `ebook-files` / `ebook-covers` |
 | De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
-| Profile | `/profile`, `/@username` (legacy `/u/*` 308) | Real signed-in profile with signed avatar/banner (`avatars` bucket; banner path in auth `user_metadata.banner_url`), persisted Edit Profile (display name, username via `set_username`, category, bio), avatar/banner upload+remove, real posts/apps/books/groups/network, public `/@username` renders real avatar/banner/posts/content; no seed fixtures |
+| Profile | `/profile`, `/@username` (legacy `/u/*` 308) | Real signed-in profile rebuilt in the rich standalone layout: fixed profile sidebar + honeycomb, banner/avatar upload+remove (`avatars` bucket; banner path in auth `user_metadata.banner_url`), persisted Edit Profile (display name, username via `set_username`, category, bio), real posts/apps/books/groups, and right rail (Your web, Suggested to network, People, Account); public `/@username` renders real avatar/banner/posts/content; no seed fixtures |
 | Notifications | `/notifications` | `notifications`, join-request/review actions |
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | `/settings` uses real name/username/email/avatar/banner and persisted Edit Profile/avatar/banner actions across 18 categories; device-only preferences keep localStorage persistence and the reference fallback toast; `/settings/payouts` keeps the real payout details form. No mock account data |
@@ -93,6 +93,11 @@ Recent feature migrations:
   `messages` insert policy for `kind='gif'`.
 - `20261225_post_media_limit.sql` — raises the `post-media` bucket limit to
   10 MB (large phone photos are resized/compressed in-browser before upload).
+- `20261226_apps_v3.sql` — Apps v3: new app metadata columns incl. GitHub cache,
+  statuses `unpaid | live_under_review | approved` (`draft→unpaid`,
+  `removed→unpaid+removed_at`, `published→approved`), `app_likes`, `app_saves`,
+  `app_ad_campaigns`, `app_ad_events` with RLS/grants/indexes and updated
+  listing triggers/RLS.
 - Earlier migrations cover auth/profile identities, groups/votes, ebooks,
   courses, apps, notifications, analytics, payouts, chat pass 2 (replies,
   edits, pins, reactions, receipts), direct messages, Suggy showcase and group

@@ -10,7 +10,6 @@ import { publishedFeed } from "@/lib/data/suggy";
 import { networkPeople } from "@/lib/data/network";
 import { myGroups } from "@/lib/data/groups";
 import { supabaseServer } from "@/lib/supabase-server";
-import { profileHref } from "@/lib/urls";
 import { viewerIdentity } from "@/lib/data/viewer";
 import { HomeRoute } from "@/sections/home/HomeRoute";
 import type { HomeGroupCard } from "@/sections/home/HomePage";
@@ -79,7 +78,7 @@ export default async function HomeRoutePage() {
 
   return (
     <HomeRoute
-      myProfileHref={profileHref(viewer.username, user.id) ?? "/profile"}
+      myProfileHref="/profile"
       viewer={{
         id: viewer.id,
         name: viewer.name,

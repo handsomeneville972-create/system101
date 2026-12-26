@@ -6191,3 +6191,106 @@ select option {
 .linkified-link:hover {
   color: #93c5fd;
 }
+
+/* ---- Apps directory ---- */
+.search-swirl {
+  position: relative;
+  border-radius: 999px;
+  padding: 1.5px;
+  background: conic-gradient(from var(--swirl), rgba(244,244,246,.95), rgba(120,120,132,.35) 22%, rgba(252,211,119,.9) 48%, rgba(255,255,255,.95) 68%, rgba(90,90,102,.35) 86%, rgba(244,244,246,.95));
+  box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 0 18px rgba(252,211,119,.16), 0 0 34px rgba(255,255,255,.10), 0 14px 34px rgba(0,0,0,.45);
+  animation: swirlEdge 6s linear infinite;
+  transition: box-shadow .25s ease, filter .25s ease;
+}
+.search-swirl::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  border-radius: 999px;
+  background: conic-gradient(from var(--swirl), transparent, rgba(252,211,119,.28), transparent 42%, rgba(255,255,255,.22), transparent 78%);
+  filter: blur(12px);
+  opacity: .75;
+  animation: swirlEdge 6s linear infinite;
+}
+.search-swirl:focus-within {
+  animation-duration: 2.2s;
+  filter: brightness(1.14);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 0 26px rgba(252,211,119,.34), 0 0 52px rgba(255,255,255,.18), 0 14px 34px rgba(0,0,0,.5);
+}
+.search-swirl:focus-within::before { animation-duration: 2.2s; opacity: 1; }
+.search-swirl > label {
+  min-height: 44px !important;
+  padding: 0 14px !important;
+  background: linear-gradient(180deg, rgba(24,24,28,.94), rgba(8,8,10,.94)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07) !important;
+  border-radius: 999px;
+}
+.search-swirl > label:focus-within { box-shadow: inset 0 1px 0 rgba(255,255,255,.09) !important; }
+.app-card-premium {
+  background: linear-gradient(165deg, rgba(255,255,255,.055), rgba(255,255,255,.012) 42%, rgba(0,0,0,.22)), linear-gradient(180deg, #1b1b20, #111114);
+  border: 1px solid rgba(232,232,238,.13);
+  border-radius: 20px;
+  box-shadow: 0 16px 38px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px rgba(0,0,0,.25);
+}
+.app-card-premium::before {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(252,211,119,.45), rgba(255,255,255,.35), transparent);
+  opacity: .55;
+  transition: opacity .25s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-card-premium:hover {
+    border-color: rgba(252,211,119,.34);
+    box-shadow: 0 30px 58px rgba(0,0,0,.64), 0 0 0 1px rgba(252,211,119,.14), 0 0 34px rgba(252,211,119,.10), inset 0 1px 0 rgba(255,255,255,.09);
+  }
+  .app-card-premium:hover::before { opacity: 1; }
+}
+.app-icon-ring { filter: drop-shadow(0 8px 18px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(255,255,255,.08)); }
+.filter-marquee {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.filter-marquee::-webkit-scrollbar { display: none; }
+.filter-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: filterMarquee 34s linear infinite;
+}
+@keyframes filterMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.filter-marquee:hover .filter-marquee-track,
+.filter-marquee:focus-within .filter-marquee-track,
+.filter-marquee:active .filter-marquee-track { animation-play-state: paused; }
+.filter-marquee-duplicate { display: flex; }
+@media (prefers-reduced-motion: reduce) {
+  .search-swirl, .search-swirl::before { animation: none !important; }
+  .filter-marquee-track { animation: none; }
+  .filter-marquee-duplicate { display: none; }
+}
+.reduce-motion .search-swirl, .reduce-motion .search-swirl::before { animation: none !important; }
+.reduce-motion .filter-marquee-track { animation: none; }
+.reduce-motion .filter-marquee-duplicate { display: none; }
+.gh-live-dot { position: relative; }
+.gh-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 1px solid rgba(46,224,111,.55);
+  animation: ghLivePing 2.2s ease-out infinite;
+}
+@keyframes ghLivePing { 0% { transform: scale(.55); opacity: .9; } 70%, 100% { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gh-live-dot::after { animation: none !important; } }

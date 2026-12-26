@@ -84,7 +84,7 @@ export async function POST(req: Request) {
       // through to repair it.
       if (!payment || (payment.status !== "pending" && payment.status !== "success")) break;
       if (
-        currency !== "USD" ||
+        !currency ||
         currency !== payment.currency ||
         amount !== payment.amount_cents
       ) {
@@ -121,17 +121,17 @@ export async function POST(req: Request) {
         if (!updated) break;
       }
 
-      // Flip app listing from draft to published on successful payment.
-      // Idempotent, so a retry can finish a publish that failed the first time.
       const meta = d.metadata ?? {};
-      if (String(meta.kind ?? "") === "app_listing") {
+      const paymentKind = String(meta.kind ?? "");
+      if (paymentKind === "app_listing") {
         const appId = String(meta.app_id ?? "");
         if (appId) {
+          const nowIso = new Date().toISOString();
           const { data: publishedRow, error: publishError } = await admin
             .from("apps")
-            .update({ status: "published" })
+            .update({ status: "approved", paid_at: nowIso, approved_at: nowIso })
             .eq("id", appId)
-            .eq("status", "draft")
+            .eq("status", "unpaid")
             .select("slug")
             .maybeSingle();
           if (publishError) {
@@ -147,6 +147,39 @@ export async function POST(req: Request) {
             revalidatePath("/");
             if (publishedRow.slug) revalidatePath(`/apps/${publishedRow.slug}`);
             revalidatePath("/dashboard/apps");
+          }
+        }
+      }
+      if (paymentKind === "app_ad") {
+        const campaignId = String(meta.campaign_id ?? "");
+        if (campaignId) {
+          const { data: campaign } = await admin
+            .from("app_ad_campaigns")
+            .select("id,billing,status")
+            .eq("id", campaignId)
+            .maybeSingle();
+          if (campaign && campaign.status !== "active") {
+            const start = new Date();
+            const end = new Date(start);
+            if (campaign.billing === "yearly") end.setFullYear(end.getFullYear() + 1);
+            else end.setMonth(end.getMonth() + 1);
+            const { error: campaignError } = await admin
+              .from("app_ad_campaigns")
+              .update({
+                status: "active",
+                payment_reference: reference,
+                starts_at: start.toISOString(),
+                ends_at: end.toISOString(),
+              })
+              .eq("id", campaignId);
+            if (campaignError) {
+              console.error("paystack webhook campaign activation failed:", campaignError.message);
+              return NextResponse.json(
+                { error: "Campaign activation failed" },
+                { status: 500, headers: NO_STORE }
+              );
+            }
+            revalidatePath("/apps");
           }
         }
       }

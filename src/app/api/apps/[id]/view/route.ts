@@ -30,7 +30,7 @@ export async function POST(
     .eq("id", id)
     .maybeSingle();
 
-  if (!app || app.status !== "published") return noContent();
+  if (!app || (app.status !== "approved" && app.status !== "live_under_review")) return noContent();
 
   const dnt =
     req.headers.get("dnt") === "1" || req.headers.get("sec-gpc") === "1";

@@ -19,6 +19,8 @@ import {
   useSeenSidebarSections,
 } from "@/components/shell/sidebar-seen";
 import { updateOwnProfile } from "@/lib/actions/profile";
+import { toggleNetwork } from "@/lib/actions/connections";
+import { WebGraphic } from "./profileShared";
 import {
   replyToHomePost,
   toggleHomePostLike,
@@ -87,6 +89,9 @@ export function ProfilePage({
   const [sheet, setSheet] = useState<null | "editProfile" | "signout">(null);
   const [toast, setToast] = useState<string | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>(initialPosts);
+  const [networked, setNetworked] = useState<Set<string>>(
+    () => new Set(connections.map((person) => person.id)),
+  );
   const [clipRight, setClipRight] = useState(0);
   const toastTimer = useRef<number | undefined>(undefined);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -191,6 +196,122 @@ export function ProfilePage({
     replies: [],
     isMine: true,
   }));
+
+  const togglePersonNetwork = async (personId: string, name: string) => {
+    const result = await toggleNetwork(personId);
+    if (result.error) {
+      showToast(result.error);
+      return;
+    }
+    const isNowNetworked = result.networked ?? !networked.has(personId);
+    setNetworked((previous) => {
+      const next = new Set(previous);
+      if (isNowNetworked) next.add(personId);
+      else next.delete(personId);
+      return next;
+    });
+    showToast(isNowNetworked ? `${name} added to your network` : `${name} removed from your network`);
+  };
+
+  const rightRail = (
+    <>
+      <section className="card p-5" aria-label="Your web">
+        <div className="flex items-center gap-4">
+          <WebGraphic size={72} />
+          <div>
+            <h2 className="text-[17px] font-bold tracking-tight">Your web</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
+              {connections.length} networked with you. Signals you pass travel the whole web.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/findem"
+          className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-white py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+        >
+          See your network
+        </Link>
+      </section>
+
+      <section className="card p-4" aria-label="Suggested to network">
+        <h2 className="text-[17px] font-bold tracking-tight">Suggested to network</h2>
+        {suggestions.length === 0 ? (
+          <p className="mt-2 text-[13px] text-[var(--silver)]">No other members yet.</p>
+        ) : (
+          <ul className="mt-3.5 flex flex-col gap-3.5">
+            {suggestions.slice(0, 5).map((person) => (
+              <li key={person.id} className="flex items-center gap-2.5">
+                <Link href={`/@${person.username}`} aria-label={`View ${person.name} profile`} className="shrink-0 rounded-full">
+                  <Avatar src={person.avatarUrl} name={person.name} size={42} />
+                </Link>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/@${person.username}`} className="block max-w-full truncate text-left text-[14px] font-bold leading-tight hover:underline">
+                    {person.name}
+                  </Link>
+                  <p className="truncate text-[12px] leading-snug text-[var(--muted)]">
+                    @{person.username}
+                  </p>
+                </div>
+                <Link
+                  href={`/messages?dm=${encodeURIComponent(person.username)}`}
+                  aria-label={`Message ${person.name}`}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-3)] text-zinc-100 transition hover:bg-zinc-700"
+                >
+                  <MessageCircle size={15} aria-hidden />
+                </Link>
+                <button
+                  type="button"
+                  aria-pressed={networked.has(person.id)}
+                  onClick={() => void togglePersonNetwork(person.id, person.name)}
+                  className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-bold transition ${networked.has(person.id) ? "bg-[var(--surface-3)] text-[var(--silver)]" : "bg-white text-zinc-950 hover:bg-zinc-200"}`}
+                >
+                  {networked.has(person.id) ? "Networked" : "Network"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card p-5" aria-label="Your network">
+        <h2 className="text-[17px] font-bold tracking-tight">People</h2>
+        {connections.length === 0 && suggestions.length === 0 ? (
+          <p className="mt-2 text-[13px] text-[var(--silver)]">No other members yet.</p>
+        ) : (
+          <ul className="mt-4 flex flex-col gap-4">
+            {[...connections, ...suggestions.filter((person) => !networked.has(person.id) || !connections.some((c) => c.id === person.id))]
+              .filter((person, index, list) => list.findIndex((entry) => entry.id === person.id) === index)
+              .slice(0, 6)
+              .map((person) => (
+                <li key={person.id} className="flex items-center gap-3">
+                  <Link href={`/@${person.username}`} aria-label={`View ${person.name} profile`} className="shrink-0 rounded-full">
+                    <Avatar src={person.avatarUrl} name={person.name} size={42} />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/@${person.username}`} className="block truncate text-[14px] font-bold leading-tight hover:underline">
+                      {person.name}
+                    </Link>
+                    <p className="truncate text-[12px] text-[var(--muted)]">@{person.username}</p>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card p-5" aria-label="Account">
+        <h2 className="text-[15px] font-bold tracking-tight">Account</h2>
+        <p className="mt-2 truncate text-[13px] text-[var(--silver)]">{viewer.email ?? "No email"}</p>
+        <p className="truncate text-[13px] text-[var(--muted)]">{viewer.handle}</p>
+        {viewer.goals ? (
+          <>
+            <h3 className="mt-4 text-[13px] font-bold text-[var(--silver)]">Goals</h3>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">{viewer.goals}</p>
+          </>
+        ) : null}
+      </section>
+    </>
+  );
 
   return (
     <div
@@ -490,57 +611,14 @@ export function ProfilePage({
               )}
             </section>
 
-            <section className="card mt-5 p-5" aria-label="People on De'System">
-              <h2 className="text-[15px] font-bold tracking-tight">People</h2>
-              {suggestions.length === 0 && connections.length === 0 ? (
-                <p className="mt-2 text-[13px] text-[var(--silver)]">No other members yet.</p>
-              ) : (
-                <ul className="mt-3 flex flex-col gap-3">
-                  {[...connections, ...suggestions].slice(0, 8).map((person) => (
-                    <li key={person.id} className="flex items-center gap-2.5">
-                      <Avatar src={person.avatarUrl} name={person.name} size={34} />
-                      <Link href={`/@${person.username}`} className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-zinc-100">{person.name}</span>
-                        <span className="block truncate text-[11px] text-[var(--muted)]">@{person.username}</span>
-                      </Link>
-                      <Link href={`/messages?dm=${encodeURIComponent(person.username)}`} className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-3)] text-zinc-100 hover:bg-zinc-700" aria-label={`Message ${person.name}`}>
-                        <MessageCircle size={14} aria-hidden />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <div className="mt-5 flex flex-col gap-4 xl:hidden">{rightRail}</div>
           </main>
 
           <aside
             aria-label="Your web"
-            className={`hidden shrink-0 xl:block xl:h-full xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:py-5 xl:pr-1 ${
-              expanded ? "xl:w-[308px]" : "xl:w-[336px]"
-            }`}
+            className={`hidden shrink-0 xl:block xl:h-full xl:min-h-0 xl:overflow-y-auto xl:overscroll-contain xl:py-5 xl:pr-1 ${expanded ? "xl:w-[308px]" : "xl:w-[336px]"}`}
           >
-            <div className="flex flex-col gap-4">
-              <section className="card p-5" aria-label="Your web">
-                <h2 className="text-[17px] font-bold tracking-tight">Your web</h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
-                  {connections.length} networked with you. Signals you pass travel the whole web.
-                </p>
-                <Link href="/findem" className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-white py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200">
-                  See your network
-                </Link>
-              </section>
-              <section className="card p-5" aria-label="About">
-                <h2 className="text-[15px] font-bold tracking-tight">Account</h2>
-                <p className="mt-2 truncate text-[13px] text-[var(--silver)]">{viewer.email ?? "No email"}</p>
-                <p className="truncate text-[13px] text-[var(--muted)]">{viewer.handle}</p>
-                {viewer.goals ? (
-                  <>
-                    <h3 className="mt-4 text-[13px] font-bold text-[var(--silver)]">Goals</h3>
-                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">{viewer.goals}</p>
-                  </>
-                ) : null}
-              </section>
-            </div>
+            <div className="flex flex-col gap-5">{rightRail}</div>
           </aside>
         </div>
       </div>

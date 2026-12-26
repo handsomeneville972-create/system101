@@ -89,7 +89,7 @@ const APP_STATIC_SLUGS = new Set(["publish"]);
  * so resolve those to a real 308 at the proxy instead of a page-level redirect
  * (which cacheComponents streams as a 200 with a meta refresh).
  *
- * Only published rows redirect: draft UUIDs stay owner-only on the detail page.
+ * Only live rows redirect: unpaid UUIDs stay owner-only on the detail page.
  */
 async function appUuidRedirect(request: NextRequest) {
   const matched = request.nextUrl.pathname.match(UUID_APP_PATH);
@@ -99,7 +99,7 @@ async function appUuidRedirect(request: NextRequest) {
     .from("apps")
     .select("slug")
     .eq("id", matched[1])
-    .eq("status", "published")
+    .in("status", ["approved", "live_under_review"])
     .maybeSingle();
 
   if (!data?.slug) return null;
@@ -114,8 +114,8 @@ async function appUuidRedirect(request: NextRequest) {
  * cacheComponents, `notFound()` in the dynamic segment streams a 200 shell and
  * only marks the page noindex. Resolve existence before rendering instead.
  *
- * Draft rows pass through on purpose: the page still hides them from everyone
- * but the owner, and owner previews use the draft slug.
+ * Unpaid rows pass through on purpose: the page still hides them from everyone
+ * but the owner, and owner previews use the unpaid slug.
  */
 async function appMissing(request: NextRequest) {
   const matched = request.nextUrl.pathname.match(APP_DETAIL_PATH);
@@ -123,14 +123,14 @@ async function appMissing(request: NextRequest) {
 
   const slug = matched[1];
   if (APP_STATIC_SLUGS.has(slug)) return null;
-  // UUID links get their own lookup above; drafts keep the page-level fallback.
+  // UUID links get their own lookup above; unpaid rows keep the page-level fallback.
   if (UUID_APP_PATH.test(request.nextUrl.pathname)) return null;
 
   const { data, error } = await supabaseAdmin()
     .from("apps")
     .select("id")
     .eq("slug", slug)
-    .neq("status", "removed")
+    .is("removed_at", null)
     .maybeSingle();
 
   // Never 404 a real listing because Supabase hiccuped; the page still guards it.

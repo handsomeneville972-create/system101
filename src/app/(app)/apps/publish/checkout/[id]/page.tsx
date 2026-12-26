@@ -51,8 +51,10 @@ export default async function CheckoutPage({
     .maybeSingle();
 
   if (!app || app.uploader_id !== user.id) notFound();
-  if (app.status === "published") redirect(`/apps/${app.slug ?? app.id}`);
-  if (app.status === "removed") notFound();
+  if (app.status === "approved" || app.status === "live_under_review") {
+    redirect(`/apps/${app.slug ?? app.id}`);
+  }
+  if (app.status !== "unpaid") notFound();
 
   const canonical = app.slug ?? app.id;
   const iconPath = (app.icon_path as string | null) ?? null;

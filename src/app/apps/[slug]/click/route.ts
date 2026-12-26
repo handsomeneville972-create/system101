@@ -52,7 +52,7 @@ export async function GET(
     app = byId;
   }
 
-  if (!app || app.status !== "published") {
+  if (!app || (app.status !== "approved" && app.status !== "live_under_review")) {
     return redirect(new URL("/apps", url));
   }
 

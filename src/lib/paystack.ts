@@ -7,8 +7,9 @@ const PAYSTACK_TIMEOUT_MS = Number(process.env.PAYSTACK_TIMEOUT_MS ?? 10_000);
 
 export type InitInput = {
   email: string;
-  amountUsd: number;
+  amountUsd?: number;
   amountCents?: number;
+  currency?: string;
   reference?: string;
   callbackUrl?: string;
   subaccount?: string;
@@ -33,8 +34,8 @@ export async function initTransaction(input: InitInput) {
       },
       body: JSON.stringify({
         email: input.email,
-        amount: input.amountCents ?? toCents(input.amountUsd),
-        currency: "USD",
+        amount: input.amountCents ?? toCents(input.amountUsd ?? 0),
+        currency: input.currency ?? "USD",
         reference: input.reference,
         callback_url: input.callbackUrl,
         subaccount: input.subaccount,

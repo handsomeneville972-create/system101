@@ -54,7 +54,7 @@ export default async function PublishSuccessPage({
     }
   }
 
-  const live = appStatus === "published";
+  const live = appStatus === "approved" || appStatus === "live_under_review";
   const failed = paymentStatus === "failed";
   const processing =
     !live && !failed && (paymentStatus === "pending" || paymentStatus === "success");
@@ -72,7 +72,7 @@ export default async function PublishSuccessPage({
         {live
           ? "Your app is in the directory. Share the link anywhere."
           : failed
-            ? "Your listing is still a draft. You can try the payment again."
+            ? "Your listing is still private and unpaid. You can try the payment again."
             : processing
               ? "We’re publishing your listing. This usually takes a few seconds."
               : "We couldn’t confirm a payment for this listing. Open My apps to check its status."}

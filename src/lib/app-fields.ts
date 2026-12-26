@@ -75,7 +75,7 @@ export const APP_LIMITS = {
   alternativesMax: 3,
   alternativeLength: 40,
   screenshotsMin: 1,
-  screenshotsMax: 6,
+  screenshotsMax: 3,
   slugMax: 80,
 } as const;
 
@@ -89,6 +89,13 @@ export const UPLOAD_LIMITS = {
 export function pricingLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   return PRICING_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+export function appPricingLabel(
+  pricing: string | null | undefined,
+  pricingText: string | null | undefined,
+): string | null {
+  return pricingText?.trim() || pricingLabel(pricing);
 }
 
 export function platformLabel(value: string): string {

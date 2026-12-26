@@ -53,7 +53,7 @@ export default async function EditAppPage({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <Link
-            href={`/apps/${canonical}${app.status === "published" ? "" : "?preview=1"}`}
+            href={`/apps/${canonical}${(app.status === "approved" || app.status === "live_under_review") ? "" : "?preview=1"}`}
             className="inline-flex items-center gap-1.5 text-xs text-zinc-400 transition-colors hover:text-zinc-300"
           >
             <ArrowLeft className="h-3 w-3" aria-hidden />
@@ -63,12 +63,12 @@ export default async function EditAppPage({
             Edit “{app.title}”.
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-6 text-zinc-400">
-            {app.status === "published"
-              ? "Saving updates the live listing. It stays published and you are never charged again."
-              : "This listing is still a private draft. Saving keeps it private until you pay the listing fee."}
+            {(app.status === "approved" || app.status === "live_under_review")
+              ? "Saving updates the live listing. It stays live and you are never charged again."
+              : "This listing is still private and unpaid. Saving keeps it private until you pay the listing fee."}
           </p>
         </div>
-        {app.status === "published" ? (
+        {(app.status === "approved" || app.status === "live_under_review") ? (
           <Link
             href={`/apps/${canonical}`}
             className="inline-flex shrink-0 items-center gap-1.5 text-xs text-zinc-400 transition-colors hover:text-zinc-300"

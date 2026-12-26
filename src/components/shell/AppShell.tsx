@@ -8,7 +8,6 @@ import { getProfile, getUser } from "@/lib/auth";
 import { signedAvatar } from "@/lib/data/profiles";
 import { unreadMessageCount } from "@/lib/data/messages";
 import { unreadCount } from "@/lib/data/notifications";
-import { profileHref } from "@/lib/urls";
 
 async function SidebarWithData() {
   await connection();
@@ -32,7 +31,7 @@ async function SidebarWithData() {
   const displayName = profile?.display_name?.trim() || profile?.username || user.email?.split("@")[0] || "Profile";
   return (
     <AppSidebar
-      profileHref={profileHref(profile?.username, user.id) ?? "/settings"}
+      profileHref="/profile"
       userId={user.id}
       avatarUrl={avatarUrl}
       userName={displayName}

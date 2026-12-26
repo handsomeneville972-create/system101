@@ -41,8 +41,8 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (!app) return json({ error: "App not found" }, 404);
-  if (app.status !== "draft") {
-    return json({ error: "Listing is not a draft" }, 400);
+  if (app.status !== "unpaid") {
+    return json({ error: "Listing is already live or under review" }, 400);
   }
   if (app.uploader_id !== user.id) {
     return json({ error: "Not your listing" }, 400);
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     .eq("status", "success")
     .maybeSingle();
   if (owned) {
-    return json({ error: "Listing already published" }, 409);
+    return json({ error: "Listing already paid" }, 409);
   }
 
   const recentCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();

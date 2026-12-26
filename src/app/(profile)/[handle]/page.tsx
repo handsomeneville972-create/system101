@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ProfileView, profileName } from "@/components/profile/ProfileView";
 import { getUser } from "@/lib/auth";
@@ -68,6 +68,7 @@ export default async function PublicProfilePage({
   if (canonical !== `/@${wanted}`) permanentRedirect(canonical);
 
   const isOwn = user?.id === profile.id;
+  if (isOwn) redirect("/profile");
   const [networked, posts] = await Promise.all([
     !isOwn && user ? networkedWith(profile.id) : Promise.resolve(false),
     user ? homePostsByAuthor(profile.id) : Promise.resolve([]),

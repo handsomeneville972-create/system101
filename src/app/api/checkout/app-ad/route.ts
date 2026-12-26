@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { initTransaction } from "@/lib/paystack";
+import { getUser } from "@/lib/auth";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import { RATE_LIMITS, rateLimit, requestIp } from "@/lib/rate-limit";
+import { parseJson, readBody, tooManyRequests } from "@/lib/http";
+import { logSlow } from "@/lib/monitoring";
+import { adPriceKesCents, adTier, type AdBilling } from "@/lib/app-ads";
+
+const MAX_BODY_BYTES = 8 * 1024;
+const NO_STORE = { "Cache-Control": "no-store" };
+
+export const maxDuration = 30;
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE });
+}
+
+function clean(value: unknown, max: number) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function validHttps(value: string) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(req: Request) {
+  const started = performance.now();
+  const user = await getUser();
+  if (!user) return json({ error: "Sign in required" }, 401);
+  const limited = rateLimit(`checkout:ad:${requestIp(req.headers)}:${user.id}`, RATE_LIMITS.checkout);
+  if (!limited.ok) return tooManyRequests(limited);
+  if (!user.email) return json({ error: "Account has no email" }, 400);
+
+  const raw = await readBody(req, MAX_BODY_BYTES);
+  if (raw === null) return json({ error: "Payload too large" }, 413);
+  const body = parseJson<Record<string, unknown>>(raw);
+  if (!body) return json({ error: "Invalid request" }, 400);
+
+  const tier = adTier(clean(body.tier, 20));
+  const billing = clean(body.billing, 20) as AdBilling;
+  if (!tier || (billing !== "monthly" && billing !== "yearly")) {
+    return json({ error: "Choose a valid plan and billing period." }, 400);
+  }
+  const brandName = clean(body.brandName, 80);
+  const pitch = clean(body.pitch, 220);
+  const cta = clean(body.cta, 40) || "Learn more";
+  const destinationUrl = clean(body.destinationUrl, 500);
+  if (!brandName) return json({ error: "Brand name is required." }, 400);
+  if (!pitch) return json({ error: "Ad pitch is required." }, 400);
+  if (!validHttps(destinationUrl)) {
+    return json({ error: "Destination URL must be a valid https:// link." }, 400);
+  }
+
+  const price = adPriceKesCents(tier.id, billing);
+  const reference = `ad_${randomUUID().replace(/-/g, "")}`;
+  const admin = supabaseAdmin();
+
+  const { data: campaign, error: campaignError } = await admin
+    .from("app_ad_campaigns")
+    .insert({
+      owner_id: user.id,
+      tier: tier.id,
+      billing,
+      price_kes_cents: price,
+      brand_name: brandName,
+      pitch,
+      cta,
+      destination_url: destinationUrl,
+      placements: tier.placements,
+      status: "pending_payment",
+      payment_reference: reference,
+    })
+    .select("id")
+    .single();
+  if (campaignError || !campaign) {
+    return json({ error: "Could not create campaign." }, 500);
+  }
+
+  const { error: paymentError } = await admin.from("payments").insert({
+    reference,
+    app_id: null,
+    buyer_id: user.id,
+    amount_cents: price,
+    currency: "KES",
+    status: "pending",
+    platform_fee_cents: price,
+  });
+  if (paymentError) {
+    await admin.from("app_ad_campaigns").delete().eq("id", campaign.id);
+    return json({ error: "Could not start checkout." }, 500);
+  }
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  try {
+    const data = await initTransaction({
+      email: user.email,
+      amountCents: price,
+      currency: "KES",
+      reference,
+      callbackUrl: `${site}/apps?tab=advertise&campaign=${campaign.id}`,
+      metadata: {
+        kind: "app_ad",
+        campaign_id: campaign.id,
+        buyer_id: user.id,
+        tier: tier.id,
+        billing,
+      },
+    });
+    logSlow("checkout.app-ad", started);
+    return json({ url: data.authorization_url, reference: data.reference, campaignId: campaign.id });
+  } catch (error) {
+    await admin.from("payments").update({ status: "failed" }).eq("reference", reference);
+    return json({ error: (error as Error).message }, 500);
+  }
+}
