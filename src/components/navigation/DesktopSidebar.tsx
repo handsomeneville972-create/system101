@@ -6,13 +6,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Lightbulb,
-  LogOut,
   Send,
   Settings as GearIcon,
   Upload,
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
-import { signOut } from "@/lib/actions/auth";
+import {
+  AccountMenuButton,
+  type AccountMenuAccount,
+} from "@/components/account/AccountMenu";
 import { MESSAGES_LOGO } from "@/lib/messages-reference";
 import { cn } from "@/lib/cn";
 import { OctIcon } from "@/components/shell/oct-icon";
@@ -33,6 +35,8 @@ export type NavigationUser = {
 type DesktopSidebarProps = {
   user: NavigationUser;
   userId?: string;
+  email?: string | null;
+  accounts?: AccountMenuAccount[];
   unreadMessages?: number;
   unreadNotifications?: number;
 };
@@ -47,12 +51,23 @@ const LEGAL_LINKS = [
 export function DesktopSidebar({
   user,
   userId,
+  email = null,
+  accounts,
   unreadMessages = 0,
   unreadNotifications = 0,
 }: DesktopSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
+  const currentAccount: AccountMenuAccount = {
+    userId: userId ?? "",
+    name: user.name,
+    handle: user.handle,
+    email,
+    avatarUrl: user.avatarUrl,
+    isCurrent: true,
+  };
+  const accountOptions = accounts?.length ? accounts : [currentAccount];
   const seen = useSeenSidebarSections(userId);
   const groupChatUnread = useGroupChatUnread();
   const liveMessages = useLiveUnreadCount("messages", unreadMessages);
@@ -242,14 +257,13 @@ export function DesktopSidebar({
             <span>Settings</span>
           </Link>
 
-          <form action={signOut} className="mt-1">
-            <button type="submit" className={rowClass(false)}>
-              <OctIcon size={34}>
-                <LogOut size={19} strokeWidth={1.8} aria-hidden />
-              </OctIcon>
-              <span>Sign out</span>
-            </button>
-          </form>
+          <div className="mt-1">
+            <AccountMenuButton
+              current={currentAccount}
+              accounts={accountOptions}
+              className={rowClass(false)}
+            />
+          </div>
 
           <footer className="px-2.5 pb-1 pt-2" aria-label="Legal">
             <nav className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Legal links">

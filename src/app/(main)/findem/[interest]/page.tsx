@@ -32,7 +32,7 @@ export async function generateMetadata({
 
   return pageMetadata({
     title: `${meta.label} groups`,
-    description: `${meta.blurb} Join a member-run ${meta.label} room, request entry with a reason, and vote on what the room does next. 80% yes in 48 hours.`,
+    description: `${meta.blurb} Join a member-run ${meta.label} room, request entry with a reason, and vote on signals. Founder and admins review requests.`,
     path: `/findem/${meta.slug}`,
   });
 }

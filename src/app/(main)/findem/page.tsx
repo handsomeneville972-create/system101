@@ -9,7 +9,7 @@ export const instant = false;
 export const metadata: Metadata = pageMetadata({
   title: "Find'em groups",
   description:
-    "Browse twelve member-run interests and find a small room of builders to join. Requests are voted on by the room, 80% yes within 48 hours.",
+    "Browse twelve member-run interests and find a small room of builders to join. Founders and admins review requests; signals settle at 80% in 48 hours.",
   path: "/findem",
 });
 

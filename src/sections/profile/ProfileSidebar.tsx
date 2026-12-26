@@ -12,9 +12,9 @@ import {
   Compass,
   House,
   LayoutGrid,
-  LogOut,
   MessageCircle,
   Settings as GearIcon,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -222,11 +222,11 @@ function SidebarBottom({
       },
     },
     {
-      label: "Sign out",
-      icon: (size: number) => <LogOut size={size} />,
+      label: "Account",
+      icon: (size: number) => <UserRound size={size} />,
       onClick: () => {
         onRequestCloseMenus?.();
-        onOpenSheet?.("signout");
+        onOpenSheet?.("account");
       },
     },
   ] as const;

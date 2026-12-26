@@ -15,11 +15,18 @@ export const metadata: Metadata = {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; add?: string }>;
 }) {
-  const { error, next } = await searchParams;
+  const { error, next, add } = await searchParams;
   const user = await getUser();
   if (user) redirect("/home");
 
-  return <AuthExperience initialMode="signin" authError={error} next={next} />;
+  return (
+    <AuthExperience
+      initialMode="signin"
+      authError={error}
+      next={next}
+      adding={add === "1"}
+    />
+  );
 }

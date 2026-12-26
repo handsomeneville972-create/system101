@@ -64,6 +64,7 @@ export type GroupDetail = {
   rules: string | null;
   active: boolean;
   leader_id: string | null;
+  members_can_add_members: boolean;
   members: {
     user_id: string;
     role: string;
@@ -88,6 +89,8 @@ export type GroupDetail = {
   myInvite: { id: string; expires_at: string | null } | null;
   isMember: boolean;
   isLeader: boolean;
+  isAdmin: boolean;
+  myRole: string | null;
   pendingRequest: { id: string; reason: string } | null;
   lastDenied: { reason: string | null; decided_at: string; retry_at: string } | null;
   openRequests: {
@@ -95,9 +98,7 @@ export type GroupDetail = {
     user_id: string;
     reason: string;
     display_name: string | null;
-    votes_yes: number;
-    votes_no: number;
-    my_vote: boolean | null;
+    username: string | null;
   }[];
 };
 
@@ -108,7 +109,7 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
   const [groupResult, user] = await Promise.all([
     sb
       .from("groups")
-      .select("id, slug, name, interest, rules, active, leader_id")
+      .select("id, slug, name, interest, rules, active, leader_id, members_can_add_members")
       .eq("slug", slug)
       .maybeSingle(),
     getUser(),
@@ -116,27 +117,10 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
   const group = groupResult.data;
   if (!group) return null;
 
-  // Settle and read members together, but settling can add members (an
-  // approved request becomes a group_member). Re-read only when the RPC
-  // actually settled something so the common path stays one round trip.
-  const [membersResult, settleResult] = await Promise.all([
-    sb
-      .from("group_members")
-      .select("user_id, role, profiles(display_name, username)")
-      .eq("group_id", group.id),
-    user ? sb.rpc("settle_due_join_requests", { p_group: group.id }) : Promise.resolve(null),
-  ]);
-
-  const settledCount = typeof settleResult?.data === "number" ? settleResult.data : 0;
-  const members =
-    settledCount > 0
-      ? (
-          await sb
-            .from("group_members")
-            .select("user_id, role, profiles(display_name, username)")
-            .eq("group_id", group.id)
-        ).data
-      : membersResult.data;
+  const { data: members } = await sb
+    .from("group_members")
+    .select("user_id, role, profiles(display_name, username)")
+    .eq("group_id", group.id);
 
   const memberList = (members ?? []).map((m: Record<string, unknown>) => {
     const p = m.profiles as
@@ -152,8 +136,12 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
     };
   });
 
-  const isMember = !!user && memberList.some((m) => m.user_id === user.id);
+  const myRole = user
+    ? memberList.find((m) => m.user_id === user.id)?.role ?? null
+    : null;
+  const isMember = !!myRole;
   const isLeader = !!user && group.leader_id === user.id;
+  const isAdmin = isLeader || myRole === "admin" || myRole === "co-leader";
 
   const loadInvites = async (): Promise<GroupDetail["invites"]> => {
     if (!isLeader) return [];
@@ -214,25 +202,26 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
   };
 
   const loadOpenRequests = async (): Promise<GroupDetail["openRequests"]> => {
-    if (!isMember) return [];
+    if (!isAdmin) return [];
     const { data } = await sb
       .from("join_requests")
-      .select("id, user_id, reason, profiles(display_name), request_votes(yes, voter_id)")
+      .select("id, user_id, reason, profiles(display_name, username)")
       .eq("group_id", group.id)
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .order("created_at", { ascending: true });
 
     return (data ?? []).map((r: Record<string, unknown>) => {
-      const p = r.profiles as { display_name: string | null } | { display_name: string | null }[] | null;
+      const p = r.profiles as
+        | { display_name: string | null; username: string | null }
+        | { display_name: string | null; username: string | null }[]
+        | null;
       const prof = Array.isArray(p) ? p[0] : p;
-      const votes = (r.request_votes as { yes: boolean; voter_id: string }[] | null) ?? [];
       return {
         id: r.id as string,
         user_id: r.user_id as string,
         reason: r.reason as string,
         display_name: prof?.display_name ?? null,
-        votes_yes: votes.filter((v) => v.yes).length,
-        votes_no: votes.filter((v) => !v.yes).length,
-        my_vote: user ? votes.find((v) => v.voter_id === user.id)?.yes ?? null : null,
+        username: prof?.username ?? null,
       };
     });
   };
@@ -295,13 +284,15 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
   ]);
 
   return {
-    ...(group as Omit<GroupDetail, "members" | "invites" | "invitees" | "myInvite" | "isMember" | "isLeader" | "pendingRequest" | "lastDenied" | "openRequests">),
+    ...(group as Omit<GroupDetail, "members" | "invites" | "invitees" | "myInvite" | "isMember" | "isLeader" | "isAdmin" | "myRole" | "pendingRequest" | "lastDenied" | "openRequests">),
     members: memberList,
     invites,
     invitees,
     myInvite,
     isMember,
     isLeader,
+    isAdmin,
+    myRole,
     pendingRequest: ownRequests.pendingRequest,
     lastDenied: ownRequests.lastDenied,
     openRequests,

@@ -11,7 +11,8 @@ import { interestLabel } from "@/lib/domain";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { JoinRequestForm } from "@/components/groups/JoinRequestForm";
-import { VotePanel } from "@/components/groups/VotePanel";
+import { JoinRequestsPanel } from "@/components/groups/JoinRequestsPanel";
+import { AddGroupMember } from "@/components/groups/AddGroupMember";
 import { InviteLinks } from "@/components/groups/InviteLinks";
 import { UsernameInvites } from "@/components/groups/UsernameInvites";
 import { InviteResponse } from "@/components/groups/InviteResponse";
@@ -38,7 +39,7 @@ export async function generateMetadata({
     title: group.name,
     description: clampDescription(
       group.rules,
-      `A member-run ${interest} room on ${SITE.name}. Request entry with a reason; members decide at 80% in 48 hours.`,
+      `A member-run ${interest} room on ${SITE.name}. Request entry with a reason; the founder and admins review requests.`,
     ),
     path: `/groups/${group.slug}`,
   });
@@ -109,7 +110,7 @@ export default async function GroupPage({
       </div>
       <p className="mt-1 text-sm text-zinc-400">
         {interestLabel(group.interest) ?? "Interest"} · {memberCount}{" "}
-        {memberCount === 1 ? "member" : "members"} · Enter with reason. Members vote 80% in 48h.
+        {memberCount === 1 ? "member" : "members"} · Enter with reason. Founder and admins review requests.
       </p>
 
       {group.rules && (
@@ -156,14 +157,28 @@ export default async function GroupPage({
                   slug={group.slug}
                   name={group.name}
                   rules={group.rules}
+                  membersCanAdd={group.members_can_add_members}
                 />
               </div>
             </div>
           )}
+          {group.active &&
+            (group.isAdmin || group.members_can_add_members) && (
+              <AddGroupMember groupId={group.id} slug={group.slug} />
+            )}
           <div className="card p-6">
             <h2 className="text-sm font-medium">Join requests</h2>
             <div className="mt-3">
-              <VotePanel slug={group.slug} requests={group.openRequests} />
+              {group.isAdmin ? (
+                <JoinRequestsPanel
+                  slug={group.slug}
+                  requests={group.openRequests}
+                />
+              ) : (
+                <p className="text-sm text-zinc-500">
+                  Only the founder and admins can review join requests.
+                </p>
+              )}
             </div>
           </div>
           <div className="card p-6">
@@ -211,7 +226,7 @@ export default async function GroupPage({
         />
       ) : group.pendingRequest ? (
         <div className="card mt-6 p-6 text-sm text-zinc-300">
-          Your request is pending. Members vote. 80% yes within 48h.
+          Your request is pending. The founder or an admin will review it.
           <CancelJoinRequest requestId={group.pendingRequest.id} slug={group.slug} />
         </div>
       ) : group.lastDenied ? (
@@ -219,7 +234,7 @@ export default async function GroupPage({
           <div className="card p-6">
             <h2 className="text-sm font-medium">Last application</h2>
             <p className="mt-2 text-sm text-zinc-400">
-              {group.lastDenied.reason ?? "Not enough yes votes."}
+              {group.lastDenied.reason ?? "Declined by group leadership."}
             </p>
             <p className="mt-2 text-xs text-zinc-500">
               {new Date(group.lastDenied.retry_at) > new Date()

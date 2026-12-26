@@ -153,7 +153,7 @@ export async function listInbox(limit = 100): Promise<InboxItem[]> {
     )
   );
 
-  const [profilesResult, groupsResult, requestsResult, reviewsResult] =
+  const [profilesResult, groupsResult, requestsResult, reviewsResult, rolesResult] =
     await Promise.all([
       actorIds.length
         ? sb
@@ -162,8 +162,13 @@ export async function listInbox(limit = 100): Promise<InboxItem[]> {
             .in("id", actorIds)
         : Promise.resolve({ data: [] as ProfileRow[] }),
       groupIds.length
-        ? sb.from("groups").select("id,name,slug").in("id", groupIds)
-        : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
+        ? sb
+            .from("groups")
+            .select("id,name,slug,leader_id")
+            .in("id", groupIds)
+        : Promise.resolve({
+            data: [] as { id: string; name: string; slug: string; leader_id: string | null }[],
+          }),
       requestIds.length
         ? sb
             .from("join_requests")
@@ -173,16 +178,37 @@ export async function listInbox(limit = 100): Promise<InboxItem[]> {
       reviewIds.length
         ? sb.from("reviews").select("id,rating").in("id", reviewIds)
         : Promise.resolve({ data: [] as { id: string; rating: number }[] }),
+      groupIds.length
+        ? sb
+            .from("group_members")
+            .select("group_id,role")
+            .eq("user_id", user.id)
+            .in("group_id", groupIds)
+        : Promise.resolve({ data: [] as { group_id: string; role: string }[] }),
     ]);
 
   const profiles = new Map(
     ((profilesResult.data ?? []) as ProfileRow[]).map((profile) => [profile.id, profile])
   );
-  const groups = new Map(
-    ((groupsResult.data ?? []) as { id: string; name: string; slug: string }[]).map(
-      (group) => [group.id, group]
-    )
-  );
+  const groupRows = (groupsResult.data ?? []) as {
+    id: string;
+    name: string;
+    slug: string;
+    leader_id: string | null;
+  }[];
+  const groups = new Map(groupRows.map((group) => [group.id, group]));
+  const adminGroupIds = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.leader_id === user.id) adminGroupIds.add(group.id);
+  }
+  for (const membership of (rolesResult.data ?? []) as {
+    group_id: string;
+    role: string;
+  }[]) {
+    if (membership.role === "leader" || membership.role === "admin") {
+      adminGroupIds.add(membership.group_id);
+    }
+  }
   const requests = new Map(
     (
       (requestsResult.data ?? []) as {
@@ -246,6 +272,12 @@ export async function listInbox(limit = 100): Promise<InboxItem[]> {
       joinRequest: request
         ? { id: request.id, reason: request.reason, status: request.status }
         : null,
+      canDecide: Boolean(
+        row.kind === "join_request" &&
+          request?.status === "pending" &&
+          row.group_id &&
+          adminGroupIds.has(row.group_id),
+      ),
       rating: reviewId ? ratings.get(reviewId) ?? null : null,
     } satisfies InboxItem;
   });
@@ -270,7 +302,10 @@ export async function homeInbox(groupsArg?: MyGroup[]): Promise<HomeInbox> {
     .map((item) => item.group?.id)
     .filter((id): id is string => !!id);
   const leaderIds = groups
-    .filter((item) => item.role === "leader" && item.group)
+    .filter(
+      (item) =>
+        (item.role === "leader" || item.role === "admin") && item.group,
+    )
     .map((item) => item.group!.id);
 
   const sb = await supabaseServer();
@@ -286,11 +321,6 @@ export async function homeInbox(groupsArg?: MyGroup[]): Promise<HomeInbox> {
   }
 
   await Promise.all(
-    groupIds.map((id) =>
-      sb.rpc("settle_due_join_requests", { p_group: id })
-    )
-  );
-  await Promise.all(
     groupIds.map((id) => sb.rpc("settle_due_suggies", { p_group: id }))
   );
 
@@ -302,6 +332,7 @@ export async function homeInbox(groupsArg?: MyGroup[]): Promise<HomeInbox> {
 
   const requestMap = new Map<string, InboxGroup>();
   if (leaderIds.length > 0) {
+    // Founder + admins only. Members still see join requests in notifications.
     const { data } = await sb
       .from("join_requests")
       .select("group_id, groups(name,slug)")

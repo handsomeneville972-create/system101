@@ -23,7 +23,7 @@ export function JoinRequestForm({ groupId, slug }: { groupId: string; slug: stri
   if (state.ok) {
     return (
       <div className="card mt-6 p-6 text-sm text-zinc-300">
-        Request sent. Members vote. 80% yes within 48h.
+        Request sent. The founder or an admin will review it.
       </div>
     );
   }

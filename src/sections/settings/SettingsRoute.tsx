@@ -9,11 +9,13 @@ export function SettingsRoute({
   userId,
   viewer,
   badges,
+  accounts,
 }: {
   myAppsCount?: number;
   userId?: string;
   viewer?: React.ComponentProps<typeof SettingsPage>["viewer"];
   badges?: React.ComponentProps<typeof SettingsPage>["badges"];
+  accounts?: React.ComponentProps<typeof SettingsPage>["accounts"];
 }) {
   const router = useRouter();
 
@@ -41,6 +43,7 @@ export function SettingsRoute({
       userId={userId}
       viewer={viewer}
       badges={badges}
+      accounts={accounts}
     />
   );
 }

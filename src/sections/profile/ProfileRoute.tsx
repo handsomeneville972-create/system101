@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { signOut } from "@/lib/actions/auth";
 import { ProfilePage, type ProfilePageProps } from "./ProfilePage";
 
 export function ProfileRoute(
-  props: Omit<ProfilePageProps, "onNavigate" | "onSignOut">,
+  props: Omit<ProfilePageProps, "onNavigate">,
 ) {
   const router = useRouter();
 
@@ -27,13 +26,7 @@ export function ProfileRoute(
   };
 
   return (
-    <ProfilePage
-      {...props}
-      onNavigate={navigate}
-      onSignOut={() => {
-        void signOut();
-      }}
-    />
+    <ProfilePage {...props} onNavigate={navigate} />
   );
 }
 

@@ -23,7 +23,7 @@ export type LegalKind = "terms" | "privacy" | "about" | "help" | "copyright";
 
 export type SheetKind =
   | LegalKind
-  | "signout"
+  | "account"
   | "editProfile"
   | null;
 

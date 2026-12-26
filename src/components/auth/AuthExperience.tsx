@@ -32,6 +32,7 @@ import {
   safeNext,
 } from "@/lib/auth-utils";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { rememberAccountSession } from "@/lib/actions/auth";
 
 type Mode = "signin" | "signup" | "forgot";
 type Sent = "signup" | "magic" | "reset" | null;
@@ -42,6 +43,7 @@ type AuthExperienceProps = {
   initialMode: "signin" | "signup";
   authError?: string;
   next?: string;
+  adding?: boolean;
 };
 
 const COPY: Record<
@@ -98,6 +100,7 @@ export function AuthExperience({
   initialMode,
   authError,
   next,
+  adding = false,
 }: AuthExperienceProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -169,7 +172,15 @@ export function AuthExperience({
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
-  const copy = COPY[mode];
+  const copy =
+    adding && mode === "signin"
+      ? {
+          ...COPY.signin,
+          eyebrow: "Add account",
+          title: "Add another account.",
+          sub: "Sign in to another account. Your saved accounts stay on this device.",
+        }
+      : COPY[mode];
 
   function switchMode(nextMode: Mode) {
     setMode(nextMode);
@@ -251,7 +262,7 @@ export function AuthExperience({
       const origin = window.location.origin;
 
       if (mode === "signin") {
-        const { error } = await sb.auth.signInWithPassword({
+        const { data, error } = await sb.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -261,6 +272,12 @@ export function AuthExperience({
           return;
         }
 
+        if (data.session) {
+          await rememberAccountSession({
+            accessToken: data.session.access_token,
+            refreshToken: data.session.refresh_token,
+          }).catch(() => {});
+        }
         persistRemember();
         const target = safeNext(next) ?? "/home";
         router.push(target);
@@ -289,6 +306,10 @@ export function AuthExperience({
         persistRemember();
 
         if (data.session) {
+          await rememberAccountSession({
+            accessToken: data.session.access_token,
+            refreshToken: data.session.refresh_token,
+          }).catch(() => {});
           router.push("/onboarding");
           router.refresh();
           return;

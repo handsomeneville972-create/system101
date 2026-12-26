@@ -3,29 +3,30 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { voteOnJoinRequest, type FormState } from "@/lib/actions/groups";
+import { reviewJoinRequest, type FormState } from "@/lib/actions/groups";
+import { profileHref } from "@/lib/urls";
 
 const initial: FormState = {};
 
-function VoteButtons() {
+function DecisionButtons() {
   const { pending } = useFormStatus();
   return (
     <div className="flex items-center gap-2">
       <button
-        name="vote"
-        value="yes"
+        name="decision"
+        value="approve"
         disabled={pending}
         className="btn-pill bg-white px-4 py-1.5 text-xs font-medium text-black disabled:opacity-50"
       >
-        Yes
+        {pending ? "Saving…" : "Approve"}
       </button>
       <button
-        name="vote"
-        value="no"
+        name="decision"
+        value="decline"
         disabled={pending}
         className="btn-pill border hairline px-4 py-1.5 text-xs text-zinc-200 disabled:opacity-50"
       >
-        No
+        Decline
       </button>
     </div>
   );
@@ -39,48 +40,39 @@ function RequestRow({
   req: {
     id: string;
     display_name: string | null;
+    username: string | null;
     user_id: string;
     reason: string;
-    votes_yes: number;
-    votes_no: number;
-    my_vote: boolean | null;
   };
 }) {
-  const [state, action] = useActionState(voteOnJoinRequest, initial);
+  const [state, action] = useActionState(reviewJoinRequest, initial);
   return (
     <form action={action} className="rounded-lg border hairline p-4">
       <input type="hidden" name="request_id" value={req.id} />
       <input type="hidden" name="slug" value={slug} />
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium">
-            <Link href={`/u/${req.user_id}`} className="hover:underline">
-              {req.display_name ?? "Applicant"}
-            </Link>
-          </p>
-          <p className="mt-1 text-xs text-zinc-400">{req.reason}</p>
-        </div>
-        <span className="shrink-0 text-xs text-zinc-500">
-          {req.votes_yes} yes · {req.votes_no} no
-        </span>
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <VoteButtons />
+      <p className="text-sm font-medium">
+        <Link
+          href={profileHref(req.username, req.user_id) ?? `/u/${req.user_id}`}
+          className="hover:underline"
+        >
+          {req.display_name ?? (req.username ? `@${req.username}` : "Applicant")}
+        </Link>
+      </p>
+      <p className="mt-1 whitespace-pre-wrap text-xs text-zinc-400">{req.reason}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <DecisionButtons />
         <input
           name="reason"
-          placeholder="Reason if no (optional)"
-          className="flex-1 rounded-md border hairline bg-black px-2 py-1 text-xs"
+          placeholder="Decline reason (optional)"
+          className="min-w-[180px] flex-1 rounded-md border hairline bg-black px-2 py-1 text-xs"
         />
       </div>
-      {req.my_vote !== null && (
-        <p className="mt-2 text-xs text-zinc-500">You voted {req.my_vote ? "yes" : "no"}.</p>
-      )}
       {state.error && <p className="mt-2 text-xs text-red-400">{state.error}</p>}
     </form>
   );
 }
 
-export function VotePanel({
+export function JoinRequestsPanel({
   slug,
   requests,
 }: {
@@ -88,11 +80,9 @@ export function VotePanel({
   requests: {
     id: string;
     display_name: string | null;
+    username: string | null;
     user_id: string;
     reason: string;
-    votes_yes: number;
-    votes_no: number;
-    my_vote: boolean | null;
   }[];
 }) {
   if (requests.length === 0) {
@@ -100,8 +90,8 @@ export function VotePanel({
   }
   return (
     <div className="space-y-3">
-      {requests.map((r) => (
-        <RequestRow key={r.id} slug={slug} req={r} />
+      {requests.map((request) => (
+        <RequestRow key={request.id} slug={slug} req={request} />
       ))}
     </div>
   );

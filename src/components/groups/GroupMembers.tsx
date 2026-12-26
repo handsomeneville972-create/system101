@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { removeMember, transferLeader, type FormState } from "@/lib/actions/groups";
+import {
+  removeMember,
+  setMemberRole,
+  transferLeader,
+  type FormState,
+} from "@/lib/actions/groups";
 import { profileHref } from "@/lib/urls";
 
 const initial: FormState = {};
@@ -61,6 +66,39 @@ function RemoveForm({
       {state.error && <p className="mt-1 text-xs text-red-400">{state.error}</p>}
     </form>
   );
+}
+
+function RoleForm({
+  groupId,
+  slug,
+  member,
+}: {
+  groupId: string;
+  slug: string;
+  member: Member;
+}) {
+  const [state, action] = useActionState(setMemberRole, initial);
+  const nextRole = member.role === "admin" ? "member" : "admin";
+  return (
+    <form action={action}>
+      <input type="hidden" name="group_id" value={groupId} />
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="user_id" value={member.user_id} />
+      <input type="hidden" name="role" value={nextRole} />
+      <PendingButton
+        label={nextRole === "admin" ? "Make admin" : "Remove admin"}
+        pendingLabel="…"
+        className="text-xs text-zinc-400 hover:text-white"
+      />
+      {state.error && <p className="mt-1 text-xs text-red-400">{state.error}</p>}
+    </form>
+  );
+}
+
+function roleLabel(role: string) {
+  if (role === "leader") return "Founder";
+  if (role === "admin" || role === "co-leader") return "Admin";
+  return "Member";
 }
 
 function TransferForm({
@@ -150,12 +188,15 @@ export function GroupMembers({
                   </span>
                 )}
               </Link>
-              {m.role !== "member" && (
-                <span className="shrink-0 text-xs text-zinc-500">{m.role}</span>
-              )}
+              <span className="shrink-0 text-xs text-zinc-500">
+                {roleLabel(m.role)}
+              </span>
             </span>
             {isLeader && m.user_id !== leaderId && (
-              <RemoveForm groupId={groupId} slug={slug} member={m} />
+              <span className="flex shrink-0 items-center gap-3">
+                <RoleForm groupId={groupId} slug={slug} member={m} />
+                <RemoveForm groupId={groupId} slug={slug} member={m} />
+              </span>
             )}
           </li>
         ))}

@@ -54,7 +54,7 @@ export function InboxCard({
   const isJoinRequest = item.kind === "join_request" && !!request;
   const approved = isJoinRequest && request.status === "approved";
   const pendingAction = isJoinRequest && request.status === "pending";
-  const showControls = pendingAction;
+  const showControls = pendingAction && item.canDecide;
   const showReason = showControls && request.reason.trim().length > 0;
   const actorName = item.actor?.name ?? null;
   const title = approved

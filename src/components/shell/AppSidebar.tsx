@@ -28,7 +28,10 @@ import { cn } from "@/lib/cn";
 import { MESSAGES_LOGO } from "@/lib/messages-reference";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
-import { SignOutButton } from "@/components/SignOutButton";
+import {
+  AccountMenuButton,
+  type AccountMenuAccount,
+} from "@/components/account/AccountMenu";
 import { useSidebar } from "@/components/shell/sidebar-context";
 import { isStandaloneShellPath } from "@/components/shell/shell-visibility";
 import { useGroupChatUnread } from "@/components/shell/groupchat-unread";
@@ -42,6 +45,7 @@ type SidebarProps = {
   userId?: string;
   avatarUrl?: string | null;
   userName?: string;
+  accounts?: AccountMenuAccount[];
   unreadMessages: number;
   unreadNotifications: number;
   signedIn: boolean;
@@ -245,43 +249,24 @@ function SidebarLinkRow({
   );
 }
 
-function SidebarSignOutRow({
+function SidebarAccountRow({
   collapsed,
-  showTooltip,
+  current,
+  accounts,
 }: {
   collapsed: boolean;
-  showTooltip: boolean;
+  current: AccountMenuAccount;
+  accounts: AccountMenuAccount[];
 }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
-  const show = () => {
-    if (!showTooltip) return;
-    const rect = rowRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setCoords({ left: rect.right + 12, top: rect.top + rect.height / 2 });
-  };
-  const hide = () => setCoords(null);
   return (
-    <div
-      ref={rowRef}
-      className="relative w-full"
-      onMouseEnter={show}
-      onMouseLeave={hide}
-      onFocus={show}
-      onBlur={hide}
-    >
-      <SignOutButton className={rowClass(false, collapsed, true)}>
-        <RowBody
-          label="Sign out"
-          active={false}
-          collapsed={collapsed}
-          compact
-          icon={<LogOut className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />}
-        />
-      </SignOutButton>
-      {coords ? (
-        <Tooltip label="Sign out" left={coords.left} top={coords.top} />
-      ) : null}
+    <div className="relative w-full">
+      <AccountMenuButton
+        current={current}
+        accounts={accounts}
+        className={rowClass(false, collapsed, true)}
+        iconOnly={collapsed}
+        iconSize={collapsed ? 34 : 34}
+      />
     </div>
   );
 }
@@ -291,6 +276,7 @@ export function AppSidebar({
   userId,
   avatarUrl,
   userName,
+  accounts,
   unreadMessages,
   unreadNotifications,
   signedIn,
@@ -628,9 +614,30 @@ export function AppSidebar({
               </li>
               <li>
                 {signedIn ? (
-                  <SidebarSignOutRow
+                  <SidebarAccountRow
                     collapsed={collapsed}
-                    showTooltip={showTooltip}
+                    current={{
+                      userId: userId ?? "",
+                      name: userName ?? "Member",
+                      handle: `@${(userName ?? "member").toLowerCase().replace(/\s+/g, "")}`,
+                      email: null,
+                      avatarUrl: avatarUrl ?? null,
+                      isCurrent: true,
+                    }}
+                    accounts={
+                      accounts?.length
+                        ? accounts
+                        : [
+                            {
+                              userId: userId ?? "",
+                              name: userName ?? "Member",
+                              handle: `@${(userName ?? "member").toLowerCase().replace(/\s+/g, "")}`,
+                              email: null,
+                              avatarUrl: avatarUrl ?? null,
+                              isCurrent: true,
+                            },
+                          ]
+                    }
                   />
                 ) : (
                   <SidebarLinkRow

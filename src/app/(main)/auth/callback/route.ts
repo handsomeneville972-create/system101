@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
+import { rememberAccountFromSession } from "@/lib/account-switcher";
 import { RATE_LIMITS, rateLimit, requestIp } from "@/lib/rate-limit";
 import { tooManyRequests } from "@/lib/http";
 
@@ -131,6 +132,17 @@ async function destination(
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return null;
+
+  const { data: sessionData } = await sb.auth.getSession();
+  const session = sessionData.session;
+  if (session?.refresh_token) {
+    await rememberAccountFromSession({
+      userId: user.id,
+      email: user.email ?? null,
+      refreshToken: session.refresh_token,
+      metadata: (user.user_metadata ?? {}) as Record<string, unknown>,
+    }).catch(() => {});
+  }
 
   if (next) return next;
 

@@ -21,6 +21,7 @@ export type InboxItem = {
   } | null;
   group: { id: string; name: string; slug: string } | null;
   joinRequest: { id: string; reason: string; status: string } | null;
+  canDecide: boolean;
   rating: number | null;
 };
 
@@ -37,6 +38,9 @@ export const INBOX_TYPES: { value: InboxTypeFilter; label: string }[] = [
 
 const MEMBER_KINDS = new Set([
   "member_joined",
+  "member_added",
+  "role_changed",
+  "leader_assigned",
   "group_invite_accepted",
   "group_invite_declined",
 ]);
@@ -50,7 +54,11 @@ export function inboxTypeOf(kind: string): Exclude<InboxTypeFilter, "all"> | nul
 }
 
 export function isActionItem(item: InboxItem): boolean {
-  return item.kind === "join_request" && item.joinRequest?.status === "pending";
+  return (
+    item.canDecide &&
+    item.kind === "join_request" &&
+    item.joinRequest?.status === "pending"
+  );
 }
 
 export function isUnread(item: InboxItem): boolean {

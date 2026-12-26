@@ -15,7 +15,7 @@ export type ProfileSection =
   | "settings"
   | "dashboard";
 
-export type ProfileSheetKind = "editProfile" | "network" | "signout" | "uploadApp";
+export type ProfileSheetKind = "editProfile" | "network" | "account" | "uploadApp";
 
 export type ProfilePersonDetail = {
   name: string;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
+import { listAccountMenuOptions } from "@/lib/account-switcher";
 import { homePostsByAuthor } from "@/lib/data/home-posts";
 import { appsByUploader } from "@/lib/data/apps";
 import { listEbooks } from "@/lib/data/ebooks";
@@ -24,7 +25,7 @@ export default async function ProfileRoutePage() {
   const viewer = await viewerIdentity();
   if (!viewer) redirect("/auth/sign-in?next=/profile");
 
-  const [posts, apps, books, memberships, network, unreadMessages, unreadNotifications] =
+  const [posts, apps, books, memberships, network, unreadMessages, unreadNotifications, accounts] =
     await Promise.all([
       homePostsByAuthor(user.id, 20),
       appsByUploader(user.id, 12),
@@ -33,6 +34,7 @@ export default async function ProfileRoutePage() {
       networkPeople(),
       unreadMessageCount(),
       unreadCount(),
+      listAccountMenuOptions(user.id),
     ]);
 
   const groups = memberships
@@ -65,6 +67,7 @@ export default async function ProfileRoutePage() {
       groups={groups}
       connections={network.connections}
       suggestions={network.suggestions}
+      accounts={accounts}
       initialBadges={{
         messages: unreadMessages,
         notifications: unreadNotifications,

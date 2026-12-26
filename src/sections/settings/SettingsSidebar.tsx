@@ -12,9 +12,9 @@ import {
   Compass,
   House,
   LayoutGrid,
-  LogOut,
   MessageCircle,
   Settings as GearIcon,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -214,7 +214,7 @@ function SidebarNavList({
 function SidebarBottom({
   withNames,
   onSettingsClick,
-  onSignOut,
+  onAccount,
   onLegal,
   onRequestCloseMenus,
   onShowTip,
@@ -222,7 +222,7 @@ function SidebarBottom({
 }: {
   withNames: boolean;
   onSettingsClick: () => void;
-  onSignOut: () => void;
+  onAccount: () => void;
   onLegal: (kind: LegalKind) => void;
   onRequestCloseMenus?: () => void;
   onShowTip?: (
@@ -238,10 +238,10 @@ function SidebarBottom({
       onClick: onSettingsClick,
     },
     {
-      label: "Sign out",
+      label: "Account",
       active: false,
-      icon: (size: number) => <LogOut size={size} />,
-      onClick: onSignOut,
+      icon: (size: number) => <UserRound size={size} />,
+      onClick: onAccount,
     },
   ] as const;
 
@@ -349,7 +349,7 @@ export function SettingsDesktopSidebar({
   ownName,
   onNavigate,
   onSettingsClick,
-  onSignOut,
+  onAccount,
   onLegal,
   onRequestCloseMenus,
 }: {
@@ -362,7 +362,7 @@ export function SettingsDesktopSidebar({
   ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onSettingsClick: () => void;
-  onSignOut: () => void;
+  onAccount: () => void;
   onLegal: (kind: LegalKind) => void;
   onRequestCloseMenus?: () => void;
 }) {
@@ -445,7 +445,7 @@ export function SettingsDesktopSidebar({
               onRequestCloseMenus?.();
               onSettingsClick();
             }}
-            onSignOut={onSignOut}
+            onAccount={onAccount}
             onLegal={onLegal}
             onRequestCloseMenus={onRequestCloseMenus}
             onShowTip={showRailTip}
@@ -476,7 +476,7 @@ export function SettingsMobileDrawer({
   ownName,
   onNavigate,
   onSettingsClick,
-  onSignOut,
+  onAccount,
   onLegal,
 }: {
   open: boolean;
@@ -487,7 +487,7 @@ export function SettingsMobileDrawer({
   ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onSettingsClick: () => void;
-  onSignOut: () => void;
+  onAccount: () => void;
   onLegal: (kind: LegalKind) => void;
 }) {
   if (!open) return null;
@@ -549,9 +549,9 @@ export function SettingsMobileDrawer({
                 onSettingsClick();
                 onClose();
               }}
-              onSignOut={() => {
+              onAccount={() => {
                 onClose();
-                onSignOut();
+                onAccount();
               }}
               onLegal={(kind) => {
                 onClose();

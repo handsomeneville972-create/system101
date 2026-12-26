@@ -142,7 +142,7 @@ export function InboxBrowser({
 
   async function handleDecide(item: InboxItem, decision: "approve" | "decline") {
     const request = item.joinRequest;
-    if (!request || pendingId) return;
+    if (!request || !item.canDecide || pendingId) return;
     setPendingId(item.id);
 
     const result = await decideJoinRequest({

@@ -6,12 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Ellipsis,
   Lightbulb,
-  LogOut,
   Settings,
   Upload,
+  UserRound,
   X,
 } from "lucide-react";
-import { signOut } from "@/lib/actions/auth";
+import {
+  AccountActionsInline,
+  type AccountMenuAccount,
+} from "@/components/account/AccountMenu";
 import { cn } from "@/lib/cn";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { OctAvatar } from "@/components/messages/messages-ui";
@@ -23,16 +26,21 @@ import { isNavActive, MOBILE_NAV, SHEET_LINKS } from "./nav-items";
 
 type MobileBottomNavProps = {
   userId?: string;
+  email?: string | null;
+  accounts?: AccountMenuAccount[];
   unreadMessages?: number;
   unreadNotifications?: number;
   user?: {
     name: string;
+    handle?: string;
     avatarUrl: string | null;
   };
 };
 
 export function MobileBottomNav({
   userId,
+  email = null,
+  accounts,
   unreadMessages = 0,
   unreadNotifications = 0,
   user,
@@ -40,6 +48,16 @@ export function MobileBottomNav({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const currentAccount: AccountMenuAccount = {
+    userId: userId ?? "",
+    name: user?.name ?? "Member",
+    handle: user?.handle ?? "@member",
+    email,
+    avatarUrl: user?.avatarUrl ?? null,
+    isCurrent: true,
+  };
+  const accountOptions = accounts?.length ? accounts : [currentAccount];
   const seen = useSeenSidebarSections(userId);
   const liveMessages = useLiveUnreadCount("messages", unreadMessages);
   const liveNotifications = useLiveUnreadCount(
@@ -52,7 +70,10 @@ export function MobileBottomNav({
   };
 
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      setOpen(true);
+      setAccountOpen(false);
+    };
     window.addEventListener("ds:open-mobile-nav", onOpen);
     return () => window.removeEventListener("ds:open-mobile-nav", onOpen);
   }, []);
@@ -134,7 +155,10 @@ export function MobileBottomNav({
             type="button"
             aria-label="More"
             aria-expanded={open}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setOpen(true);
+              setAccountOpen(false);
+            }}
             className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0 text-[9px] font-medium leading-none text-neutral-400 transition-colors hover:text-neutral-200"
           >
             <Ellipsis size={22} strokeWidth={1.7} aria-hidden />
@@ -221,15 +245,27 @@ export function MobileBottomNav({
                 Settings
               </Link>
               <div className="my-1 border-t border-neutral-800" />
-              <form action={signOut}>
-                <button
-                  type="submit"
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] font-semibold text-red-300 hover:bg-neutral-900"
-                >
-                  <LogOut size={19} aria-hidden />
-                  Sign out
-                </button>
-              </form>
+              <button
+                type="button"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((value) => !value)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] font-semibold text-zinc-100 hover:bg-neutral-900"
+              >
+                <UserRound size={19} aria-hidden />
+                Account
+                <span className="ml-auto truncate text-xs font-medium text-zinc-500">
+                  {currentAccount.name}
+                </span>
+              </button>
+              {accountOpen ? (
+                <div className="rounded-2xl border border-neutral-800 bg-black/50 p-1.5">
+                  <AccountActionsInline
+                    current={currentAccount}
+                    accounts={accountOptions}
+                    onDone={() => setOpen(false)}
+                  />
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import {
   Camera,
   LayoutGrid,
-  LogOut,
   MessageCircle,
   Settings as GearIcon,
   Star,
   Users,
 } from "lucide-react";
+import {
+  AccountActionsInline,
+  type AccountMenuAccount,
+} from "@/components/account/AccountMenu";
 import { Avatar } from "@/components/ui/avatar";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
@@ -67,8 +70,8 @@ export type ProfilePageProps = {
   connections: NetworkPerson[];
   suggestions: NetworkPerson[];
   initialBadges: Badges;
+  accounts?: AccountMenuAccount[];
   onNavigate: (section: ProfileSection) => void;
-  onSignOut: () => void;
 };
 
 export function ProfilePage({
@@ -80,14 +83,23 @@ export function ProfilePage({
   connections,
   suggestions,
   initialBadges,
+  accounts,
   onNavigate,
-  onSignOut,
 }: ProfilePageProps) {
   const router = useRouter();
   const [expanded] = useState(true);
   const [drawer, setDrawer] = useState(false);
   const [tab, setTab] = useState<"posts" | "apps" | "books">("posts");
-  const [sheet, setSheet] = useState<null | "editProfile" | "signout">(null);
+  const [sheet, setSheet] = useState<null | "editProfile" | "account">(null);
+  const currentAccount: AccountMenuAccount = {
+    userId: viewer.id,
+    name: viewer.name,
+    handle: viewer.handle,
+    email: viewer.email,
+    avatarUrl: viewer.avatarUrl,
+    isCurrent: true,
+  };
+  const accountOptions = accounts?.length ? accounts : [currentAccount];
   const [toast, setToast] = useState<string | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>(initialPosts);
   const [networked, setNetworked] = useState<Set<string>>(
@@ -341,8 +353,12 @@ export function ProfilePage({
             onNavigate(section);
           }}
           onOpenSheet={(kind: ProfileSheetKind) => {
-            if (kind === "signout") onSignOut();
-            else if (kind === "uploadApp") onNavigate("apps");
+            if (kind === "account") {
+              setDrawer(false);
+              setSheet("account");
+            } else if (kind === "uploadApp") {
+              onNavigate("apps");
+            }
           }}
           onRequestCloseMenus={() => setDrawer(false)}
         />
@@ -643,7 +659,7 @@ export function ProfilePage({
         }}
         onOpenSheet={(kind: ProfileSheetKind) => {
           setDrawer(false);
-          if (kind === "signout") onSignOut();
+          if (kind === "account") setSheet("account");
           else if (kind === "uploadApp") onNavigate("apps");
         }}
       />
@@ -656,17 +672,14 @@ export function ProfilePage({
         />
       ) : null}
 
-      {sheet === "signout" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div role="dialog" aria-modal="true" aria-label="Sign out" className="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface-2)] p-6">
-            <h2 className="text-lg font-bold">Sign out?</h2>
-            <p className="mt-2 text-sm text-[var(--silver)]">You will need to sign in again to access your account.</p>
-            <div className="mt-5 flex gap-2">
-              <button type="button" onClick={() => setSheet(null)} className="flex-1 rounded-full bg-[var(--surface-3)] py-2.5 text-sm font-bold">Cancel</button>
-              <button type="button" onClick={() => { setSheet(null); onSignOut(); }} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white py-2.5 text-sm font-bold text-zinc-950">
-                <LogOut size={15} aria-hidden /> Sign out
-              </button>
-            </div>
+      {sheet === "account" ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setSheet(null)} role="presentation">
+          <div role="dialog" aria-modal="true" aria-label="Account" onClick={(event) => event.stopPropagation()} className="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
+            <AccountActionsInline
+              current={currentAccount}
+              accounts={accountOptions}
+              onDone={() => setSheet(null)}
+            />
           </div>
         </div>
       ) : null}

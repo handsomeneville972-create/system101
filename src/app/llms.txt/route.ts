@@ -12,15 +12,15 @@ export function GET() {
 
   const body = `# ${SITE.name}
 
-> ${SITE.shortDescription} Rooms are member-run, join requests and in-room proposals settle at 80% of cast votes inside 48 hours, and members can publish ebooks, courses and apps.
+> ${SITE.shortDescription} Rooms are member-run, founders and admins review join requests, in-room proposals settle at 80% of cast votes inside 48 hours, and members can publish ebooks, courses and apps.
 
 ${SITE.name} (also written DeSystem) is a members' network for builders, operated by ${SITE.legalName}. It is not a public feed and it does not show follower counts. The site began in ${SITE.founded}. Official website: ${SITE.url}
 
 ## What the platform does
 
 - Organises members into small rooms (groups) inside twelve interest areas.
-- Lets a room vote on who joins. An applicant writes a reason; members vote; a request passes at 80% of the votes cast inside a 48 hour window. A denied applicant can ask again after 7 days.
-- Lets a room settle proposals ("signals") with the same voting rule. A no vote can carry a reason, which stays with the result. The group leader breaks an exact tie.
+- Lets the founder and admins review who joins. An applicant writes a reason; members still see the request in notifications, but only the founder and admins can approve or decline. A denied applicant can ask again after 7 days. A founder can let members add people from the same interest.
+- Lets a room settle proposals ("signals") with the 80% / 48 hour voting rule. A no vote can carry a reason, which stays with the result. The group leader breaks an exact tie.
 - Publishes a member library of ebooks (free and paid), free courses that play from YouTube or Vimeo with optional PDF notes, a public feed of settled room signals, and a directory of member-built apps.
 - Gives each member a public profile at /@username showing the work they have published.
 - Handles payments for paid ebooks and paid app listings through Paystack. Authors keep 90% of an ebook sale; the platform keeps 10%. Paid ebooks are priced in USD with a $2.99 minimum. An app listing carries a one-time fee shown at checkout. Accounts are free and there is no subscription.
@@ -33,7 +33,7 @@ People who are building something, in any field: founders, traders, developers, 
 
 - Room: a small, member-run group inside one interest. Rooms are also called groups.
 - Interest: one of the twelve top-level areas listed below.
-- Join request: an application to enter a room, with a written reason, voted on by the current members.
+- Join request: an application to enter a room, with a written reason, reviewed by the founder and admins.
 - Signal: a proposal a room leader posts for the members to vote on.
 - Find'em: the interest and room discovery area.
 - Suggy: the public feed of signals that a room has settled.

@@ -21,6 +21,7 @@ import { networkPeople } from "@/lib/data/network";
 import { unreadCount } from "@/lib/data/notifications";
 import { signedAvatar } from "@/lib/data/profiles";
 import { publishedFeed } from "@/lib/data/suggy";
+import { listAccountMenuOptions } from "@/lib/account-switcher";
 import { supabaseServer } from "@/lib/supabase-server";
 
 export const instant = false;
@@ -44,6 +45,7 @@ export default async function MainLayout({
     signals,
     ebooks,
     ebookViewer,
+    accounts,
   ] = await Promise.all([
     getProfile(),
     unreadMessageCount(),
@@ -59,6 +61,7 @@ export default async function MainLayout({
     publishedFeed(4),
     listEbooks("all", 60),
     ebookLibraryViewer(),
+    listAccountMenuOptions(user.id),
   ]);
   const ebookTags = collectEbookTags(ebooks);
 
@@ -121,6 +124,8 @@ export default async function MainLayout({
         <div className="mx-auto flex min-h-screen w-full max-w-[1265px] justify-center">
           <DesktopSidebar
             userId={user.id}
+            email={user.email}
+            accounts={accounts}
             user={{
               name: displayName,
               handle,
@@ -151,8 +156,11 @@ export default async function MainLayout({
       </div>
       <MobileBottomNav
         userId={user.id}
+        email={user.email}
+        accounts={accounts}
         user={{
           name: displayName,
+          handle,
           avatarUrl: resolvedAvatar,
         }}
         unreadMessages={messages}

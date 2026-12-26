@@ -171,30 +171,137 @@ export async function cancelJoinRequest(_prev: FormState, formData: FormData): P
   return { ok: true };
 }
 
-export async function voteOnJoinRequest(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function reviewJoinRequest(
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
   const user = await getUser();
   if (!user) return { error: "Please sign in." };
-  const limited = await actionRateLimit("groups.vote", user.id, {
+  const limited = await actionRateLimit("groups.join.review", user.id, {
     limit: 120,
     windowMs: 60_000,
   });
   if (limited) return { error: limited };
   const sb = await supabaseServer();
 
-  const requestId = String(formData.get("request_id"));
-  const slug = String(formData.get("slug"));
-  const yes = formData.get("vote") === "yes";
+  const requestId = String(formData.get("request_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const decision = String(formData.get("decision") ?? "");
   const reason = String(formData.get("reason") ?? "").trim() || null;
+  if (!requestId || (decision !== "approve" && decision !== "decline")) {
+    return { error: "Missing request decision." };
+  }
 
-  const { error } = await sb
-    .from("request_votes")
-    .upsert({ request_id: requestId, voter_id: user.id, yes, reason });
+  const { data, error } = await sb.rpc("decide_join_request", {
+    p_request: requestId,
+    p_approve: decision === "approve",
+    p_reason: decision === "decline" ? reason : null,
+  });
   if (error) return { error: error.message };
 
-  await sb.rpc("settle_join_request", { p_request: requestId });
+  const result = (data ?? {}) as { status?: string };
+  if (result.status === "forbidden") {
+    return { error: "Only the founder or an admin can answer requests." };
+  }
+  if (result.status === "already_handled") {
+    return { error: "This request was already handled." };
+  }
+  if (result.status !== "approved" && result.status !== "denied") {
+    return { error: "Could not update this request." };
+  }
+
   updateTag(TAGS.groups);
   revalidatePath(`/groups/${slug}`);
+  revalidatePath("/notifications");
+  revalidatePath("/home");
   return { ok: true };
+}
+
+export async function setMemberRole(
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in." };
+  const limited = await actionRateLimit("groups.role.set", user.id, {
+    limit: 60,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { error: limited };
+  const sb = await supabaseServer();
+
+  const groupId = String(formData.get("group_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const target = String(formData.get("user_id") ?? "");
+  const role = String(formData.get("role") ?? "");
+  if (!groupId || !target || (role !== "admin" && role !== "member")) {
+    return { error: "Pick a valid role." };
+  }
+
+  const { data, error } = await sb.rpc("set_group_member_role", {
+    p_group: groupId,
+    p_user: target,
+    p_role: role,
+  });
+  if (error) return { error: error.message };
+  const status = (data as { status?: string } | null)?.status;
+  if (status === "forbidden") return { error: "Founder only." };
+  if (status === "leader_immutable") return { error: "The founder's role cannot be changed." };
+  if (status === "not_member") return { error: "That person is not a member." };
+  if (status !== "updated") return { error: "Could not update that role." };
+
+  revalidatePath(`/groups/${slug}`);
+  return { ok: true };
+}
+
+export async function addGroupMember(
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in." };
+  const limited = await actionRateLimit("groups.member.add", user.id, {
+    limit: 60,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { error: limited };
+  const sb = await supabaseServer();
+
+  const groupId = String(formData.get("group_id") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const username = String(formData.get("username") ?? "").trim();
+  if (!groupId || !username) return { error: "Type a username first." };
+
+  const { data, error } = await sb.rpc("add_group_member_by_username", {
+    p_group: groupId,
+    p_username: username,
+  });
+  if (error) return { error: error.message };
+
+  const result = (data ?? {}) as { status?: string; username?: string };
+  switch (result.status) {
+    case "added":
+      updateTag(TAGS.groups);
+      revalidatePath(`/groups/${slug}`);
+      revalidatePath("/notifications");
+      return { ok: true };
+    case "forbidden":
+      return { error: "You cannot add people to this group." };
+    case "members_cannot_add":
+      return { error: "Only the founder or admins can add people." };
+    case "group_not_active":
+      return { error: "This group is not active yet." };
+    case "not_found":
+      return { error: "No member with that username." };
+    case "wrong_interest":
+      return { error: "That username is in another interest." };
+    case "self":
+      return { error: "That's your username." };
+    case "member":
+      return { error: "That person is already a member." };
+    default:
+      return { error: "Could not add that member." };
+  }
 }
 
 export async function acceptInvite(formData: FormData) {
@@ -491,6 +598,7 @@ export async function updateGroup(_prev: FormState, formData: FormData): Promise
   const slug = String(formData.get("slug") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const rules = String(formData.get("rules") ?? "").trim();
+  const membersCanAdd = formData.get("members_can_add_members") === "on";
 
   if (!name) return { error: "Name is required." };
   if (name.length > 80) return { error: "Name is too long." };
@@ -505,7 +613,11 @@ export async function updateGroup(_prev: FormState, formData: FormData): Promise
 
   const { error } = await sb
     .from("groups")
-    .update({ name, rules: rules || null })
+    .update({
+      name,
+      rules: rules || null,
+      members_can_add_members: membersCanAdd,
+    })
     .eq("id", groupId)
     .eq("leader_id", user.id);
   if (error) return { error: error.message };

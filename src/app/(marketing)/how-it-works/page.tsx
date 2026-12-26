@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   title: "How it works",
-  description: `How ${SITE.name} works: join a room, vote on who enters, settle proposals at 80% in 48 hours, publish ebooks and courses, and get paid through Paystack.`,
+  description: `How ${SITE.name} works: join a room, let the founder and admins review requests, settle proposals at 80% in 48 hours, publish ebooks and courses, and get paid through Paystack.`,
   path: "/how-it-works",
 });
 
@@ -25,12 +25,12 @@ const STEPS = [
   {
     number: "03",
     heading: "Ask to join a room",
-    body: "A room is a group, not a feed. You send a join request with a reason. The members already in the room vote. An invite link from a member works the same way: it opens the request, and the room still decides.",
+    body: "A room is a group, not a feed. You send a join request with a reason. The founder and admins review requests and decide; members see the request in notifications. A founder can also let members add people from the same interest.",
   },
   {
     number: "04",
     heading: "Vote on what happens",
-    body: "Join requests and in-room signals are settled by the same rule. A proposal needs 80% yes among the votes cast, measured after the 48 hour window closes. If every member has voted before the window ends, it can pass early. The room leader breaks an exact tie. A no vote can carry a reason, and the reason is kept with the result.",
+    body: "In-room signals are settled by member vote. A proposal needs 80% yes among the votes cast, measured after the 48 hour window closes. If every member has voted before the window ends, it can pass early. The room leader breaks an exact tie. A no vote can carry a reason, and the reason is kept with the result.",
   },
   {
     number: "05",

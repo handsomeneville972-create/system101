@@ -10,6 +10,7 @@ import {
   Settings as GearIcon,
   X,
 } from "lucide-react";
+import { deleteAccount } from "@/lib/actions/account";
 import { Honeycomb } from "@/components/ui/honeycomb";
 import { OctIcon } from "@/components/shell/oct-icon";
 import {
@@ -67,6 +68,7 @@ export function SettingsView({
   const [confirmDanger, setConfirmDanger] = useState<
     null | "deactivate" | "delete"
   >(null);
+  const [dangerBusy, setDangerBusy] = useState(false);
 
   const categories = buildSettingCategories(myAppsCount);
   const q = query.trim().toLowerCase();
@@ -677,33 +679,45 @@ export function SettingsView({
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-[var(--silver)]">
                   {confirmDanger === "delete"
-                    ? "This permanently removes your profile, signals, and network. This cannot be undone."
+                    ? "This permanently removes your profile, content, and saved files. Groups you lead are handed to their most active member and announced. This cannot be undone."
                     : "Your profile is hidden from the network until you sign back in."}
                 </p>
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
+                    disabled={dangerBusy}
                     onClick={() => setConfirmDanger(null)}
-                    className="rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-4 py-2 text-[13px] font-bold transition hover:bg-zinc-700"
+                    className="rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-4 py-2 text-[13px] font-bold transition hover:bg-zinc-700 disabled:opacity-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={dangerBusy}
+                    onClick={async () => {
                       const kind = confirmDanger;
+                      if (kind === "delete") {
+                        setDangerBusy(true);
+                        const result = await deleteAccount().catch(() => ({
+                          ok: false,
+                          error: "Could not delete your account. Try again.",
+                        }));
+                        if (!result?.ok) {
+                          setDangerBusy(false);
+                          showToast(result?.error ?? "Could not delete your account.");
+                        }
+                        return;
+                      }
                       setConfirmDanger(null);
-                      showToast(
-                        kind === "delete"
-                          ? "Account deletion is not available yet"
-                          : "Account deactivation is not available yet"
-                      );
+                      showToast("Account deactivation is not available yet");
                     }}
-                    className="rounded-full bg-red-500 px-4 py-2 text-[13px] font-bold text-white transition hover:bg-red-400"
+                    className="rounded-full bg-red-500 px-4 py-2 text-[13px] font-bold text-white transition hover:bg-red-400 disabled:opacity-50"
                   >
-                    {confirmDanger === "delete"
-                      ? "Delete account"
-                      : "Deactivate"}
+                    {dangerBusy
+                      ? "Deleting…"
+                      : confirmDanger === "delete"
+                        ? "Delete account"
+                        : "Deactivate"}
                   </button>
                 </div>
               </div>

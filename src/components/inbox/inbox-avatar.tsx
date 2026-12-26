@@ -9,7 +9,7 @@ function badgeKind(kind: string): BadgeKind {
   if (kind === "review") return "review";
   if (kind.startsWith("suggy_")) return "signal";
   if (kind === "group_invite_accepted") return "invite";
-  if (kind === "member_joined") return "member";
+  if (kind === "member_joined" || kind === "member_added") return "member";
   return "other";
 }
 

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
 import { updateOwnProfile } from "@/lib/actions/profile";
-import { signOut } from "@/lib/actions/auth";
+import {
+  AccountActionsInline,
+  type AccountMenuAccount,
+} from "@/components/account/AccountMenu";
 import { ProfileMediaInput, useProfileMedia } from "@/components/profile/profile-media";
 import { Sheet } from "@/components/ui/sheet";
 import {
@@ -55,6 +57,7 @@ export type SettingsPageProps = {
   storageKey?: string;
   /** Signed-in member id for per-user sidebar badge state. */
   userId?: string;
+  accounts?: AccountMenuAccount[];
   viewer?: {
     id: string;
     email: string | null;
@@ -86,10 +89,20 @@ export default function SettingsPage({
   onPersistSettings,
   storageKey = "ds.settings.reference.v1",
   userId,
+  accounts,
   viewer,
 }: SettingsPageProps) {
   const router = useRouter();
   const displayAvatar = ownAvatar ?? viewer?.avatarUrl ?? null;
+  const currentAccount: AccountMenuAccount = {
+    userId: userId ?? viewer?.id ?? "",
+    name: viewer?.name ?? "Member",
+    handle: viewer?.handle || (viewer?.username ? `@${viewer.username}` : ""),
+    email: viewer?.email ?? null,
+    avatarUrl: displayAvatar,
+    isCurrent: true,
+  };
+  const accountOptions = accounts?.length ? accounts : [currentAccount];
   const seenSections = useSeenSidebarSections(userId);
   const sidebarBadges = omitSeenSections(badges ?? {}, seenSections);
   const [expanded] = useState(true);
@@ -328,12 +341,10 @@ export default function SettingsPage({
     setSheet(kind);
   };
 
-  const openSignOut = () => {
+  const openAccount = () => {
     setDrawer(false);
-    setSheet("signout");
+    setSheet("account");
   };
-
-  const myHandle = `@${String(settings.username || viewer?.username || "").replace(/^@/, "")}`;
 
   const toastNode = toast ? (
     <div
@@ -435,7 +446,7 @@ export default function SettingsPage({
           ownName={viewer?.name}
           onNavigate={navigate}
           onSettingsClick={() => setSettingsCategory("Account")}
-          onSignOut={openSignOut}
+          onAccount={openAccount}
           onLegal={openLegal}
         />
 
@@ -470,7 +481,7 @@ export default function SettingsPage({
         ownName={viewer?.name}
         onNavigate={navigate}
         onSettingsClick={() => setSettingsCategory("Account")}
-        onSignOut={openSignOut}
+        onAccount={openAccount}
         onLegal={openLegal}
       />
 
@@ -481,45 +492,13 @@ export default function SettingsPage({
         />
       ) : null}
 
-      {sheet === "signout" ? (
-        <Sheet title="Sign out of De'System" onClose={() => setSheet(null)}>
-          <div className="flex flex-col items-center text-center">
-            {/* Local reference logo asset; not a fit for next/image. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={logoUrl}
-              alt="De'System"
-              draggable={false}
-              className="h-20 w-20 object-cover mix-blend-screen"
-            />
-            <p className="mt-4 text-[15px] leading-relaxed text-[var(--silver)]">
-              Sign out as{" "}
-              <span className="font-bold text-white">
-                {String(settings.displayName ?? "")}
-              </span>{" "}
-              ({myHandle})? Your signals, network, and settings stay saved in
-              the web.
-            </p>
-          </div>
-          <div className="mt-6 flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSheet(null)}
-              className="flex-1 rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] py-3 text-[15px] font-bold text-zinc-100 transition hover:bg-zinc-700"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSheet(null);
-                void signOut();
-              }}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white py-3 text-[15px] font-bold text-zinc-950 transition hover:bg-zinc-200"
-            >
-              <LogOut size={16} aria-hidden="true" /> Sign out
-            </button>
-          </div>
+      {sheet === "account" ? (
+        <Sheet title="Account" onClose={() => setSheet(null)}>
+          <AccountActionsInline
+            current={currentAccount}
+            accounts={accountOptions}
+            onDone={() => setSheet(null)}
+          />
         </Sheet>
       ) : null}
 
