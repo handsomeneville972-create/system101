@@ -22,6 +22,7 @@ import {
   Users,
   VolumeX,
 } from "lucide-react";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   Avatar,
   BulbIcon,
@@ -146,7 +147,7 @@ function SuggyShelfCard({
         {signal.title}
       </h3>
       <p className="mt-1.5 flex-1 text-[14px] leading-relaxed text-[var(--silver)] [overflow-wrap:anywhere]">
-        {signal.desc}
+        <LinkifiedText text={signal.desc} />
       </p>
       {signal.tags ? (
         <p className="mt-2 text-[13px] font-medium text-zinc-300">
@@ -380,7 +381,7 @@ function GroupShelfCard({
       </button>
       <p className="mt-0.5 text-[13px] text-[var(--muted)]">{group.members}</p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--silver)]">
-        {group.blurb}
+        <LinkifiedText text={group.blurb} />
       </p>
       <p className="card-stats mt-3 flex items-center gap-1.5 text-[13px] text-[var(--silver)]">
         <Users size={15} aria-hidden="true" />

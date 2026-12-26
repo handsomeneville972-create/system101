@@ -72,6 +72,7 @@ export type Post = {
   text: string;
   tags: string;
   photo?: string;
+  media?: string[];
   likes: number;
   comments: number;
   reposts: number;

@@ -9,6 +9,8 @@ import {
   Share2,
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { LinkifiedText } from "@/components/ui/linkified-text";
+import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { Avatar } from "./profileShared";
 import type { OwnPost } from "./profileData";
 
@@ -69,12 +71,25 @@ export function PostCard({
               {post.handle} · {post.time}
             </span>
           </p>
-          <p className="mt-2 text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
-            {post.text}
-          </p>
-          <p className="mt-2 text-[13px] font-semibold text-[var(--silver)]">
-            {post.tags}
-          </p>
+          {post.text.trim() ? (
+            <p className="mt-2 text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
+              <LinkifiedText text={post.text} />
+            </p>
+          ) : null}
+          {post.tags ? (
+            <p className="mt-2 text-[13px] font-semibold text-[var(--silver)]">
+              {post.tags}
+            </p>
+          ) : null}
+          {post.media && post.media.length > 0 ? (
+            <div className="mt-3">
+              <PostMediaGrid
+                media={post.media.slice(0, 4)}
+                alt={`${post.name} post image`}
+                title={`${post.name}'s post`}
+              />
+            </div>
+          ) : null}
           <div className="mt-4 flex items-center gap-6 text-[13px] font-semibold text-[var(--muted)]">
             <button
               type="button"

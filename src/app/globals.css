@@ -6110,3 +6110,16 @@ select option {
   -webkit-mask-image: radial-gradient(circle at 0% 100%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
   mask-image: radial-gradient(circle at 0% 100%, #000 0%, rgba(0, 0, 0, 0.9) 26%, transparent 66%);
 }
+
+/* Linkified copy: links inside post descriptions, bios and card descriptions */
+.linkified-link {
+  color: #60a5fa;
+  text-decoration: underline;
+  text-decoration-color: rgba(96, 165, 250, 0.65);
+  text-underline-offset: 2px;
+  transition: color 0.15s ease;
+}
+
+.linkified-link:hover {
+  color: #93c5fd;
+}

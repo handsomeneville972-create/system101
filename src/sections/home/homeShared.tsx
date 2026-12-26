@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ArrowRight, BookOpen, Users } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   GROUP_META,
   people,
@@ -552,7 +553,7 @@ export function CommunityAppCard({
           {app.name}
         </h3>
         <p className="mt-1 text-[13px] leading-[1.45] text-[var(--silver)] [overflow-wrap:anywhere]">
-          {app.desc}
+          <LinkifiedText text={app.desc} />
         </p>
         <p className="card-stats mt-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
           <Avatar

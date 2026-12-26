@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createHomePost } from "@/lib/actions/home-posts";
 import { Composer } from "./Composer";
 import { HoneycombBackdrop } from "./HoneycombBackdrop";
 import { HomeDesktopSidebar, HomeMobileDrawer } from "./HomeSidebar";
@@ -45,6 +46,13 @@ export type HomePageProps = {
   onGroupAction?: (group: Group, action: string) => void;
   onOpenProfile?: (person: HomeProfileDetail) => void;
   onMessagePerson?: (personId: string) => void;
+  /** Signed-in member id + viewer identity for photo post uploads. */
+  userId?: string;
+  myName?: string;
+  myHandle?: string;
+  myAvatar?: string;
+  /** The signed-in member's persisted posts from home_posts (with fresh media URLs). */
+  initialMyPosts?: Post[];
 };
 
 export function HomePage({
@@ -56,6 +64,11 @@ export function HomePage({
   onGroupAction,
   onOpenProfile,
   onMessagePerson,
+  userId,
+  myName,
+  myHandle,
+  myAvatar,
+  initialMyPosts,
 }: HomePageProps) {
   // Slim icon rail by default; the logo expands/collapses it.
   const [expanded, setExpanded] = useState(false);
@@ -63,7 +76,10 @@ export function HomePage({
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const [posts, setPosts] = useState<Post[]>(() => seedPosts);
+  const [posts, setPosts] = useState<Post[]>(() => [
+    ...(initialMyPosts ?? []),
+    ...seedPosts,
+  ]);
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [joinedGroups, setJoinedGroups] = useState<Set<string>>(
     () => new Set(INITIAL_JOINED_GROUP_IDS)
@@ -191,7 +207,43 @@ export function HomePage({
   );
 
   const publishPost = useCallback(
-    (text: string, tags: string) => {
+    async (text: string, tags: string, mediaPaths: string[] = []) => {
+      if (userId) {
+        try {
+          const result = await createHomePost(text, mediaPaths);
+          if (!result.ok) {
+            showToast(result.error);
+            return false;
+          }
+          const created = result.post;
+          const handle = created.author.username
+            ? `@${created.author.username}`
+            : myHandle ?? HOME_DEFAULTS.handle;
+          const local: Post = {
+            id: created.id,
+            name: created.author.name || myName || HOME_DEFAULTS.displayName,
+            handle,
+            time: "now",
+            avatar:
+              created.author.avatarUrl || myAvatar || HOME_OWN_AVATAR,
+            text: created.body || text,
+            tags:
+              tags ||
+              (created.hashtags ?? []).map((tag) => `#${tag}`).join(" "),
+            media: created.media ?? [],
+            likes: created.likeCount ?? 0,
+            comments: created.replyCount ?? 0,
+            reposts: 0,
+            position: "top",
+          };
+          setPosts((previous) => [local, ...previous]);
+          showToast("Post published to Home feed");
+          return true;
+        } catch {
+          showToast("Could not publish that post. Try again.");
+          return false;
+        }
+      }
       const local: Post = {
         id: `local-${Date.now()}`,
         name: HOME_DEFAULTS.displayName,
@@ -200,6 +252,7 @@ export function HomePage({
         avatar: HOME_OWN_AVATAR,
         text,
         tags,
+        media: mediaPaths,
         likes: 0,
         comments: 0,
         reposts: 0,
@@ -207,8 +260,9 @@ export function HomePage({
       };
       setPosts((previous) => [local, ...previous]);
       showToast("Post published to Home feed");
+      return true;
     },
-    [showToast]
+    [userId, myName, myHandle, myAvatar, showToast]
   );
 
   const vote = (signal: Suggy, dir: number) =>
@@ -354,6 +408,7 @@ export function HomePage({
                 onCreateSuggy={() => handleOpenSheet("createSuggy")}
                 showToast={showToast}
                 onOpenProfile={onOpenProfile}
+                userId={userId}
               />
 
               {orderedPosts.map((post) => (

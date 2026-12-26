@@ -78,6 +78,7 @@ export type OwnPost = {
   tone?: string;
   text: string;
   tags: string;
+  media?: string[];
   likes: number;
   comments: number;
   reposts: number;
@@ -233,6 +234,7 @@ export type MemberPostSeed = {
   text: string;
   tags: string;
   time: string;
+  media?: string[];
   likes: number;
   comments: number;
   reposts: number;

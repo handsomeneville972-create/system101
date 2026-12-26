@@ -116,6 +116,7 @@ export const MediaUploader = forwardRef<
     (id: string) => {
       const item = itemsRef.current.find((entry) => entry.id === id);
       if (!item) return;
+      setError(null);
       URL.revokeObjectURL(item.previewUrl);
       commit(itemsRef.current.filter((entry) => entry.id !== id));
       if (item.path) {
@@ -328,7 +329,7 @@ export const MediaUploader = forwardRef<
           {error}
         </p>
       ) : variant === "strip" && items.length > 0 ? (
-        <p className="ds-uploader-hint" role="status">
+        <p className="ds-uploader-hint">
           {busy ? "Uploading…" : `${items.length}/${max} images ready`}
         </p>
       ) : null}

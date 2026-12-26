@@ -1,7 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Image as ImageIcon, Plus, Send, X } from "lucide-react";
+import { Image as ImageIcon, Loader2, Plus, Send, X } from "lucide-react";
+import {
+  MediaUploader,
+  type MediaUploaderHandle,
+} from "@/components/media/MediaUploader";
 import {
   Avatar,
   BulbIcon,
@@ -22,31 +26,71 @@ export function Composer({
   onCreateSuggy,
   showToast,
   onOpenProfile,
+  userId,
 }: {
   openMenu: string | null;
   setOpenMenu: (value: string | null) => void;
-  onPost: (text: string, tags: string) => void;
+  onPost: (
+    text: string,
+    tags: string,
+    mediaPaths?: string[]
+  ) => Promise<boolean | void> | boolean | void;
   onCreateSuggy: () => void;
   showToast: (message: string) => void;
   onOpenProfile?: (detail: HomeProfileDetail) => void;
+  /** Signed-in member id used for post-media uploads. */
+  userId?: string;
 }) {
   const [text, setText] = useState("");
-  const [imageNotice, setImageNotice] = useState(false);
   const [postMode, setPostMode] = useState(false);
+  const [mediaPaths, setMediaPaths] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploaderKey, setUploaderKey] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const uploaderRef = useRef<MediaUploaderHandle>(null);
   const menuOpen = openMenu === "composer-upload";
+  const showPhotoTray = mediaPaths.length > 0 || uploading;
 
-  const submit = () => {
+  const openPhotoPicker = () => {
+    if (!userId) {
+      showToast("Sign in to upload photos");
+      return;
+    }
+    if (mediaPaths.length >= 4 && !uploading) {
+      showToast("You can add up to 4 images.");
+      return;
+    }
+    uploaderRef.current?.openPicker();
+  };
+
+  const submit = async () => {
+    if (submitting) return;
+    if (uploading) {
+      showToast("Wait for photos to finish uploading");
+      return;
+    }
     const value = text.trim();
-    if (!value) {
+    if (!value && mediaPaths.length === 0) {
       showToast("Write a post first");
       return;
     }
     const tags = (value.match(/#\w+/g) ?? []).join(" ");
-    onPost(value, tags);
+    setSubmitting(true);
+    let ok = true;
+    try {
+      const result = await onPost(value, tags, mediaPaths);
+      if (result === false) ok = false;
+    } catch {
+      ok = false;
+    }
+    setSubmitting(false);
+    if (!ok) return;
     setText("");
-    setImageNotice(false);
     setPostMode(false);
+    setMediaPaths([]);
+    setUploading(false);
+    setUploaderKey((value) => value + 1);
     if (inputRef.current) inputRef.current.style.height = "";
   };
 
@@ -98,47 +142,20 @@ export function Composer({
         />
       </div>
 
-      {imageNotice ? (
-        <div className="ml-[56px] mt-1">
-          <div className="relative flex max-w-[320px] flex-col items-center gap-1.5 overflow-hidden rounded-[16px] border border-dashed border-[var(--line-strong)] bg-black/40 px-4 py-5 text-center">
-            <span className="spin-hover relative inline-flex">
-              <OctIcon size={40}>
-                <ImageIcon size={18} aria-hidden="true" />
-              </OctIcon>
-            </span>
-            <p className="relative text-[13px] font-semibold text-zinc-200">
-              Photo uploads are not available yet.
-            </p>
-            <p className="relative text-[12px] text-[var(--muted)]">
-              1 image per post
-            </p>
-            <span className="relative mt-1 flex gap-2">
-              <button
-                type="button"
-                onClick={() => showToast("Photo uploads are not available yet")}
-                className="rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-3.5 py-1.5 text-[12px] font-bold text-zinc-100 transition hover:bg-zinc-700"
-              >
-                Replace
-              </button>
-              <button
-                type="button"
-                onClick={() => setImageNotice(false)}
-                className="rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--silver)] transition hover:text-white"
-              >
-                Remove
-              </button>
-            </span>
-            <button
-              type="button"
-              aria-label="Dismiss image notice"
-              onClick={() => setImageNotice(false)}
-              className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface-3)] text-[var(--silver)] transition hover:text-white"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {/* Up to 4 photos upload straight to post-media through the shared uploader. */}
+      <div className={showPhotoTray ? "mt-2 sm:ml-[56px]" : "hidden"}>
+        <MediaUploader
+          key={uploaderKey}
+          ref={uploaderRef}
+          userId={userId ?? ""}
+          onChange={setMediaPaths}
+          onBusyChange={setUploading}
+          variant="strip"
+          max={4}
+          label="Add image"
+          disabled={submitting}
+        />
+      </div>
 
       <div className="relative mt-2 flex items-center gap-1.5 border-t border-[var(--line)] pt-3">
         <button
@@ -163,20 +180,25 @@ export function Composer({
         <button
           type="button"
           aria-label="Attach image"
-          onClick={() => {
-            setImageNotice(true);
-            showToast("Photo uploads are not available yet");
-          }}
+          title="Add photos (up to 4)"
+          onClick={openPhotoPicker}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-200 transition hover:bg-[var(--surface-3)]"
         >
           <ImageIcon size={18} aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={submit}
-          className="post-btn ml-auto inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200"
+          onClick={() => void submit()}
+          disabled={submitting}
+          aria-busy={submitting || undefined}
+          className="post-btn ml-auto inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
         >
-          Post <Send size={15} className="plane" aria-hidden="true" />
+          Post{" "}
+          {submitting ? (
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Send size={15} className="plane" aria-hidden="true" />
+          )}
         </button>
 
         {menuOpen ? (

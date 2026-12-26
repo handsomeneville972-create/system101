@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import EditProfileSheet from "./EditProfileSheet";
 import HoneycombBackdrop from "./HoneycombBackdrop";
 import MemberProfileView from "./MemberProfileView";
@@ -450,7 +451,7 @@ export function ProfilePage(props: ProfilePageProps) {
                       {profile.category}
                     </p>
                     <p className="mt-4 max-w-[520px] text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
-                      {profile.bio}
+                      <LinkifiedText text={profile.bio} />
                     </p>
 
                     <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -574,7 +575,7 @@ export function ProfilePage(props: ProfilePageProps) {
                           >
                             <p className="font-bold">{app.name}</p>
                             <p className="mt-1 text-[13px] text-[var(--muted)]">
-                              {app.desc}
+                              <LinkifiedText text={app.desc} />
                             </p>
                           </button>
                         ))}

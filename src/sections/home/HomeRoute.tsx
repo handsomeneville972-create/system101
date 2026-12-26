@@ -9,9 +9,24 @@ import {
   type HomeProfileDetail,
   type HomeSection,
   type HomeSheetKind,
+  type Post,
 } from "./homeData";
 
-export function HomeRoute({ myProfileHref }: { myProfileHref: string }) {
+export function HomeRoute({
+  myProfileHref,
+  userId,
+  myName,
+  myHandle,
+  myAvatar,
+  initialMyPosts,
+}: {
+  myProfileHref: string;
+  userId?: string;
+  myName?: string;
+  myHandle?: string;
+  myAvatar?: string;
+  initialMyPosts?: Post[];
+}) {
   const router = useRouter();
 
   const navigate = (section: HomeSection) => {
@@ -110,6 +125,11 @@ export function HomeRoute({ myProfileHref }: { myProfileHref: string }) {
       onMessagePerson={(personId) =>
         router.push(`/messages?to=${encodeURIComponent(personId)}`)
       }
+      userId={userId}
+      myName={myName}
+      myHandle={myHandle}
+      myAvatar={myAvatar}
+      initialMyPosts={initialMyPosts}
     />
   );
 }

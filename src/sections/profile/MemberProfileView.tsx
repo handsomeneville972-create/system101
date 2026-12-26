@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, MessageCircle } from "lucide-react";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import ProfileBanner from "./ProfileBanner";
 import { PostCard } from "./PostCard";
 import {
@@ -93,7 +94,7 @@ export function MemberProfileView({
             {profile.category}
           </p>
           <p className="mt-4 max-w-[520px] text-[15px] leading-relaxed text-zinc-200 [overflow-wrap:anywhere]">
-            {profile.bio}
+            <LinkifiedText text={profile.bio} />
           </p>
           <div
             className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-[var(--line)] py-4"

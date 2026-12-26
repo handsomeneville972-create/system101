@@ -13,6 +13,8 @@ import {
   UserRound,
   VolumeX,
 } from "lucide-react";
+import { PostMediaGrid } from "@/components/media/PostMediaGrid";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   Avatar,
   MenuItem,
@@ -46,6 +48,15 @@ export function PostCard({
   const [comments, setComments] = useState<string[]>([]);
   const menuOpen = openMenu === `post-${post.id}`;
   const firstName = post.name.split(" ")[0];
+  const media = (
+    post.media && post.media.length > 0
+      ? post.media
+      : post.photo
+        ? [post.photo]
+        : []
+  )
+    .filter(Boolean)
+    .slice(0, 4);
 
   const copyText = () => {
     setOpenMenu(null);
@@ -187,21 +198,22 @@ export function PostCard({
         </div>
       </div>
 
-      <p className="mt-3 text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
-        {post.text}
-      </p>
+      {post.text.trim() ? (
+        <p className="mt-3 text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
+          <LinkifiedText text={post.text} />
+        </p>
+      ) : null}
       {post.tags ? (
         <p className="mt-2 text-[14px] font-medium text-zinc-300">
           {post.tags}
         </p>
       ) : null}
-      {post.photo ? (
-        <div className="mt-3.5 overflow-hidden rounded-[16px] border border-[var(--line)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={post.photo}
-            alt="Coding group working together"
-            className="card-media aspect-[16/10] w-full object-cover"
+      {media.length > 0 ? (
+        <div className="mt-3.5">
+          <PostMediaGrid
+            media={media}
+            alt={`${post.name} post image`}
+            title={`${post.name}'s post`}
           />
         </div>
       ) : null}
@@ -273,7 +285,9 @@ export function PostCard({
               />
               <p className="min-w-0 text-[14px] leading-relaxed [overflow-wrap:anywhere]">
                 <span className="font-bold">Captain Levi</span>{" "}
-                <span className="text-zinc-200">{comment}</span>
+                <span className="text-zinc-200">
+                  <LinkifiedText text={comment} />
+                </span>
               </p>
             </li>
           ))}

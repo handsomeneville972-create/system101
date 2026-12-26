@@ -4,6 +4,7 @@ import { ArrowRight, BarChart3, BookOpen, LayoutGrid, Users } from "lucide-react
 import { EbookCard } from "@/components/ebooku/EbookCard";
 import { NetworkButton } from "@/components/findem/network-button";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MessageButton } from "@/components/network/message-button";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/ui/share-button";
@@ -205,7 +206,9 @@ export function ProfileView({
           {profile.bio && (
             <div>
               <h2 className="text-sm font-medium">Bio</h2>
-              <p className="mt-1 whitespace-pre-line text-sm text-[var(--silver)]">{profile.bio}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-[var(--silver)]">
+                <LinkifiedText text={profile.bio} />
+              </p>
             </div>
           )}
           {profile.goals && (
@@ -263,7 +266,7 @@ export function ProfileView({
                   </div>
                   {post.body ? (
                     <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
-                      {post.body}
+                      <LinkifiedText text={post.body} />
                     </p>
                   ) : null}
                   {post.media.length > 0 ? (
