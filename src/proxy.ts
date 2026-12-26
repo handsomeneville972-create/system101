@@ -16,7 +16,7 @@ const PROTECTED = [
   "/ebooku/upload",
   "/decourse/upload",
   "/dashboard",
-  "/apps/publish",
+  "/apps",
 ];
 
 const INTERNAL_USER_ID = "x-ds-user-id";
