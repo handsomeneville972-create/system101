@@ -19,6 +19,9 @@ alter table public.apps add column if not exists repo_license text;
 alter table public.apps add column if not exists repo_default_branch text;
 alter table public.apps add column if not exists repo_last_commit_at timestamptz;
 
+-- Drop the legacy protection trigger while migrating statuses.
+drop trigger if exists protect_app_listing on public.apps;
+
 -- Migrate legacy status values to the three public/owner states.
 update public.apps set status = 'unpaid' where status = 'draft';
 update public.apps set removed_at = coalesce(removed_at, now()), status = 'unpaid' where status = 'removed';
