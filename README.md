@@ -45,7 +45,7 @@ courses. A project of C. Levi Company.
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
 | Messages | `/messages`, `/messages/dm/[username]` | Real direct-message inbox only ? group chats never appear here (`inboxThreads` filters `kind=direct`); real `conversations`, `messages`, `conversation_reads`, signed viewer/peer avatars, GIF picker, unread clearing on visit; `/messages/[slug]` legacy group-chat URLs redirect to `/groups?group=<slug>`; chat headers expose real voice/video call buttons, overlays and call-history timeline cards |
 | Group Chat | `/groups`, `/groups/[slug]` | `/groups` is the reference split workspace: 340px real group list with search/Create group on the left and the selected group's realtime `GroupChat` (embedded, not full-screen) in the right panel with border/honeycomb; no selection shows the Select group to chat placeholder; mobile hides the list while chatting and shows a back link; `/groups/[slug]` remains the group info page; group headers expose voice/video calls, join banner, invitations, moderation, screen sharing and call history |
-| Calling | global (`CallProvider`) + `/api/calls/token`, `/api/calls/webhook` | Self-hosted LiveKit (single calling infrastructure; no LiveKit Cloud/mediasoup/Jitsi): `calls`, `call_participants`, `call_webhook_events`, `call` timeline kind; server-signed short-lived room tokens (secret never client-side), signed idempotent webhooks, audio-first join, simulcast/dynacast/adaptive stream, selective video subscriptions, active speaker, PiP, screen share, quality/permission/reconnecting states, group continuation after initiator leaves. Deploy from `infra/livekit/`; guide in `docs/features/group-calling.md` |
+| Calling | global (`CallProvider`) + `/api/calls/token`, `/api/calls/webhook` | LiveKit Cloud managed WebRTC (no self-hosted server/VPS/Docker/Redis/Caddy): Supabase Auth + conversation membership checks, `calls`, `call_participants`, `call_webhook_events`, `call` timeline kind; server-signed short-lived room tokens (LiveKit API secret stays server-side via `LIVEKIT_URL`/`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`), signed idempotent webhooks, audio-first join, simulcast/dynacast/adaptive stream, selective video subscriptions, active speaker, PiP, screen share, quality/permission/reconnecting states, group continuation after initiator leaves. Guide and LiveKit Cloud deployment checklist in `docs/features/group-calling.md` |
 | Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Suggy signals (`suggy_saves`), Home posts (`home_post_saves`) and Ebooku books (`ebook_saves`) with All/Apps/Suggy/Posts/Books tabs; real bookmark buttons on app cards, Suggy, Home/Profile posts and Ebooku detail |
 | Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
 | Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `group_invites`; founder (`leader`) + `admin` approve/decline join requests (members only see notifications), founder manages admin roles/group settings including `members_can_add_members`, assign leader; deleting a founder hands led groups to the most active member by message/vote/suggy/shelf activity and announces it (empty groups are deleted) |
@@ -130,10 +130,12 @@ cp .env.example .env.local
 Required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`,
 `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `NEXT_PUBLIC_SITE_URL`. Calling adds
-server-only `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (never prefix
-the secret with `NEXT_PUBLIC_`), optional `LIVEKIT_MAX_PARTICIPANTS` /
-`LIVEKIT_TOKEN_TTL_SECONDS`, and `NEXT_PUBLIC_CALL_VIDEO_QUALITY`; deploy the
-self-hosted stack in `infra/livekit/` first.
+server-only `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` from the
+existing **LiveKit Cloud** project (never prefix the secret with
+`NEXT_PUBLIC_`), optional referenced settings `LIVEKIT_MAX_PARTICIPANTS`,
+`LIVEKIT_TOKEN_TTL_SECONDS`, and `NEXT_PUBLIC_CALL_VIDEO_QUALITY`. No
+self-hosted LiveKit/VPS/Docker deployment is required; do not deploy
+`infra/livekit/` for production.
 Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
 `PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
 `GIPHY_API_KEY`, `NEXT_PUBLIC_MEDIA_ORIGIN` (defaults to

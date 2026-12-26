@@ -1,37 +1,45 @@
-# Group & Direct Calling (Self-Hosted LiveKit)
+# Group & Direct Calling (LiveKit Cloud)
 
-Calling runs on a **self-hosted LiveKit server** (single media infrastructure; no
-LiveKit Cloud, mediasoup or Jitsi). Supabase remains the source of truth for
-authentication, conversations, group membership, permissions, call records and
-call history. Redis is used only when LiveKit is scaled across multiple media
-nodes.
+Calling uses **LiveKit Cloud** managed WebRTC media infrastructure. The app does
+not self-host LiveKit, and production does not require a VPS, Docker Compose,
+Redis, Caddy, custom DNS, or firewall port changes. Supabase remains the source
+of truth for authentication, users, conversations, group membership,
+permissions, call records and call history.
 
 ## Architecture
 
-- **Media server:** LiveKit Server behind Caddy for HTTPS/WSS, with UDP media,
-  optional embedded TURN, Prometheus metrics and Docker log rotation
-  (`infra/livekit/`).
-- **Auth:** Supabase session cookies. `POST /api/calls/token` verifies the
-  signed-in user, call status and joined participant row, then signs a
-  short-lived LiveKit token (`LIVEKIT_TOKEN_TTL_SECONDS`, default 300s) with
-  room-scoped publish/subscribe grants. `LIVEKIT_API_SECRET` never reaches the
-  browser.
-- **Webhooks:** `POST /api/calls/webhook` verifies the LiveKit JWT signature and
-  body SHA-256 using `WebhookReceiver`, stores every event in
-  `call_webhook_events` with a unique event id (idempotent), and reconciles
-  participant/room state.
-- **Database:** `calls`, `call_participants`, `call_webhook_events` plus a new
-  `call` message kind in the existing `messages` timeline. No duplicate group
-  or conversation tables.
-- **Realtime:** Supabase Realtime publishes `calls` and `call_participants` rows
-  (RLS filtered to conversation members) to drive incoming-call overlays and
-  live call state. A fallback poll reconciles missed events.
-- **Clients:** `CallProvider` in `(main)/layout.tsx` owns call state globally so
-  calls stay alive while navigating. One-to-one and group calls use the same
-  backend actions and UI. The shared protocol in `src/lib/calls.ts` is kept
-  free of web-only assumptions for reuse by a future LiveKit React Native app;
-  native apps would use the same Supabase-auth token endpoint and actions with
-  native call notifications.
+- **Application/backend:** Vercel hosts the Next.js app and server endpoints.
+- **Identity & data:** Supabase Auth/session cookies authenticate users;
+  Supabase Postgres stores conversations, memberships, `calls`,
+  `call_participants`, `call_webhook_events` and call history (`call` timeline
+  messages).
+- **Media:** LiveKit Cloud manages rooms, signalling, TURN and WebRTC media.
+  Browser and future native clients connect directly to the LiveKit Cloud URL
+  returned by the backend.
+- **Credentials:** server-only Vercel environment variables:
+  `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. The API secret is
+  used only by trusted server code and is never exposed to the browser or
+  prefixed with `NEXT_PUBLIC_`.
+
+## Backend endpoints
+
+- **`POST /api/calls/token`**: requires the signed-in Supabase user, validates
+  the call id and status, requires the user to be a `joined` call participant
+  and an active member of the call's conversation, then creates a short-lived
+  LiveKit Cloud access token scoped to that room identity. Moderator/admin
+  participants receive room-admin grants; regular participants do not. The
+  response returns only the participant token, LiveKit Cloud URL, room name,
+  expiry and call metadata with `Cache-Control: no-store`.
+- **`POST /api/calls/webhook`**: verifies LiveKit Cloud webhook JWT signatures
+  and body hashes with the same API key/secret via `WebhookReceiver`; stores
+  events idempotently in `call_webhook_events`; reconciles participant/room
+  status and finalizes ended calls.
+- **Room names & identities:** room names are generated server-side when the
+  call row is created; participant identity is the authenticated Supabase user
+  id. Client input cannot choose an arbitrary room or identity.
+- **RoomService lifecycle:** `RoomServiceClient` uses the LiveKit Cloud HTTPS
+  host derived from `LIVEKIT_URL` for room creation, moderator removal and room
+  deletion. Room auto-creation on first join remains a fallback.
 
 ## Permissions & lifecycle
 
@@ -54,44 +62,73 @@ nodes.
 - Selective video subscriptions: audio tracks subscribe for everyone; remote
   camera tracks subscribe only for visible tiles (active speakers first,
   bounded by viewport), screen share subscribes when active.
-- Configurable quality via `NEXT_PUBLIC_CALL_VIDEO_QUALITY` (`360p|540p|720p|1080p`)
-  and participant limit via `LIVEKIT_MAX_PARTICIPANTS` (default 16, capped 100).
+- Optional, genuinely referenced settings:
+  - `NEXT_PUBLIC_CALL_VIDEO_QUALITY` (`360p|540p|720p|1080p`, default `720p`)
+    is read by `ActiveCallOverlay` and `CallRoomStage`.
+  - `LIVEKIT_MAX_PARTICIPANTS` (default 16, capped 100) is enforced by call
+    join validation and room creation.
+  - `LIVEKIT_TOKEN_TTL_SECONDS` (default 300, 30-3600) sets token expiry.
 - Local tracks are unpublished/stopped on leave/unmount and on page leave.
 - Speaker output selection, front/rear camera switching (mobile when multiple
   video inputs), screen sharing, fullscreen, PiP dragging, active speaker
   emphasis, participant panel and connection-quality display are included.
+- Reconnection and network-quality handling use the LiveKit client SDK
+  (`LiveKitRoom` / `livekit-client`) with Supabase Realtime call-state
+  reconciliation and polling fallback.
 
-## Environment
+## Environment variables (Vercel)
 
-Backend (Vercel / server environment):
+Required for calling in Production/Preview/Development:
 
 ```env
-LIVEKIT_URL=wss://livekit.your-domain.com
-LIVEKIT_API_KEY=...
-LIVEKIT_API_SECRET=...
+LIVEKIT_URL=wss://<your-livekit-cloud-project>.livekit.cloud
+LIVEKIT_API_KEY=<LiveKit Cloud API key>
+LIVEKIT_API_SECRET=<LiveKit Cloud API secret>
+```
+
+Optional (only if the defaults need changing; both are referenced in code):
+
+```env
 LIVEKIT_MAX_PARTICIPANTS=16
 LIVEKIT_TOKEN_TTL_SECONDS=300
 NEXT_PUBLIC_CALL_VIDEO_QUALITY=720p
 ```
 
-Use the exact same API key/secret in `infra/livekit/livekit.yaml`. Empty
-placeholders live in `.env.example`. Never commit real credentials and never
-prefix the secret with `NEXT_PUBLIC_`.
+Never commit real credentials and never prefix `LIVEKIT_API_SECRET` with
+`NEXT_PUBLIC_`. Empty placeholders live in `.env.example`.
 
-## Local development
+## LiveKit Cloud project setup
 
-1. Copy `infra/livekit/livekit.local.yaml.example` to
-   `infra/livekit/livekit.local.yaml`, then run:
-   `docker compose -f infra/livekit/docker-compose.yml -f infra/livekit/docker-compose.dev.yml up livekit`.
-   This exposes `ws://localhost:7880` with `use_external_ip: false`.
-2. Set `LIVEKIT_URL=ws://localhost:7880`, `LIVEKIT_API_KEY` and
-   `LIVEKIT_API_SECRET` in `.env.local` (matching the local config), then
-   restart `npm run dev`.
-3. Configure the LiveKit webhook to `https://<app-domain>/api/calls/webhook`.
+1. Use the existing LiveKit Cloud project; obtain its WebSocket URL and API
+   key/secret from the LiveKit Cloud dashboard.
+2. In Vercel → Project → Settings → Environment Variables, add
+   `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` for
+   Production/Preview/Development (and optional quality/limit values if
+   needed).
+3. In the LiveKit Cloud dashboard, configure the project webhook URL to
+   `https://system101.network/api/calls/webhook` (use the preview URL if
+   testing preview deployments). No extra webhook secret is needed: the
+   backend verifies the webhook JWT with the API key/secret.
+4. Redeploy the Vercel production app after setting/changing the variables.
+5. Local development uses a LiveKit Cloud project (`ws`/`wss` URL) in
+   `.env.local`; no local Docker/LiveKit server is required.
 
-## Deployment, scaling, monitoring & backups
+## Final deployment checklist
 
-See [`infra/livekit/README.md`](../../infra/livekit/README.md) for Docker
-deployment, TLS/UDP/TURN/firewall setup, health checks, Redis distributed mode,
-prometheus metrics, backup/recovery, cost metrics and the Phase 1–4 scaling
-roadmap.
+1. LiveKit Cloud project created.
+2. LiveKit Cloud URL and API credentials obtained.
+3. Vercel environment variables configured (`LIVEKIT_URL`,
+   `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`).
+4. Vercel application redeployed.
+5. Backend token-generation endpoints verified (authenticated participant
+   gets a short-lived room-scoped token; non-members/unjoined users are
+   rejected).
+6. Real one-to-one and group media calls tested (voice/video, mic/camera
+   permissions, mute/camera controls, participant join/leave, reconnection
+   after network interruption, cross-device/mobile browser).
+
+**Do not deploy `infra/livekit/` for production.** Those files are legacy
+self-hosted LiveKit scaffolding retained only for reference; the running
+application does not import or require them. Do not rent a VPS, run Docker
+Compose/Redis/Caddy, open media-server firewall ports, or create LiveKit DNS
+records for this architecture.

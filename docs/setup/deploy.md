@@ -64,8 +64,18 @@ Settings → Environment Variables, for **Production** and **Preview**:
 | `PAYOUT_MIN_CENTS` | `1000` ($10.00 minimum seller payout) |
 | `ADMIN_EMAILS` | comma-separated emails allowed to review payouts |
 | `ANALYTICS_SALT` | random 32+ char string — server only; salts anonymous app analytics hashes |
+| `LIVEKIT_URL` | LiveKit Cloud project WebSocket URL (`wss://<project>.livekit.cloud`) |
+| `LIVEKIT_API_KEY` | LiveKit Cloud API key — server only for token signing/RoomService |
+| `LIVEKIT_API_SECRET` | LiveKit Cloud API secret — server only, never `NEXT_PUBLIC_` |
+Optional calling settings (referenced by the implementation):
+`LIVEKIT_MAX_PARTICIPANTS` (default 16), `LIVEKIT_TOKEN_TTL_SECONDS` (default
+300), `NEXT_PUBLIC_CALL_VIDEO_QUALITY` (default `720p`). Calling uses **LiveKit
+Cloud**; do not deploy `infra/livekit/` for production. Configure the LiveKit
+Cloud webhook URL to `https://system101.network/api/calls/webhook` and redeploy
+after setting/changing these variables. See `docs/features/group-calling.md`.
 Rules:
-- Never prefix `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY` or `ANALYTICS_SALT` with `NEXT_PUBLIC_`.
+- Never prefix `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`,
+  `ANALYTICS_SALT` or `LIVEKIT_API_SECRET` with `NEXT_PUBLIC_`.
 - `NEXT_PUBLIC_*` values are inlined at build time — redeploy after any change.
 - Keep one canonical origin (apex vs `www`) across the domain setting, the Supabase allowlist, and `NEXT_PUBLIC_SITE_URL`.
 
@@ -100,6 +110,7 @@ Rules:
 10. `/apps/publish` → icon + optional screenshots + optional developer bio → draft listing → `/apps/publish/checkout/<id>` → Paystack $4.99 → webhook flips the listing to `published` → appears on `/apps`; `/apps/<id>` shows bio, screenshots and external Visit link. Direct DB writes cannot publish a listing (trigger forces `draft`).
 11. App analytics: a published listing records a view on the detail page and a click through `/apps/<id>/click`; `/dashboard/apps` shows the owner views/clicks/CTR, breakdowns and CSV export. Duplicate events inside 5 minutes, owner clicks and bots are excluded; `/u/<id>` shows published apps plus an owner-only 30-day summary.
 12. Notifications: activity in a two-member group creates inbox rows for the other member; `/notifications` All/Unread filters, mark-all-read and row links work; home “Needs you” counts pending join requests and unvoted signals; the sidebar badge updates. Read rows older than 180 days are purged on inbox load.
+13. Calling (LiveKit Cloud): `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are set in Vercel; redeploy; `/api/calls/token` rejects non-members/unjoined users and returns a short-lived room token only to joined conversation members; LiveKit Cloud webhook is configured to `https://system101.network/api/calls/webhook`; test real one-to-one and group voice/video calls including mute/camera controls, join/leave, reconnection and mobile/cross-device browsers.
 
 ## 7. Troubleshooting
 

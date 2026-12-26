@@ -70,10 +70,16 @@ export async function POST(req: Request) {
     );
   }
 
+  const access = await getConversationAccess(call.conversation_id, user.id);
+  if (!access?.isMember) {
+    return NextResponse.json(
+      { error: "You do not have access to this call." },
+      { status: 403, headers: NO_STORE },
+    );
+  }
   const profile = await getProfile();
   const name = profile?.display_name?.trim() || profile?.username || user.email?.split("@")[0] || "Member";
-  const access = await getConversationAccess(call.conversation_id, user.id);
-  const isModerator = participant.is_moderator || Boolean(access?.isGroupAdmin);
+  const isModerator = participant.is_moderator || Boolean(access.isGroupAdmin);
   const token = await createCallToken({
     callId: call.id,
     roomName: call.livekit_room,

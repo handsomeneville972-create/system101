@@ -1,7 +1,14 @@
-# Self-hosted LiveKit deployment
+# Self-hosted LiveKit deployment (LEGACY — NOT USED FOR PRODUCTION)
+
+> **Architecture correction:** Production uses **LiveKit Cloud** managed WebRTC.
+> Nothing in `infra/livekit/` is imported or required by the application. Do not
+> deploy this stack to a VPS or configure Docker/Redis/Caddy/DNS/firewall ports
+> for production. Files are retained for reference only and can be removed in a
+> later cleanup after refs/dependencies are confirmed gone. See
+> [`docs/features/group-calling.md`](../../docs/features/group-calling.md).
 
 Single media stack for voice/video calling. Use Docker Compose on a Linux VPS
-with a public IPv4 address. LiveKit Cloud is not used.
+with a public IPv4 address. LiveKit Cloud is not used by this legacy stack.
 
 ## Files
 
