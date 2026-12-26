@@ -43,7 +43,7 @@ courses. A project of C. Levi Company.
 | Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish` | `apps`, `app_events`, `payments`; Paystack checkout |
 | Ebooku | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | `ebooks`, `reviews`, `payments`; private `ebook-files` / `ebook-covers` |
 | De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
-| Profile | `/@username` (legacy `/u/*` 308) | profile, posts, groups, apps, books; network + message actions |
+| Profile | `/profile`, `/@username` (legacy `/u/*` 308) | `/profile` renders the standalone reference Profile page (`src/sections/profile/*`, route `src/app/profile/page.tsx`): seed Captain Levi own profile + member variant, banner/avatar cameras, local Edit profile and Networking sheets, Posts/Apps/Books tabs, Suggested to network, Your web/Online/Trending right rail, sidebar-only flat-top honeycomb; all cross-section actions are callback props mapped by `ProfileRoute`. `/@username` keeps the real Supabase profile page |
 | Notifications | `/notifications` | `notifications`, join-request/review actions |
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | profile/avatar/username/payout details |
@@ -60,7 +60,11 @@ cards below the feed. Honeycomb clusters are flat-top inline SVG outlines clippe
 to the sidebar, rail gutters and drawer. `/messages` is the three-column
 Messages shell (sidebar + conversation list + chat/details); group rooms and
 legacy DM deep links stay full-screen standalone surfaces
-(`shell-visibility.ts`).
+(`shell-visibility.ts`). `/profile` is a separate standalone reference surface
+with its own fixed sidebar (slim rail default, expanded 248px via logo, mobile
+drawer), independently scrolling middle profile column and right rail (Your web,
+Suggested to network, Online members, Trending in the web). Its honeycomb is
+sidebar-only (smaller 140×121 flat-top cells, no right-side clusters).
 
 ## Database & migrations
 
