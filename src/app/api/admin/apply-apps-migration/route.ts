@@ -13,8 +13,11 @@ export async function POST(req: Request) {
   if (!connectionString) {
     return NextResponse.json({ error: "No database URL" }, { status: 500 });
   }
+  const cleaned = connectionString
+    .replace(/([?&])sslmode=[^&]*/g, "$1")
+    .replace(/[?&]$/, "");
   const client = new Client({
-    connectionString,
+    connectionString: cleaned,
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 15000,
   });
