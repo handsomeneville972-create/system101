@@ -107,8 +107,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     listeners.forEach((listener) => listener());
   }, []);
 
-  const openMobile = useCallback(() => setMobileOpen(true), []);
-  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const openMobile = useCallback(() => {
+    setMobileOpen(true);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("ds:open-mobile-nav"));
+    }
+  }, []);
+  const closeMobile = useCallback(() => {
+    setMobileOpen(false);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("ds:close-mobile-nav"));
+    }
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;

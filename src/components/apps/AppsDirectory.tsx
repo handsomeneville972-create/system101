@@ -307,6 +307,7 @@ export function AppsDirectory({
   adSeed,
   feeLabel,
   initialTab = "discover",
+  initialQuery = "",
 }: {
   apps: AppListItem[];
   myApps: MyAppRecord[];
@@ -315,11 +316,12 @@ export function AppsDirectory({
   adSeed: number;
   feeLabel: string;
   initialTab?: AppsTab;
+  initialQuery?: string;
 }) {
   const router = useRouter();
   const [apps, setApps] = useState(initialApps);
   const [tab, setTab] = useState<AppsTab>(TABS.some((t) => t.id === initialTab) ? initialTab : "discover");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<DiscoverFilter | null>(null);
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [compareIds, setCompareIds] = useState<string[]>([]);

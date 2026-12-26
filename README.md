@@ -48,23 +48,22 @@ courses. A project of C. Levi Company.
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | `/settings` uses real name/username/email/avatar/banner and persisted Edit Profile/avatar/banner actions across 18 categories; device-only preferences keep localStorage persistence and the reference fallback toast; `/settings/payouts` keeps the real payout details form. No mock account data |
 
-The shared sidebar rail (`src/components/shell/*`) wraps the app routes and
-collapses to a 64/76px octagon rail from the logo with hover/focus tooltips.
-`/home` is standalone (outside `(app)`): it renders the reference Home page
-(`src/sections/home/*`) with its own fixed sidebar (slim rail default,
-expandable via the logo, mobile drawer), an independently scrolling middle feed
-(composer + posts) and an independently scrolling right rail ("Your web":
-Network, Suggested to network, Online members, Trending in the web, Suggy,
-Apps, Books on Ebooku, Groups for you). Smaller screens stack the right-rail
-cards below the feed. Honeycomb clusters are flat-top inline SVG outlines clipped
-to the sidebar, rail gutters and drawer. `/messages` is the three-column
-Messages shell (sidebar + conversation list + chat/details); group rooms and
-legacy DM deep links stay full-screen standalone surfaces
-(`shell-visibility.ts`). `/profile` is a separate standalone reference surface
-with its own fixed sidebar (slim rail default, expanded 248px via logo, mobile
-drawer), independently scrolling middle profile column and right rail (Your web,
-Suggested to network, Online members, Trending in the web). Its honeycomb is
-sidebar-only (smaller 140×121 flat-top cells, no right-side clusters).
+Authenticated product routes (`/home`, `/apps`, `/messages`, `/notifications`,
+`/findem`, `/suggy`, `/ebooku`, `/groups`, `/dashboard`, `/bookmarks`, etc.)
+live under the `(main)` route group. Its layout renders the X-inspired
+permanent, non-collapsing navigation shell
+(`src/components/navigation/DesktopSidebar.tsx` and
+`MobileBottomNav.tsx`): a centered `max-w-[1265px]` flex container with a
+sticky 275px labeled sidebar (`hidden md:flex`, Home / Explore / Notifications
+/ Messages / Bookmarks / Profile / More, Post CTA, pinned profile pill), a
+window-scrolling `max-w-[600px]` center feed column, and a `hidden lg:block`
+350px sticky right rail with search, trending groups/Suggy and follow
+suggestions. Below `md` the sidebar is hidden and a fixed bottom navigation bar
+is shown instead. `/messages` widens its center column on desktop and hides the
+right rail. `/home` uses the shared layout with the real-data feed
+(`src/sections/home/*`: composer, posts, likes, replies, load-more). `/profile`,
+`/@username`, and `/settings` keep their standalone rich reference surfaces
+with their own sidebars and honeycomb backdrops.
 
 `/settings` is another standalone reference surface (outside `(app)`): the left
 sidebar (expanded 248px or slim rail toggle) carries large thin pointy-top
