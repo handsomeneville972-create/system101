@@ -10,6 +10,7 @@ import {
   SmilePlus,
   Trash2,
 } from "lucide-react";
+import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
 import { chatDayLabel, chatMessageTime } from "@/lib/chat";
 import type { ChatReaction } from "@/lib/data/messages";
 import type {
@@ -93,6 +94,12 @@ type TimelineEntry =
       id: string;
       createdAt: string;
       data: GroupInviteData;
+    }
+  | {
+      type: "call";
+      id: string;
+      createdAt: string;
+      meta: Record<string, unknown>;
     };
 
 function previewImageName(path: string | null | undefined): string {
@@ -128,6 +135,8 @@ function entryMatches(entry: TimelineEntry, query: string): boolean {
       ]);
     case "invite":
       return textMatches(query, [entry.data.groupName, entry.data.sharedBy]);
+    case "call":
+      return textMatches(query, ["call", "voice", "video", "missed"]);
     case "pending":
       return textMatches(query, [entry.text, entry.pending.filename, entry.senderName]);
     case "bubble": {
@@ -279,6 +288,15 @@ export function MessageTimeline({
           sharedBy: message.senderName,
           saved: !!ebookId && shelfById.has(ebookId),
         },
+      });
+      continue;
+    }
+    if (message.kind === "call") {
+      entries.push({
+        type: "call",
+        id: message.id,
+        createdAt: message.createdAt,
+        meta,
       });
       continue;
     }
@@ -809,6 +827,16 @@ export function MessageTimeline({
       node = (
         <div className="pl-[62px]">
           <GroupInviteCard data={entry.data} />
+        </div>
+      );
+    } else if (entry.type === "call") {
+      node = (
+        <div className="flex justify-center py-0.5">
+          <CallHistoryCard
+            meta={entry.meta}
+            viewerId={me.id}
+            participantCount={entry.meta.scope === "group" ? 0 : 1}
+          />
         </div>
       );
     } else if (entry.type === "pending") {

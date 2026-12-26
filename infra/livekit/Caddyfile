@@ -1,0 +1,13 @@
+# Secure HTTPS + WSS termination for LiveKit signalling.
+# Point LIVEKIT_DOMAIN (e.g. livekit.example.com) at this server first.
+{$LIVEKIT_DOMAIN} {
+  encode zstd gzip
+  reverse_proxy livekit:7880 {
+    header_up Host {host}
+    header_up X-Real-IP {remote_host}
+  }
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+  }
+}

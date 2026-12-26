@@ -34,6 +34,7 @@ const MESSAGE_KINDS: GroupMessageKind[] = [
   "book",
   "group_invite",
   "system",
+  "call",
 ];
 
 function isMessageKind(value: unknown): value is GroupMessageKind {
@@ -85,8 +86,8 @@ export function messageFromRow(
     replyToId: deleted ? null : row.reply_to_id,
     replyTo: null,
     reactions: [],
-    canEdit: !deleted && row.sender_id === meId,
-    canDelete: !deleted && (row.sender_id === meId || isLeader),
+    canEdit: !deleted && row.sender_id === meId && kind === "text",
+    canDelete: !deleted && kind !== "call" && (row.sender_id === meId || isLeader),
     kind,
     meta: rowMeta(row.meta),
   };

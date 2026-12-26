@@ -12,11 +12,14 @@ import {
   LogOut,
   MessageCircle,
   MoreVertical,
+  Phone,
   Pin,
   Search,
   Users,
+  Video,
   X,
 } from "lucide-react";
+import { useCall } from "@/components/calls/CallProvider";
 import {
   GROUP_SECTION_LABEL,
   type GroupMenuAction,
@@ -37,6 +40,7 @@ const SECTION_ITEMS: {
 
 export function GroupChatHeader({
   section,
+  conversationId,
   groupName,
   memberCount,
   onlineCount,
@@ -54,6 +58,7 @@ export function GroupChatHeader({
 }: {
   section: GroupSection;
   embedded?: boolean;
+  conversationId: string;
   groupName: string;
   memberCount: number;
   onlineCount: number;
@@ -69,6 +74,11 @@ export function GroupChatHeader({
   muted: boolean;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const { startCall, notify } = useCall();
+  const startGroupCall = async (callType: "voice" | "video") => {
+    const result = await startCall({ conversationId, callType });
+    if (!result.ok && result.error) notify(result.error);
+  };
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -139,12 +149,30 @@ export function GroupChatHeader({
         </div>
         <button
           type="button"
+          aria-label={`Voice call ${groupName}`}
+          title="Group voice call"
+          onClick={() => void startGroupCall("voice")}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-[#1f1f1f] active:bg-[#1f1f1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:h-9 sm:w-9"
+        >
+          <Phone size={18} strokeWidth={2} aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label={`Video call ${groupName}`}
+          title="Group video call"
+          onClick={() => void startGroupCall("video")}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-[#1f1f1f] active:bg-[#1f1f1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:h-9 sm:w-9"
+        >
+          <Video size={19} strokeWidth={2} aria-hidden />
+        </button>
+        <button
+          type="button"
           aria-label="Search"
           aria-pressed={searchOpen}
           onClick={onToggleSearch}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f]"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white active:bg-[#1f1f1f] sm:h-9 sm:w-9"
         >
-          <Search size={20} aria-hidden />
+          <Search size={19} aria-hidden />
         </button>
         <button
           type="button"

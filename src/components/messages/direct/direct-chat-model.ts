@@ -29,7 +29,7 @@ export type RealtimeDirectRow = {
   meta?: unknown;
 };
 
-const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf"];
+const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call"];
 
 function isDirectKind(value: unknown): value is DirectMessageKind {
   return typeof value === "string" && (DIRECT_KINDS as string[]).includes(value);

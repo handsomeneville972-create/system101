@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Phone, Video, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useCall } from "@/components/calls/CallProvider";
 import { useSidebar } from "@/components/shell/sidebar-context";
 import { markSidebarSectionSeen } from "@/components/shell/sidebar-seen";
 import { GiphyPicker } from "@/components/messages/giphy/GiphyPicker";
@@ -14,7 +15,6 @@ import {
   imageSize,
   newId,
 } from "@/components/messages/chat/chat-ui";
-import { OctAvatar } from "@/components/messages/messages-ui";
 import { SuggestSheet } from "@/components/suggy/suggest-sheet";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import {
@@ -55,7 +55,6 @@ export type MessagesClientProps = {
 };
 
 type OutgoingPayload = ComposerPayload & { giphy?: GiphyMedia | null };
-type CallState = { mode: "voice" | "video"; name: string; avatar: string | null; activeNow: boolean };
 type SuggyContext = { title: string; body: string };
 
 function realKeyOf(peer: { id: string; username: string | null }): string {
@@ -71,7 +70,10 @@ function directToChatMsg(
   const mine = message.senderId === meId;
   const kind: ChatMsg["kind"] = message.deletedAt
     ? "text"
-    : message.kind === "image" || message.kind === "gif" || message.kind === "pdf"
+    : message.kind === "image" ||
+        message.kind === "gif" ||
+        message.kind === "pdf" ||
+        message.kind === "call"
       ? message.kind
       : "text";
   const filename =
@@ -91,6 +93,9 @@ function directToChatMsg(
     filename,
     createdAt: message.createdAt,
     pending: message.id.startsWith("pending-"),
+    meta: message.meta,
+    conversationId: message.conversationId,
+    peerId: peer.id,
   };
 }
 
@@ -151,6 +156,7 @@ export function MessagesClient({
 }: MessagesClientProps) {
   const router = useRouter();
   const { collapsed } = useSidebar();
+  const { startCall } = useCall();
   const [realThreads, setRealThreads] = useState<Record<string, RealThreadPayload>>(
     () => Object.fromEntries(initialRealThreads.map((thread) => [thread.key, thread])),
   );
@@ -165,7 +171,6 @@ export function MessagesClient({
   const [startingPeerId, setStartingPeerId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const [call, setCall] = useState<CallState | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [gifBusy, setGifBusy] = useState(false);
   const [gifError, setGifError] = useState<string | null>(null);
@@ -211,15 +216,6 @@ export function MessagesClient({
       window.removeEventListener("resize", update);
     };
   }, []);
-
-  useEffect(() => {
-    if (!call) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCall(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [call]);
 
   useEffect(() => {
     if (!gifOpen) return;
@@ -285,7 +281,6 @@ export function MessagesClient({
     setActiveKey(key);
     setMobileThread(true);
     setRightOpen(false);
-    setCall(null);
   };
 
   const markRead = () => {
@@ -539,14 +534,17 @@ export function MessagesClient({
     setSuggyKey((key) => key + 1);
   };
 
-  const openCall = (mode: "voice" | "video") => {
-    if (!activeView) return;
-    setCall({
-      mode,
-      name: activeView.name,
-      avatar: activeView.avatar,
-      activeNow: activeView.activeNow,
+  const openCall = async (mode: "voice" | "video") => {
+    if (!activeView?.realPeerId) {
+      showToast("This conversation cannot be called.");
+      return;
+    }
+    const result = await startCall({
+      conversationId: activeView.conversationId,
+      peerId: activeView.realPeerId,
+      callType: mode,
     });
+    if (!result.ok && result.error) showToast(result.error);
   };
 
   return (
@@ -590,7 +588,8 @@ export function MessagesClient({
             onOpenProfile={() => openProfile(activeView)}
             onMute={() => toggleMute(activeView.key)}
             onBlock={() => toggleBlock(activeView.key)}
-            onCall={openCall}
+            onCall={(mode) => void openCall(mode)}
+            viewerId={me.id}
             onSend={handleSend}
             onCreateSuggy={openSuggySheet}
             onOpenGif={openGifPicker}
@@ -649,45 +648,6 @@ export function MessagesClient({
         </div>
       ) : null}
 
-      {call ? (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
-          onClick={() => setCall(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${call.mode === "video" ? "Video" : "Voice"} call with ${call.name}`}
-            onClick={(event) => event.stopPropagation()}
-            className="sheet-in w-full max-w-[340px] rounded-[24px] border border-[var(--line-strong)] bg-[#111113] p-6 text-center shadow-2xl"
-          >
-            <div className="flex justify-center">
-              <CallAvatar call={call} />
-            </div>
-            <h2 className="mt-4 text-[18px] font-bold tracking-tight">{call.name}</h2>
-            <p className="mt-1 flex items-center justify-center gap-2 text-[13px] text-[var(--silver)]">
-              {call.mode === "video" ? (
-                <Video size={15} aria-hidden="true" />
-              ) : (
-                <Phone size={15} aria-hidden="true" />
-              )}
-              Starting {call.mode === "video" ? "video" : "voice"} call…
-            </p>
-            <p className="mt-1 text-[12px] text-[var(--muted)]">
-              {call.activeNow ? "Active now" : call.name}
-            </p>
-            <button
-              type="button"
-              onClick={() => setCall(null)}
-              className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-4 text-[14px] font-semibold text-zinc-100 transition hover:bg-[#2a2a30] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       {suggyContext ? (
         <SuggestSheet
           key={suggyKey}
@@ -716,18 +676,4 @@ export function MessagesClient({
   );
 }
 
-function CallAvatar({ call }: { call: CallState }) {
-  return (
-    <span className="relative inline-flex h-[72px] w-[72px] items-center justify-center">
-      <span className="absolute inset-0 animate-ping rounded-full border border-white/20" />
-      <span className="relative inline-flex">
-        <OctAvatar
-          src={call.avatar}
-          name={call.name}
-          size={72}
-          badge={call.activeNow}
-        />
-      </span>
-    </span>
-  );
-}
+

@@ -36,8 +36,9 @@ courses. A project of C. Levi Company.
 | Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`); server-managed saved accounts (`ds_accounts` httpOnly AES cookie, max 5) power the sidebar Account menu: Switch account / Sign out when another saved account exists, otherwise Sign out / Add account |
 | Home | `/home` | Real-data Home feed (`src/sections/home/*`, route `src/app/(main)/home/page.tsx`): viewer identity, live `home_posts` with 1-4 photo uploads (shared `MediaUploader` -> `post-media`), like/reply/save/delete/load-more, one-image carousel, blue auto-linked URLs; no composer card in the feed ? Create Post opens from the sidebar Upload button as a modal, and Create Suggy goes to `/suggy` |
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
-| Messages | `/messages`, `/messages/dm/[username]` | Real direct-message inbox only ? group chats never appear here (`inboxThreads` filters `kind=direct`); real `conversations`, `messages`, `conversation_reads`, signed viewer/peer avatars, GIF picker, unread clearing on visit; `/messages/[slug]` legacy group-chat URLs redirect to `/groups?group=<slug>` |
-| Group Chat | `/groups`, `/groups/[slug]` | `/groups` is the reference split workspace: 340px real group list with search/Create group on the left and the selected group's realtime `GroupChat` (embedded, not full-screen) in the right panel with border/honeycomb; no selection shows the Select group to chat placeholder; mobile hides the list while chatting and shows a back link; `/groups/[slug]` remains the group info page |
+| Messages | `/messages`, `/messages/dm/[username]` | Real direct-message inbox only ? group chats never appear here (`inboxThreads` filters `kind=direct`); real `conversations`, `messages`, `conversation_reads`, signed viewer/peer avatars, GIF picker, unread clearing on visit; `/messages/[slug]` legacy group-chat URLs redirect to `/groups?group=<slug>`; chat headers expose real voice/video call buttons, overlays and call-history timeline cards |
+| Group Chat | `/groups`, `/groups/[slug]` | `/groups` is the reference split workspace: 340px real group list with search/Create group on the left and the selected group's realtime `GroupChat` (embedded, not full-screen) in the right panel with border/honeycomb; no selection shows the Select group to chat placeholder; mobile hides the list while chatting and shows a back link; `/groups/[slug]` remains the group info page; group headers expose voice/video calls, join banner, invitations, moderation, screen sharing and call history |
+| Calling | global (`CallProvider`) + `/api/calls/token`, `/api/calls/webhook` | Self-hosted LiveKit (single calling infrastructure; no LiveKit Cloud/mediasoup/Jitsi): `calls`, `call_participants`, `call_webhook_events`, `call` timeline kind; server-signed short-lived room tokens (secret never client-side), signed idempotent webhooks, audio-first join, simulcast/dynacast/adaptive stream, selective video subscriptions, active speaker, PiP, screen share, quality/permission/reconnecting states, group continuation after initiator leaves. Deploy from `infra/livekit/`; guide in `docs/features/group-calling.md` |
 | Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Suggy signals (`suggy_saves`), Home posts (`home_post_saves`) and Ebooku books (`ebook_saves`) with All/Apps/Suggy/Posts/Books tabs; real bookmark buttons on app cards, Suggy, Home/Profile posts and Ebooku detail |
 | Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
 | Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `group_invites`; founder (`leader`) + `admin` approve/decline join requests (members only see notifications), founder manages admin roles/group settings including `members_can_add_members`, assign leader; deleting a founder hands led groups to the most active member by message/vote/suggy/shelf activity and announces it (empty groups are deleted) |
@@ -81,6 +82,7 @@ before deploying code that depends on them, and mirror standing changes into
 
 Recent feature migrations:
 
+- `20261227_calls.sql` — `calls`, `call_participants`, `call_webhook_events` (RLS read by conversation membership, service-only webhook events), `call` message kind with authenticated insert blocked for call rows, Realtime publication, `call_usage_metrics()` reporting function.
 - `20261227_governance_accounts.sql` — group `admin` role, join-request founder/admin decisions (`decide_join_request`/`undo_join_decision`), retired join-request member voting, `members_can_add_members` setting + `add_group_member_by_username`, founder role assignment/leader transfer (`set_group_member_role`), activity successor + `prepare_account_deletion` handoff, new member/role/leader notifications.
 - `20261223_home_posts.sql` — home posts, likes, replies and RLS.
 - `20261224_post_media.sql` — `home_posts.media` (≤4 images, image-only posts),
@@ -117,7 +119,11 @@ cp .env.example .env.local
 
 Required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`, `PAYSTACK_SECRET_KEY`,
-`NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `NEXT_PUBLIC_SITE_URL`.
+`NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`, `NEXT_PUBLIC_SITE_URL`. Calling adds
+server-only `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (never prefix
+the secret with `NEXT_PUBLIC_`), optional `LIVEKIT_MAX_PARTICIPANTS` /
+`LIVEKIT_TOKEN_TTL_SECONDS`, and `NEXT_PUBLIC_CALL_VIDEO_QUALITY`; deploy the
+self-hosted stack in `infra/livekit/` first.
 Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
 `PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
 `GIPHY_API_KEY`.

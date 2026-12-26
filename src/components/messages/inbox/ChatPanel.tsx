@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useCall } from "@/components/calls/CallProvider";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { OctIcon } from "@/components/shell/oct-icon";
 import {
@@ -85,6 +86,7 @@ export function ChatPanel({
   onMute,
   onBlock,
   onCall,
+  viewerId,
   onSend,
   onCreateSuggy,
   onOpenGif,
@@ -99,13 +101,25 @@ export function ChatPanel({
   onMute: () => void;
   onBlock: () => void;
   onCall: (mode: "voice" | "video") => void;
+  viewerId: string;
   onSend: (payload: ComposerPayload) => Promise<ComposerResult>;
   onCreateSuggy: (draft: string) => void;
   onOpenGif: () => void;
   onToast: (message: string) => void;
 }) {
   const now = useClock();
+  const {
+    callForConversation,
+    joinCall,
+    session: activeCallSession,
+    incoming,
+  } = useCall();
   const [moreOpen, setMoreOpen] = useState(false);
+  const ongoingCall = callForConversation(view.conversationId);
+  const showOngoingCall =
+    ongoingCall &&
+    ongoingCall.id !== activeCallSession?.id &&
+    incoming?.id !== ongoingCall.id;
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageCount = view.messages.length;
   const presence = presenceText(view, now);
@@ -166,7 +180,7 @@ export function ChatPanel({
             aria-label={`Video call ${view.name}`}
             title="Video call"
             onClick={() => onCall("video")}
-            className={cn(headerButton, "hidden sm:inline-flex")}
+            className={cn(headerButton, "max-[380px]:h-10 max-[380px]:w-10")}
           >
             <Video size={18} aria-hidden="true" />
           </button>
@@ -242,13 +256,46 @@ export function ChatPanel({
         </div>
       </header>
 
+      {showOngoingCall ? (
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-emerald-400/15 bg-emerald-500/[0.07] px-4 py-2">
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">
+            <span className="absolute inset-0 animate-ping rounded-full border border-emerald-400/30" />
+            {ongoingCall.callType === "video" ? (
+              <Video size={15} aria-hidden />
+            ) : (
+              <Phone size={15} aria-hidden />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12.5px] font-semibold text-emerald-100">
+              Ongoing {ongoingCall.callType === "video" ? "video" : "voice"} call
+            </p>
+            <p className="truncate text-[11px] text-emerald-200/60">
+              {ongoingCall.initiatorName} started this call
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void joinCall(ongoingCall.id)}
+            className="shrink-0 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[12px] font-bold text-zinc-950 transition hover:bg-emerald-300"
+          >
+            Join call
+          </button>
+        </div>
+      ) : null}
+
       <div
         ref={scrollRef}
         className="chat-scroll flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-5 overflow-y-auto overflow-x-clip p-4 sm:p-6"
         aria-label={`Messages with ${view.name}`}
       >
         {view.messages.map((message) => (
-          <MessageBubble key={message.id} msg={message} />
+          <MessageBubble
+            key={message.id}
+            msg={message}
+            viewerId={viewerId}
+            peerId={view.realPeerId}
+          />
         ))}
         {view.messages.length === 0 ? (
           <p className="py-10 text-center text-[14px] text-[var(--silver)]">

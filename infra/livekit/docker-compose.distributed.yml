@@ -1,0 +1,11 @@
+# Phase 3 override: run with Redis and the distributed LiveKit config.
+# Usage:
+#   docker compose --profile distributed \
+#     -f docker-compose.yml -f docker-compose.distributed.yml up -d
+services:
+  livekit:
+    volumes:
+      - ${LIVEKIT_DISTRIBUTED_CONFIG:-./livekit.distributed.yaml}:/etc/livekit.yaml:ro
+    depends_on:
+      redis:
+        condition: service_healthy

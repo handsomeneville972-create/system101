@@ -39,7 +39,7 @@ export type DirectPeer = {
   avatarUrl: string | null;
 };
 
-export type DirectMessageKind = "text" | "image" | "gif" | "pdf";
+export type DirectMessageKind = "text" | "image" | "gif" | "pdf" | "call";
 
 export type DirectMessage = ChatMessage & {
   kind: DirectMessageKind;
@@ -148,7 +148,7 @@ const REPLY_COLUMNS =
 const PINNED_COLUMNS =
   "id, sender_id, body, attachment_path, deleted_at, created_at";
 
-const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf"];
+const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call"];
 
 /** True when the direct-message migration has not been applied yet. */
 export function isMissingDirectMessagesError(error: {

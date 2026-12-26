@@ -18,7 +18,7 @@ export type MessagePerson = {
   presence: MessagePresence;
 };
 
-export type ChatMessageKind = "text" | "image" | "gif" | "pdf";
+export type ChatMessageKind = "text" | "image" | "gif" | "pdf" | "call";
 
 export type ChatMsg = {
   id: string;
@@ -38,6 +38,9 @@ export type ChatMsg = {
   createdAt?: string;
   pending?: boolean;
   failed?: boolean;
+  meta?: Record<string, unknown>;
+  conversationId?: string | null;
+  peerId?: string | null;
 };
 
 function startOfDay(timestamp: number): number {
@@ -87,6 +90,7 @@ export function messagePreview(message: ChatMsg | undefined): string {
   if (message.kind === "gif") return `${prefix}GIF`;
   if (message.kind === "image") return `${prefix}Photo`;
   if (message.kind === "pdf") return `${prefix}PDF`;
+  if (message.kind === "call") return `${prefix}Call`;
   return `${prefix}Message`;
 }
 

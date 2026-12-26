@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { EbookRightRail } from "@/components/ebooku/EbookRightRail";
+import { CallProvider } from "@/components/calls/CallProvider";
 import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
 import { MainColumn, RightRailSlot } from "@/components/navigation/MainColumn";
@@ -120,6 +121,13 @@ export default async function MainLayout({
 
   return (
     <SidebarProvider>
+      <CallProvider
+        viewer={{
+          id: user.id,
+          name: displayName,
+          avatarUrl: resolvedAvatar,
+        }}
+      >
       <div className="min-h-screen w-full overflow-x-clip bg-black text-zinc-50">
         <div className="mx-auto flex min-h-screen w-full max-w-[1265px] justify-center">
           <DesktopSidebar
@@ -174,6 +182,7 @@ export default async function MainLayout({
           avatarUrl: resolvedAvatar,
         }}
       />
+      </CallProvider>
     </SidebarProvider>
   );
 }

@@ -1,8 +1,30 @@
 import { FileText } from "lucide-react";
 import type { ChatMsg } from "@/lib/messages-reference";
+import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
 import { OctAvatar } from "@/components/messages/messages-ui";
 
-export function MessageBubble({ msg }: { msg: ChatMsg }) {
+export function MessageBubble({
+  msg,
+  viewerId,
+  peerId,
+}: {
+  msg: ChatMsg;
+  viewerId?: string;
+  peerId?: string | null;
+}) {
+  if (msg.kind === "call" && viewerId) {
+    return (
+      <div className="flex justify-center">
+        <CallHistoryCard
+          meta={msg.meta}
+          viewerId={viewerId}
+          conversationId={msg.conversationId}
+          peerId={peerId ?? msg.peerId ?? null}
+          participantCount={1}
+        />
+      </div>
+    );
+  }
   const hasMedia =
     (msg.kind === "image" || msg.kind === "gif") && Boolean(msg.attachmentUrl);
   const hasPdf = msg.kind === "pdf";

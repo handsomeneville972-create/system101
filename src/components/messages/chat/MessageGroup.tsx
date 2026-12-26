@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import type { ChatMessage } from "@/lib/data/messages";
 import { Avatar } from "@/components/ui/avatar";
 import { CHAT_SENDER_AVATAR, type MessageCluster } from "./chat-ui";
+import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
 import { MessageBubble } from "./MessageBubble";
 
 type MessageGroupProps = {
@@ -13,6 +14,8 @@ type MessageGroupProps = {
   lastOwnId: string | null;
   seenLabel: string | null;
   isLeader: boolean;
+  viewerId: string;
+  peerId?: string | null;
   onOpenImage: (message: ChatMessage) => void;
   onDeleted: (id: string) => void;
   onReply: (message: ChatMessage) => void;
@@ -28,6 +31,8 @@ export function MessageGroup({
   lastOwnId,
   seenLabel,
   isLeader,
+  viewerId,
+  peerId,
   onOpenImage,
   onDeleted,
   onReply,
@@ -74,26 +79,36 @@ export function MessageGroup({
           </Link>
         )}
 
-        {cluster.messages.map((message, index) => (
-          <MessageBubble
-            key={message.id}
-            message={message}
-            mine={cluster.mine}
-            first={index === 0}
-            last={index === cluster.messages.length - 1}
-            highlight={highlight}
-            showSeen={message.id === lastOwnId}
-            seenLabel={seenLabel}
-            isLeader={isLeader}
-            onOpenImage={onOpenImage}
-            onDeleted={onDeleted}
-            onReply={onReply}
-            onEdit={onEdit}
-            onReact={onReact}
-            onPin={onPin}
-            onJumpTo={onJumpTo}
-          />
-        ))}
+        {cluster.messages.map((message, index) =>
+          message.kind === "call" && !message.deletedAt ? (
+            <CallHistoryCard
+              key={message.id}
+              meta={message.meta}
+              viewerId={viewerId}
+              conversationId={message.conversationId}
+              peerId={peerId}
+            />
+          ) : (
+            <MessageBubble
+              key={message.id}
+              message={message}
+              mine={cluster.mine}
+              first={index === 0}
+              last={index === cluster.messages.length - 1}
+              highlight={highlight}
+              showSeen={message.id === lastOwnId}
+              seenLabel={seenLabel}
+              isLeader={isLeader}
+              onOpenImage={onOpenImage}
+              onDeleted={onDeleted}
+              onReply={onReply}
+              onEdit={onEdit}
+              onReact={onReact}
+              onPin={onPin}
+              onJumpTo={onJumpTo}
+            />
+          ),
+        )}
       </div>
     </div>
   );

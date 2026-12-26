@@ -24,7 +24,8 @@ export type GroupMessageKind =
   | "suggy"
   | "book"
   | "group_invite"
-  | "system";
+  | "system"
+  | "call";
 
 export type GroupChatMessage = ChatMessage & {
   kind: GroupMessageKind;
@@ -709,6 +710,7 @@ function inferKind(row: MessageRow): GroupMessageKind {
     "book",
     "group_invite",
     "system",
+    "call",
   ];
   if ((allowed as string[]).includes(raw)) return raw as GroupMessageKind;
   return "text";
@@ -833,8 +835,8 @@ async function hydrateMessages(
       replyToId: deleted ? null : row.reply_to_id,
       replyTo,
       reactions: deleted ? [] : reactions.get(row.id) ?? [],
-      canEdit: !deleted && row.sender_id === meId,
-      canDelete: !deleted && (row.sender_id === meId || isLeader),
+      canEdit: !deleted && row.sender_id === meId && kind === "text",
+      canDelete: !deleted && kind !== "call" && (row.sender_id === meId || isLeader),
       kind,
       meta,
     };

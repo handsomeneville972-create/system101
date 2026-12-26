@@ -1,0 +1,13 @@
+# Local development override: exposes the signalling port directly on localhost
+# (ws://localhost:7880) and skips Caddy/TLS.
+services:
+  livekit:
+    volumes:
+      - ${LIVEKIT_LOCAL_CONFIG:-./livekit.local.yaml}:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880/tcp"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+
+  caddy:
+    profiles: ["production"]

@@ -46,6 +46,8 @@ import type {
   GroupChatSignal,
   GroupShelfBook,
 } from "@/lib/data/group-chat";
+import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
+import { GroupOngoingCallBanner } from "@/components/calls/GroupOngoingCallBanner";
 import { imageSize, newId } from "@/components/messages/chat/chat-ui";
 import { AttachSheet, type AttachFileKind } from "./AttachSheet";
 import { isExternalChatMedia } from "@/lib/chat-media";
@@ -707,6 +709,26 @@ export function GroupChat({
   useEffect(() => {
     syncNowRef.current = syncNow;
   }, [syncNow]);
+
+  useEffect(() => {
+    let timer: number | null = null;
+    let attempts = 0;
+    const run = () => {
+      attempts += 1;
+      void syncNowRef.current?.();
+      if (attempts < 3) timer = window.setTimeout(run, 600);
+    };
+    const onCallEnded = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      attempts = 0;
+      timer = window.setTimeout(run, 350);
+    };
+    window.addEventListener("ds:call-ended", onCallEnded);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener("ds:call-ended", onCallEnded);
+    };
+  }, []);
 
   const receive = useCallback(
     async (row: RealtimeMessageRow) => {
@@ -2205,6 +2227,7 @@ export function GroupChat({
       <GroupChatHeader
         section={section}
         embedded={embedded}
+        conversationId={conversationId}
         groupName={group.name}
         memberCount={members.length}
         onlineCount={onlineCount}
@@ -2223,6 +2246,10 @@ export function GroupChat({
         onAction={handleHeaderAction}
         muted={muted}
       />
+
+      {section === "chat" ? (
+        <GroupOngoingCallBanner conversationId={conversationId} />
+      ) : null}
 
       {section === "chat" && pinnedSignal ? (
         <PinnedSignalBar

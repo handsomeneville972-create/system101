@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Loader2, Pin } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Phone, Pin, Video } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { CHAT_MAX_BODY } from "@/lib/chat";
 import { profilePath } from "@/lib/urls";
@@ -30,6 +30,7 @@ import {
 } from "@/lib/actions/messages";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { Avatar } from "@/components/ui/avatar";
+import { useCall } from "@/components/calls/CallProvider";
 import { ImageLightbox } from "../chat/ImageLightbox";
 import { MessageGroup } from "../chat/MessageGroup";
 import { PinnedPanel } from "../chat/PinnedPanel";
@@ -107,6 +108,13 @@ export function DirectChat({
   peerLastReadAt,
 }: DirectChatProps) {
   const router = useRouter();
+  const {
+    startCall,
+    joinCall,
+    session: activeCallSession,
+    incoming,
+    callForConversation,
+  } = useCall();
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [messages, setMessages] = useState<DirectMessage[]>(initialMessages);
   const [pending, setPending] = useState<PendingDirect[]>([]);
@@ -213,6 +221,18 @@ export function DirectChat({
       setToast(null);
     }, 2600);
   }, []);
+
+  const startDirectCall = useCallback(
+    async (callType: "voice" | "video") => {
+      const result = await startCall({
+        conversationId: conversationRef.current ?? conversationId,
+        peerId: peer.id,
+        callType,
+      });
+      if (!result.ok && result.error) showToast(result.error);
+    },
+    [conversationId, peer.id, showToast, startCall],
+  );
 
   const trackUrl = useCallback((url: string) => {
     objectUrlsRef.current.add(url);
@@ -667,6 +687,27 @@ export function DirectChat({
     );
     return () => window.clearInterval(id);
   }, [connected, conversationId, refreshNow, syncNow]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let timer: number | null = null;
+    let attempts = 0;
+    const run = () => {
+      attempts += 1;
+      void refreshNow();
+      if (attempts < 3) timer = window.setTimeout(run, 600);
+    };
+    const onCallEnded = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      attempts = 0;
+      timer = window.setTimeout(run, 350);
+    };
+    window.addEventListener("ds:call-ended", onCallEnded);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener("ds:call-ended", onCallEnded);
+    };
+  }, [conversationId, refreshNow]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -1487,6 +1528,11 @@ export function DirectChat({
 
   const profileHref = peer.username ? profilePath(peer.username) : null;
   const statusLine = peer.username ? `@${peer.username}` : "Direct message";
+  const ongoingCall = callForConversation(conversationId);
+  const showOngoingCall =
+    ongoingCall &&
+    ongoingCall.id !== activeCallSession?.id &&
+    incoming?.id !== ongoingCall.id;
 
   return (
     <div className="flex h-dvh flex-col bg-[#0F0F0F] text-[#f4f4f5]">
@@ -1525,6 +1571,24 @@ export function DirectChat({
         </div>
         <button
           type="button"
+          onClick={() => void startDirectCall("voice")}
+          aria-label={`Voice call ${peer.name}`}
+          title="Voice call"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          <Phone className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => void startDirectCall("video")}
+          aria-label={`Video call ${peer.name}`}
+          title="Video call"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          <Video className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+        <button
+          type="button"
           onClick={() => setPinnedOpen((open) => !open)}
           aria-label={
             pinnedOpen ? "Hide pinned messages" : "Show pinned messages"
@@ -1544,6 +1608,30 @@ export function DirectChat({
           )}
         </button>
       </header>
+
+      {showOngoingCall ? (
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-emerald-400/15 bg-emerald-500/[0.07] px-3 py-2 sm:px-6">
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">
+            <span className="absolute inset-0 animate-ping rounded-full border border-emerald-400/30" />
+            {ongoingCall.callType === "video" ? <Video size={15} aria-hidden /> : <Phone size={15} aria-hidden />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12.5px] font-semibold text-emerald-100">
+              Ongoing {ongoingCall.callType === "video" ? "video" : "voice"} call
+            </p>
+            <p className="truncate text-[11px] text-emerald-200/60">
+              {ongoingCall.initiatorName} started this call
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void joinCall(ongoingCall.id)}
+            className="shrink-0 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[12px] font-bold text-zinc-950 transition hover:bg-emerald-300"
+          >
+            Join call
+          </button>
+        </div>
+      ) : null}
 
       {pinnedOpen && (
         <PinnedPanel
@@ -1650,6 +1738,8 @@ export function DirectChat({
                 lastOwnId={lastOwnId}
                 seenLabel={seenLabel}
                 isLeader
+                viewerId={me.id}
+                peerId={peer.id}
                 onOpenImage={openLightbox}
                 onDeleted={handleDeleted}
                 onReply={startReply}

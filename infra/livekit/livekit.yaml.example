@@ -1,0 +1,44 @@
+# LiveKit self-hosted configuration (Phase 1 single media node).
+# Copy to livekit.yaml and replace placeholders. Never commit livekit.yaml.
+port: 7880
+bind_addresses:
+  - ""
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+  # Set to false only when running locally on localhost.
+  # use_external_ip auto-detects the server's public address on cloud VMs.
+logging:
+  level: info
+  json: true
+# Prometheus metrics for capacity, CPU, memory, network and bitrate monitoring.
+prometheus_port: 6789
+keys:
+  # Replace with the same values as LIVEKIT_API_KEY / LIVEKIT_API_SECRET
+  # in the application backend environment. Do not commit real values.
+  LIVEKIT_API_KEY: LIVEKIT_API_SECRET
+# --- Optional embedded TURN (recommended when mobile/UDP is restricted) ---
+# turn:
+#   enabled: true
+#   domain: turn.example.com
+#   tls_port: 5349
+#   udp_port: 3478
+#   # Cert/key can be issued by Caddy/acme or mounted from your certificate store.
+#   cert_file: /etc/livekit/certs/turn.crt
+#   key_file: /etc/livekit/certs/turn.key
+# --- Phase 3: uncomment when using livekit.distributed.yaml + Redis ---
+# redis:
+#   address: redis:6379
+#   password: ""
+# room:
+#   auto_create: true
+#   empty_timeout: 120
+#   departure_timeout: 20
+#   max_participants: 16
+# Limit bandwidth / CPU on smaller hosts (tune with load testing).
+# audio:
+#   active_level: 25
+#   min_percentile: 40
+#   update_interval: 500
