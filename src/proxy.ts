@@ -241,7 +241,7 @@ export async function proxy(request: NextRequest) {
   const profile = await profileRedirect(request);
   if (profile) return profile;
 
-  const protectedRoute = isProtected(path);
+  const protectedRoute = path === "/groups" || isProtected(path);
 
   // Never trust identity headers supplied by the client. Only this proxy may
   // set them, after Supabase has verified the session.
