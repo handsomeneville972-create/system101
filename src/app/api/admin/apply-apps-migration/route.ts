@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { Client } from "pg";
 import { MIGRATION_SQL } from "./sql";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
