@@ -5,6 +5,7 @@ import { supabaseFetch } from "@/lib/supabase-fetch";
 
 const PROTECTED = [
   "/home",
+  "/bookmarks",
   "/profile",
   "/network",
   "/messages",
