@@ -15,8 +15,14 @@ export async function POST(req: Request) {
     if (!sql.trim()) return NextResponse.json({ error: "empty" }, { status: 400 });
     const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
     if (!url) return NextResponse.json({ error: "no db url" }, { status: 500 });
-    const pg = await import("pg");
-    const Client = pg.Client ?? (pg as unknown as { default?: { Client?: new (config: Record<string, unknown>) => { connect: () => Promise<void>; query: (sql: string) => Promise<unknown>; end: () => Promise<void> } } }).default?.Client;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Client } = require("pg") as {
+      Client: new (config: Record<string, unknown>) => {
+        connect: () => Promise<void>;
+        query: (sql: string) => Promise<unknown>;
+        end: () => Promise<void>;
+      };
+    };
     if (!Client) return NextResponse.json({ error: "no pg client" }, { status: 500 });
     const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
     await client.connect();
