@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { updateOwnProfile } from "@/lib/actions/profile";
+import { updateGenderDisplay, updateOwnProfile } from "@/lib/actions/profile";
+import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import {
   AccountActionsInline,
   type AccountMenuAccount,
@@ -68,6 +69,7 @@ export type SettingsPageProps = {
     bannerUrl: string | null;
     bio: string;
     category: string;
+    genderDisplay?: GenderDisplay;
   };
 };
 
@@ -125,6 +127,7 @@ export default function SettingsPage({
       category: viewer.category,
       bio: viewer.bio,
       developerName: viewer.name,
+      genderDisplay: parseGenderDisplay(viewer.genderDisplay),
     };
   });
   const [signedOut, setSignedOut] = useState(false);
@@ -193,6 +196,7 @@ export default function SettingsPage({
               merged.category = viewer.category;
               merged.bio = viewer.bio;
               merged.developerName = viewer.name;
+              merged.genderDisplay = parseGenderDisplay(viewer.genderDisplay);
             }
             settingsRef.current = merged;
             setSettings(merged);
@@ -298,6 +302,20 @@ export default function SettingsPage({
 
   const updateSetting = (id: string, value: SettingValue, silent = false) => {
     updateSettings({ [id]: value }, silent);
+  };
+
+  const saveGender = async (value: GenderDisplay) => {
+    const previous = parseGenderDisplay(settingsRef.current.genderDisplay);
+    if (previous === value) return;
+    updateSettings({ genderDisplay: value }, true, true);
+    const result = await updateGenderDisplay(value);
+    if (result.error) {
+      updateSettings({ genderDisplay: previous }, true, true);
+      showToast(result.error);
+      return;
+    }
+    showToast("Gender updated");
+    router.refresh();
   };
 
   const setBlocked = (next: string[]) => {
@@ -460,6 +478,7 @@ export default function SettingsPage({
           onEditProfile={() => setSheet("editProfile")}
           onChangeAvatar={avatarMedia.openPicker}
           onChangeBanner={bannerMedia.openPicker}
+          onGenderChange={(value) => void saveGender(value)}
           myAppsCount={myAppsCount}
           activeCategory={settingsCategory}
           onCategoryChange={setSettingsCategory}

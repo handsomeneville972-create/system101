@@ -1,3 +1,5 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BarChart3, BookOpen, LayoutGrid, Users } from "lucide-react";
@@ -9,14 +11,14 @@ import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MessageButton } from "@/components/network/message-button";
 import { Avatar } from "@/components/ui/avatar";
 import { ShareButton } from "@/components/ui/share-button";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
+import { MobileVisitorProfile } from "@/components/profile/mobile/MobileVisitorProfile";
 import type { PublicProfile } from "@/lib/data/profiles";
+import type { NetworkPerson } from "@/lib/data/network";
 import type { ProfilePost } from "@/lib/home-feed";
+import { profileName } from "@/lib/profile-name";
 import { profilePath } from "@/lib/urls";
 import { cn } from "@/lib/cn";
-
-export function profileName(profile: { display_name: string | null; username: string }) {
-  return profile.display_name ?? (profile.username ? `@${profile.username}` : "Member");
-}
 
 /** Honeycomb motif from the export's profile banner. */
 function Honeycomb({ className = "" }: { className?: string }) {
@@ -86,6 +88,10 @@ export function ProfileView({
   isOwn,
   networked = false,
   posts = [],
+  networkConnections = [],
+  networkingPeople = [],
+  networkCount = 0,
+  networkingCount = 0,
 }: {
   profile: PublicProfile;
   isOwn: boolean;
@@ -93,9 +99,28 @@ export function ProfileView({
   networked?: boolean;
   /** Recent Home posts by this member (empty for signed-out visitors). */
   posts?: ProfilePost[];
+  networkConnections?: NetworkPerson[];
+  networkingPeople?: NetworkPerson[];
+  networkCount?: number;
+  networkingCount?: number;
 }) {
   const name = profileName(profile);
   const path = profilePath(profile.username);
+  const isMobile = useIsMobile();
+
+  if (isMobile) {
+    return (
+      <MobileVisitorProfile
+        profile={profile}
+        posts={posts}
+        networkConnections={networkConnections}
+        networkingPeople={networkingPeople}
+        networkCount={networkCount}
+        networkingCount={networkingCount}
+        networked={networked}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-2 py-4 sm:px-4 sm:py-6">

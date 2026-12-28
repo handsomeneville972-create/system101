@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { actionRateLimit } from "@/lib/action-limit";
 import { INTERESTS } from "@/lib/domain";
+import { isGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import { checkUsername, usernameError } from "@/lib/username";
 import {
   BANNER_SPEC,
@@ -99,6 +100,37 @@ export async function updateOwnProfile(input: {
   if (interest) patch.interest = interest;
   const { error } = await sb.from("profiles").update(patch).eq("id", user.id);
   if (error) return { error: error.message };
+
+  revalidateIdentity();
+  return { ok: true };
+}
+
+/** Save the icon-only gender display shown beside the visitor Network pill. */
+export async function updateGenderDisplay(
+  genderDisplay: GenderDisplay | string,
+): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in first." };
+  if (!isGenderDisplay(genderDisplay)) {
+    return { error: "Pick a valid option." };
+  }
+  const limited = await actionRateLimit("profile.gender", user.id, {
+    limit: 60,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { error: limited };
+
+  const admin = supabaseAdmin();
+  const { data, error: readError } = await admin.auth.admin.getUserById(user.id);
+  if (readError || !data.user) return { error: "Could not read your profile." };
+  const meta = {
+    ...((data.user.user_metadata ?? {}) as Record<string, unknown>),
+    gender_display: genderDisplay,
+  };
+  const { error } = await admin.auth.admin.updateUserById(user.id, {
+    user_metadata: meta,
+  });
+  if (error) return { error: "Could not save your gender." };
 
   revalidateIdentity();
   return { ok: true };

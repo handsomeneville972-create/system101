@@ -13,6 +13,9 @@ import {
 import { deleteAccount } from "@/lib/actions/account";
 import { Honeycomb } from "@/components/ui/honeycomb";
 import { OctIcon } from "@/components/shell/oct-icon";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
+import { GenderPicker } from "@/components/profile/GenderPicker";
+import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import {
   buildSettingCategories,
   type SettingControl,
@@ -33,6 +36,7 @@ export function SettingsView({
   onEditProfile,
   onChangeAvatar,
   onChangeBanner,
+  onGenderChange,
   myAppsCount,
   activeCategory,
   onCategoryChange,
@@ -52,6 +56,7 @@ export function SettingsView({
   onEditProfile: () => void;
   onChangeAvatar?: () => void;
   onChangeBanner?: () => void;
+  onGenderChange?: (value: GenderDisplay) => void;
   myAppsCount: number;
   activeCategory: string;
   onCategoryChange: (category: string) => void;
@@ -63,6 +68,7 @@ export function SettingsView({
   onSessionsChange: (next: string[]) => void;
 }) {
   const active = activeCategory;
+  const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
   const [newInterest, setNewInterest] = useState("");
   const [confirmDanger, setConfirmDanger] = useState<
@@ -743,6 +749,21 @@ export function SettingsView({
                       <h2 className="border-b border-[var(--line)] py-3.5 text-[17px] font-bold tracking-tight">
                         {category.name}
                       </h2>
+                      {isMobile && category.name === "Profile" ? (
+                        <div className="border-b border-[var(--line)] py-3.5">
+                          <p className="text-[15px] font-semibold leading-snug text-white">
+                            Gender
+                          </p>
+                          <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--muted)]">
+                            Shown as an icon next to Network on your profile.
+                            Choose Prefer not to say to show a circle instead.
+                          </p>
+                          <GenderPicker
+                            value={parseGenderDisplay(settings.genderDisplay)}
+                            onChange={(value) => onGenderChange?.(value)}
+                          />
+                        </div>
+                      ) : null}
                       <div className="divide-y divide-[var(--line)]">
                         {category.controls.map(renderControl)}
                       </div>

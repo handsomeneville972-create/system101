@@ -18,10 +18,14 @@ import {
   toggleHomePostLike,
   toggleHomePostSave,
 } from "@/lib/actions/home-posts";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
+import { MobileOwnProfile } from "@/components/profile/mobile/MobileOwnProfile";
 import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
 import type { ProfileGroup } from "@/lib/data/profiles";
+import type { NetworkPerson } from "@/lib/data/network";
 import type { HomePost, ProfilePost } from "@/lib/home-feed";
+import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import EditProfileSheet from "./EditProfileSheet";
 import ProfileBanner from "./ProfileBanner";
 import { PostCard } from "@/sections/home/PostCard";
@@ -43,6 +47,7 @@ export type ProfileViewer = {
   bio: string;
   goals: string;
   category: string;
+  genderDisplay?: GenderDisplay;
 };
 
 export type ProfilePageProps = {
@@ -53,6 +58,8 @@ export type ProfilePageProps = {
   groups: ProfileGroup[];
   networkingCount?: number;
   myNetworkCount?: number;
+  networkConnections?: NetworkPerson[];
+  networkingPeople?: NetworkPerson[];
 };
 
 export function ProfilePage({
@@ -63,8 +70,11 @@ export function ProfilePage({
   groups,
   networkingCount = 0,
   myNetworkCount = 0,
+  networkConnections = [],
+  networkingPeople = [],
 }: ProfilePageProps) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [tab, setTab] = useState<"posts" | "apps" | "books">("posts");
   const [sheet, setSheet] = useState<"editProfile" | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -133,6 +143,31 @@ export function ProfilePage({
     replies: [],
     isMine: true,
   }));
+
+  if (isMobile) {
+    return (
+      <MobileOwnProfile
+        viewer={{
+          id: viewer.id,
+          name: viewer.name,
+          username: viewer.username,
+          avatarUrl: viewer.avatarUrl,
+          bannerUrl: viewer.bannerUrl,
+          bio: viewer.bio,
+          category: viewer.category,
+          genderDisplay: parseGenderDisplay(viewer.genderDisplay),
+        }}
+        posts={posts}
+        apps={apps}
+        books={books}
+        groups={groups}
+        networkingCount={networkingCount}
+        myNetworkCount={myNetworkCount}
+        networkConnections={networkConnections}
+        networkingPeople={networkingPeople}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full">

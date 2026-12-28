@@ -3,6 +3,11 @@ import { cacheLife, cacheTag } from "next/cache";
 import { PUBLIC_FEED_CACHE, TAGS } from "@/lib/cache";
 import { cachedSignedUrls } from "@/lib/media-signing";
 import { interestLabel } from "@/lib/domain";
+import {
+  GENDER_DISPLAY_DEFAULT,
+  parseGenderDisplay,
+  type GenderDisplay,
+} from "@/lib/gender";
 import { handleOf, isUuid } from "@/lib/urls";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -27,6 +32,7 @@ export type PublicProfile = {
   interest_label: string | null;
   bio: string | null;
   goals: string | null;
+  genderDisplay: GenderDisplay;
   created_at: string;
   groups: ProfileGroup[];
   apps: AppListItem[];
@@ -54,16 +60,32 @@ export async function signedBannerUrl(path: string | null): Promise<string | nul
   return signedAvatar(path);
 }
 
+export type UserProfileMeta = {
+  bannerPath: string | null;
+  genderDisplay: GenderDisplay;
+};
+
 /**
- * Banners live beside avatars in Storage; their path is stored in auth
- * user_metadata.banner_url so no extra public table/column is required.
+ * Banner path and genderDisplay live in auth user_metadata beside the rest of
+ * the profile's private media metadata, so existing accounts need no schema
+ * migration and default to prefer_not_to_say.
  */
-export const signedBannerForUser = cache(async (userId: string): Promise<string | null> => {
+export const userProfileMeta = cache(async (userId: string): Promise<UserProfileMeta> => {
   const { data, error } = await supabaseAdmin().auth.admin.getUserById(userId);
-  if (error || !data.user) return null;
+  if (error || !data.user) {
+    return { bannerPath: null, genderDisplay: GENDER_DISPLAY_DEFAULT };
+  }
   const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-  const path = typeof meta.banner_url === "string" ? meta.banner_url : null;
-  return signedBannerUrl(path);
+  return {
+    bannerPath: typeof meta.banner_url === "string" ? meta.banner_url : null,
+    genderDisplay: parseGenderDisplay(meta.gender_display),
+  };
+});
+
+/** Signed URL for a banner stored in the private avatars bucket. */
+export const signedBannerForUser = cache(async (userId: string): Promise<string | null> => {
+  const meta = await userProfileMeta(userId);
+  return signedBannerUrl(meta.bannerPath);
 });
 
 /**
@@ -124,7 +146,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     .maybeSingle();
   if (!data) return null;
 
-  const [{ data: memberships }, ebooks, apps, avatarUrl, bannerUrl] = await Promise.all([
+  const [{ data: memberships }, ebooks, apps, avatarUrl, meta] = await Promise.all([
     sb
       .from("group_members")
       .select("role, groups(id, slug, name, interest, active)")
@@ -132,8 +154,9 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     listEbooks("all", 6, id),
     appsByUploader(id, 6),
     signedAvatar(data.avatar_url ?? null),
-    signedBannerForUser(id),
+    userProfileMeta(id),
   ]);
+  const bannerUrl = await signedBannerUrl(meta.bannerPath);
 
   const groups = ((memberships ?? []) as { groups: GroupJoin }[])
     .map((m) => groupOf(m.groups))
@@ -153,6 +176,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     interest_label: interestLabel(interest),
     bio: (data.bio as string | null) ?? null,
     goals: (data.goals as string | null) ?? null,
+    genderDisplay: meta.genderDisplay,
     created_at: data.created_at as string,
     groups,
     apps,

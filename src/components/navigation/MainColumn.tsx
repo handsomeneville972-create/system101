@@ -41,7 +41,9 @@ export function MainColumn({ children }: { children: React.ReactNode }) {
   const wide = isWideRoute(pathname);
   const workspace = isFullHeightWorkspace(pathname);
   const hideDockPadding =
-    workspace || (pathname === "/messages" && inlineConversation);
+    workspace ||
+    pathname === "/profile" ||
+    (pathname === "/messages" && inlineConversation);
 
   return (
     <div

@@ -4,6 +4,7 @@ import "./globals.css";
 import "./mobile.css";
 import "./chat-rooms.css";
 import "./mobile-chat.css";
+import "./mobile-profile.css";
 import { SITE } from "@/lib/site";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });

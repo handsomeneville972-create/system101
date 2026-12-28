@@ -6,7 +6,7 @@ import { homePostsByAuthor } from "@/lib/data/home-posts";
 import { appsByUploader } from "@/lib/data/apps";
 import { listEbooks } from "@/lib/data/ebooks";
 import { myGroups } from "@/lib/data/groups";
-import { networkPeople } from "@/lib/data/network";
+import { profileNetwork } from "@/lib/data/network";
 import { ProfileRoute } from "@/sections/profile/ProfileRoute";
 
 export const instant = false;
@@ -27,7 +27,7 @@ export default async function ProfileRoutePage() {
     appsByUploader(user.id, 12),
     listEbooks("all", 12, user.id),
     myGroups(),
-    networkPeople(),
+    profileNetwork(user.id),
   ]);
 
   const groups = memberships
@@ -53,13 +53,16 @@ export default async function ProfileRoutePage() {
         bio: viewer.bio,
         goals: viewer.goals,
         category: viewer.category,
+        genderDisplay: viewer.genderDisplay,
       }}
       posts={posts}
       apps={apps}
       books={books}
       groups={groups}
-      networkingCount={network.connections.length}
-      myNetworkCount={network.connections.length}
+      networkingCount={network.networkingCount}
+      myNetworkCount={network.connectionCount}
+      networkConnections={network.connections}
+      networkingPeople={network.networking}
     />
   );
 }

@@ -48,6 +48,11 @@ export type ProfilePost = {
   hashtags: string[];
   media: string[];
   createdAt: string;
+  likeCount?: number;
+  likedByMe?: boolean;
+  savedByMe?: boolean;
+  replyCount?: number;
+  replies?: HomePostReply[];
 };
 
 export function extractHashtags(body: string): string[] {

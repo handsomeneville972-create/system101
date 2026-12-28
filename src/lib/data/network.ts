@@ -1,6 +1,7 @@
 import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { getUser } from "@/lib/auth";
 import { resolveStorageUrls } from "@/lib/media-signing";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 
 /**
@@ -78,6 +79,72 @@ export type NetworkPeople = {
   connections: NetworkPerson[];
   suggestions: NetworkPerson[];
 };
+
+export type ProfileNetwork = {
+  connectionCount: number;
+  networkingCount: number;
+  connections: NetworkPerson[];
+  networking: NetworkPerson[];
+};
+
+/**
+ * Public read-only network lists for a profile. Connections are the people
+ * already in that member's network; networking is the remaining member pool
+ * they can still network with. Counts reflect the full lists.
+ */
+export async function profileNetwork(
+  ownerId: string,
+  listLimit = 60,
+): Promise<ProfileNetwork> {
+  const empty: ProfileNetwork = {
+    connectionCount: 0,
+    networkingCount: 0,
+    connections: [],
+    networking: [],
+  };
+  if (!ownerId) return empty;
+
+  const admin = supabaseAdmin();
+  const [{ data: links, error: linksError }, { data: profileRows, error: profilesError }] =
+    await Promise.all([
+      admin.from("connections").select("a,b").or(`a.eq.${ownerId},b.eq.${ownerId}`),
+      admin
+        .from("profiles")
+        .select("id, display_name, username, interest, avatar_url")
+        .neq("id", ownerId)
+        .not("username", "is", null)
+        .order("display_name", { ascending: true })
+        .limit(1000),
+    ]);
+
+  if (linksError) {
+    console.error("[network] profile connections read failed", linksError.message);
+  }
+  if (profilesError) {
+    console.error("[network] profile members read failed", profilesError.message);
+  }
+
+  const connectedIds = new Set(
+    ((links ?? []) as { a: string; b: string }[]).map((row) =>
+      row.a === ownerId ? row.b : row.a,
+    ),
+  );
+  const all = ((profileRows ?? []) as ProfileRow[])
+    .map(toPerson)
+    .filter((person) => Boolean(person.username));
+  const connections = all.filter((person) => connectedIds.has(person.id));
+  const networking = all.filter((person) => !connectedIds.has(person.id));
+  const shownConnections = connections.slice(0, listLimit);
+  const shownNetworking = networking.slice(0, listLimit);
+  await signAvatars([...shownConnections, ...shownNetworking]);
+
+  return {
+    connectionCount: connections.length,
+    networkingCount: networking.length,
+    connections: shownConnections,
+    networking: shownNetworking,
+  };
+}
 
 export async function networkPeople(): Promise<NetworkPeople> {
   const user = await getUser();

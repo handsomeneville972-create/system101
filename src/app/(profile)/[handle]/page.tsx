@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { ProfileView, profileName } from "@/components/profile/ProfileView";
+import { ProfileView } from "@/components/profile/ProfileView";
+import { profileName } from "@/lib/profile-name";
 import { getUser } from "@/lib/auth";
 import { homePostsByAuthor } from "@/lib/data/home-posts";
-import { networkedWith } from "@/lib/data/network";
+import { networkedWith, profileNetwork } from "@/lib/data/network";
 import { profileFromHandle } from "@/lib/data/profiles";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
@@ -69,9 +70,10 @@ export default async function PublicProfilePage({
 
   const isOwn = user?.id === profile.id;
   if (isOwn) redirect("/profile");
-  const [networked, posts] = await Promise.all([
+  const [networked, posts, network] = await Promise.all([
     !isOwn && user ? networkedWith(profile.id) : Promise.resolve(false),
     user ? homePostsByAuthor(profile.id) : Promise.resolve([]),
+    profileNetwork(profile.id),
   ]);
 
   return (
@@ -82,6 +84,10 @@ export default async function PublicProfilePage({
         isOwn={isOwn}
         networked={networked}
         posts={posts}
+        networkConnections={network.connections}
+        networkingPeople={network.networking}
+        networkCount={network.connectionCount}
+        networkingCount={network.networkingCount}
       />
     </>
   );

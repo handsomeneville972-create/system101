@@ -86,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   username: "",
   email: "",
   phone: "",
+  genderDisplay: "prefer_not_to_say",
   accountCategory: "Builder",
   category: "Builder",
   bio: "",

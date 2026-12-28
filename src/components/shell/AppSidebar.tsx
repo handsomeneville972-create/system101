@@ -355,6 +355,7 @@ export function AppSidebar({
       />
       <aside
         id="app-sidebar"
+        suppressHydrationWarning
         aria-label="Main navigation"
         role={mobileOpen ? "dialog" : undefined}
         aria-modal={mobileOpen ? true : undefined}
@@ -392,6 +393,7 @@ export function AppSidebar({
             {!collapsed ? (
               <button
                 type="button"
+                suppressHydrationWarning
                 onClick={handleBrandClick}
                 aria-expanded={!collapsed}
                 aria-controls="app-sidebar"
@@ -416,6 +418,7 @@ export function AppSidebar({
               <>
                 <button
                   type="button"
+                  suppressHydrationWarning
                   onClick={handleBrandClick}
                   aria-expanded={!collapsed}
                   aria-controls="app-sidebar"
@@ -436,6 +439,7 @@ export function AppSidebar({
                 </button>
                 <button
                   type="button"
+                  suppressHydrationWarning
                   onClick={handleBrandClick}
                   aria-label={brandLabel}
                   className="flex min-w-0 items-center gap-3 rounded-[12px] md:hidden"

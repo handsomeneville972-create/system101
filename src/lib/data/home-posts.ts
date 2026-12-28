@@ -221,26 +221,86 @@ export async function homePostsByAuthor(
   if (error || !data) return [];
 
   const rows = data as unknown as PostRow[];
+  const ids = rows.map((row) => row.id);
   const mediaPaths = rows.flatMap((row) =>
     Array.isArray(row.media)
       ? row.media.filter((value): value is string => typeof value === "string")
       : []
   );
-  const mediaSigned =
+  const [mediaSigned, likesResult, repliesResult, savesResult] = await Promise.all([
     mediaPaths.length > 0
-      ? await cachedSignedUrls("post-media", mediaPaths)
-      : ({} as Record<string, string>);
+      ? cachedSignedUrls("post-media", mediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+    ids.length
+      ? sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids)
+      : Promise.resolve({ data: [] as { post_id: string; user_id: string }[] }),
+    ids.length
+      ? sb
+          .from("home_post_replies")
+          .select("id,post_id,author_id,body,created_at")
+          .in("post_id", ids)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] as ReplyRow[] }),
+    ids.length
+      ? sb
+          .from("home_post_saves")
+          .select("post_id")
+          .eq("user_id", user.id)
+          .in("post_id", ids)
+      : Promise.resolve({ data: [] as { post_id: string }[] }),
+  ]);
 
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    hashtags: row.hashtags ?? [],
-    media: (Array.isArray(row.media) ? row.media : [])
-      .map((path) => mediaSigned[path])
-      .filter((url): url is string => !!url)
-      .slice(0, 4),
-    createdAt: row.created_at,
-  }));
+  const likes = (likesResult.data ?? []) as { post_id: string; user_id: string }[];
+  const replyRows = (repliesResult.data ?? []) as ReplyRow[];
+  const savedIds = new Set(
+    ((savesResult.data ?? []) as { post_id: string }[]).map((row) => row.post_id),
+  );
+  const likeCounts = new Map<string, number>();
+  const likedIds = new Set<string>();
+  for (const like of likes) {
+    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
+    if (like.user_id === user.id) likedIds.add(like.post_id);
+  }
+  const repliesByPost = new Map<string, ReplyRow[]>();
+  for (const reply of replyRows) {
+    const list = repliesByPost.get(reply.post_id) ?? [];
+    list.push(reply);
+    repliesByPost.set(reply.post_id, list);
+  }
+  const replyAuthorIds = Array.from(new Set(replyRows.map((reply) => reply.author_id)));
+  const replyPeople =
+    replyAuthorIds.length > 0
+      ? await people(
+          ((await sb
+            .from("profiles")
+            .select("id,display_name,username,avatar_url")
+            .in("id", replyAuthorIds)).data ?? []) as ProfileRow[],
+        )
+      : new Map<string, HomeFeedPerson>();
+
+  return rows.map((row) => {
+    const replies = repliesByPost.get(row.id) ?? [];
+    return {
+      id: row.id,
+      body: row.body,
+      hashtags: row.hashtags ?? [],
+      media: (Array.isArray(row.media) ? row.media : [])
+        .map((path) => mediaSigned[path])
+        .filter((url): url is string => !!url)
+        .slice(0, 4),
+      createdAt: row.created_at,
+      likeCount: likeCounts.get(row.id) ?? 0,
+      likedByMe: likedIds.has(row.id),
+      savedByMe: savedIds.has(row.id),
+      replyCount: replies.length,
+      replies: replies.slice(0, HOME_REPLY_PREVIEW).map((reply) => ({
+        id: reply.id,
+        body: reply.body,
+        createdAt: reply.created_at,
+        author: replyPeople.get(reply.author_id) ?? fallbackPerson(reply.author_id),
+      })),
+    };
+  });
 }
 
 /** The composer avatar and name. */

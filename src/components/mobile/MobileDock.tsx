@@ -20,6 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { isProfileRoutePath } from "@/components/shell/shell-visibility";
 import { OctFrame } from "./octagon";
 
 export type MobileDockSlot = "home" | "create" | "inbox" | "messages";
@@ -91,6 +92,8 @@ export function MobileDock({
   const controlledMinimize = minimized !== undefined;
   const isMinimized = controlledMinimize ? minimized : internalMinimized;
   const routeActive = activeSlot !== undefined ? activeSlot : deriveActiveSlot(pathname);
+  const profileRoute = isProfileRoutePath(pathname);
+  const displayBadges = profileRoute ? undefined : badges;
 
   const barRef = useRef<HTMLDivElement>(null);
   const pillElRef = useRef<HTMLSpanElement>(null);
@@ -301,7 +304,7 @@ export function MobileDock({
       lastTop.current = top;
       const atBottom =
         window.innerHeight + top >= document.documentElement.scrollHeight - 4;
-      if (top <= TOP_ALWAYS_EXPANDED || atBottom) {
+      if (top <= TOP_ALWAYS_EXPANDED || (!profileRoute && atBottom)) {
         downAcc.current = 0;
         upAcc.current = 0;
         setInternalMinimized(false);
@@ -322,7 +325,7 @@ export function MobileDock({
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [controlledMinimize, expand]);
+  }, [controlledMinimize, expand, profileRoute]);
 
   const handleSection = (slot: SectionSlot) => {
     setBloom(false);
@@ -397,7 +400,12 @@ export function MobileDock({
         : House;
 
   return (
-    <div className="dsm-dock-fixed">
+    <div
+      className={`dsm-dock-fixed ${
+        profileRoute ? "dsm-dock-profile dsm-dock-quiet" : ""
+      }`}
+      data-hidden={profileRoute && isMinimized ? "true" : "false"}
+    >
       {bloom ? (
         <>
           <button
@@ -442,7 +450,7 @@ export function MobileDock({
         </>
       ) : null}
 
-      {!isMinimized ? (
+      {!isMinimized || profileRoute ? (
         <div className="pointer-events-auto w-full">
           <div
             ref={barRef}
@@ -486,8 +494,8 @@ export function MobileDock({
                   </OctFrame>
                 </span>
               </button>
-              {sectionItem("inbox", "Inbox", Bell, badges?.inbox ?? 0)}
-              {sectionItem("messages", "Messages", MessageCircle, badges?.messages ?? 0)}
+              {sectionItem("inbox", "Inbox", Bell, displayBadges?.inbox ?? 0)}
+              {sectionItem("messages", "Messages", MessageCircle, displayBadges?.messages ?? 0)}
             </div>
           </div>
         </div>

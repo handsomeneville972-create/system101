@@ -3,8 +3,10 @@ import { getProfile, getUser } from "@/lib/auth";
 import { interestLabel } from "@/lib/domain";
 import {
   signedAvatar,
-  signedBannerForUser,
+  signedBannerUrl,
+  userProfileMeta,
 } from "@/lib/data/profiles";
+import type { GenderDisplay } from "@/lib/gender";
 
 export type ViewerIdentity = {
   id: string;
@@ -19,6 +21,7 @@ export type ViewerIdentity = {
   goals: string;
   interest: string | null;
   category: string;
+  genderDisplay: GenderDisplay;
 };
 
 /**
@@ -29,10 +32,11 @@ export const viewerIdentity = cache(async (): Promise<ViewerIdentity | null> => 
   const user = await getUser();
   if (!user) return null;
   const profile = await getProfile();
-  const [avatarUrl, bannerUrl] = await Promise.all([
+  const [avatarUrl, meta] = await Promise.all([
     signedAvatar(profile?.avatar_url ?? null),
-    signedBannerForUser(user.id),
+    userProfileMeta(user.id),
   ]);
+  const bannerUrl = await signedBannerUrl(meta.bannerPath);
   const username = profile?.username ?? "";
   const name =
     profile?.display_name?.trim() ||
@@ -52,5 +56,6 @@ export const viewerIdentity = cache(async (): Promise<ViewerIdentity | null> => 
     goals: profile?.goals ?? "",
     interest: profile?.interest ?? null,
     category: interestLabel(profile?.interest) ?? "Builder",
+    genderDisplay: meta.genderDisplay,
   };
 });

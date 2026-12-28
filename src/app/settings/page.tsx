@@ -42,6 +42,7 @@ export default async function SettingsRoutePage() {
         bannerUrl: viewer.bannerUrl,
         bio: viewer.bio,
         category: viewer.category,
+        genderDisplay: viewer.genderDisplay,
       }}
     />
   );

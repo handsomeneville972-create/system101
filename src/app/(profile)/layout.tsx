@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/shell/AppShell";
 import { MarketingFooter } from "@/components/marketing/MarketingFooter";
 import { MarketingHeader } from "@/components/marketing/MarketingHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { getUser } from "@/lib/auth";
 
 /**
@@ -13,7 +14,14 @@ export default async function ProfileLayout({
   children: React.ReactNode;
 }) {
   const user = await getUser();
-  if (user) return <AppShell>{children}</AppShell>;
+  if (user) {
+    return (
+      <>
+        <AppShell>{children}</AppShell>
+        <MobileBottomNav />
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-black">
