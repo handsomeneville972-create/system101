@@ -2,32 +2,20 @@
 
 import type { ReactNode } from "react";
 import { useIsMobile } from "@/components/calls/use-is-mobile";
-import {
-  CreatePostDialog,
-  type CreatePostViewer,
-} from "@/components/navigation/CreatePostDialog";
 
 /**
- * Chooses the mobile app shell or the desktop three-column profile shell.
- * Both slots are passed from the server layout so the page content is never
- * rendered inside the wrong chrome on desktop.
+ * Chooses the mobile profile content or the desktop middle+right-rail shell.
+ * The persistent left sidebar lives in (app)/layout.
  */
 export function ProfileChrome({
   desktop,
   mobile,
-  createPostViewer,
 }: {
   desktop: ReactNode;
   mobile: ReactNode;
-  createPostViewer: CreatePostViewer;
 }) {
   const isMobile = useIsMobile();
-  return (
-    <>
-      {isMobile ? mobile : desktop}
-      <CreatePostDialog viewer={createPostViewer} />
-    </>
-  );
+  return <>{isMobile ? mobile : desktop}</>;
 }
 
 export default ProfileChrome;

@@ -248,6 +248,8 @@ export async function proxy(request: NextRequest) {
   request.headers.delete(INTERNAL_USER_ID);
   request.headers.delete(INTERNAL_USER_EMAIL);
   request.headers.delete(INTERNAL_AUTH_CHECKED);
+  request.headers.delete("x-ds-pathname");
+  request.headers.set("x-ds-pathname", path);
 
   // Anonymous traffic is the majority of public pages. Skip the Auth request
   // entirely when there is no session cookie to verify. Mark the request as

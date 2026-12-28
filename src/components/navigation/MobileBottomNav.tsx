@@ -47,6 +47,8 @@ export function MobileBottomNav({
   );
 
   if (pathname === "/home" || pathname?.startsWith("/home/")) return null;
+  // Settings uses its own header sheet/drawer on phones.
+  if (pathname === "/settings") return null;
   // Opened conversation pages do not render the bottom dock or drawer at all.
   if (isGroupChatPath(pathname)) return null;
   if (groupParam) return null;

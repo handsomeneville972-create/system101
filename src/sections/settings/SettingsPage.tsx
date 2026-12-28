@@ -8,8 +8,6 @@ import {
   AccountActionsInline,
   type AccountMenuAccount,
 } from "@/components/account/AccountMenu";
-import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
-import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { ProfileMediaInput, useProfileMedia } from "@/components/profile/profile-media";
 import { Sheet } from "@/components/ui/sheet";
 import type { AdCampaignRecord } from "@/lib/app-ads";
@@ -312,7 +310,7 @@ export default function SettingsPage({
     <div
       data-safe-area-inset-root
       onDragStart={(event) => event.preventDefault()}
-      className="settings-shell h-[100dvh] overflow-hidden bg-[var(--bg)] text-[var(--text)] md:pl-[248px]"
+      className="settings-shell h-[100dvh] w-full min-w-0 overflow-hidden bg-[var(--bg)] text-[var(--text)]"
       style={{
         boxSizing: "border-box",
         paddingTop: "env(safe-area-inset-top, 0px)",
@@ -328,21 +326,6 @@ export default function SettingsPage({
       />
 
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1460px] flex-col px-3 transition-[max-width] duration-300 sm:px-5 md:flex-row md:gap-4 lg:gap-6">
-        <DesktopSidebar
-          user={{
-            name: currentAccount.name,
-            handle:
-              currentAccount.handle ||
-              `@${(currentAccount.email?.split("@")[0] ?? "member").toLowerCase()}`,
-            avatarUrl: displayAvatar,
-          }}
-          userId={currentAccount.userId}
-          email={currentAccount.email}
-          accounts={accountOptions}
-          unreadMessages={badges?.messages ?? 0}
-          unreadNotifications={badges?.notifications ?? 0}
-        />
-
         <SettingsView
           mobileLogo={mobileLogo}
           activeSection={activeSection}
@@ -429,16 +412,6 @@ export default function SettingsPage({
         kind="banner"
         inputRef={bannerMedia.inputRef}
         onChange={bannerMedia.handleInput}
-      />
-      <CreatePostDialog
-        viewer={{
-          id: currentAccount.userId,
-          name: currentAccount.name,
-          handle:
-            currentAccount.handle ||
-            `@${(currentAccount.email?.split("@")[0] ?? "member").toLowerCase()}`,
-          avatarUrl: displayAvatar,
-        }}
       />
       {toastNode}
     </div>

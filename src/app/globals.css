@@ -13,10 +13,14 @@
 :root {
   --background: #000000;
   --foreground: #fafafa;
+  --ds-sidebar-w: 248px;
 }
 
 html {
   color-scheme: dark;
+  /* Reserve the scrollbar gutter on every route so short/long pages never
+     change the viewport width or shift the shell horizontally. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -24,6 +28,44 @@ body {
   color: #fafafa;
   font-family: var(--font-geist-sans), Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Persistent authenticated shell: the sidebar lives in (app)/layout.tsx and
+   stays pinned at an exact fixed width while the main column absorbs overflow. */
+.app-frame {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #000;
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #000;
+}
+
+.ds-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  width: var(--ds-sidebar-w);
+  min-width: var(--ds-sidebar-w);
+  max-width: var(--ds-sidebar-w);
+  flex: 0 0 var(--ds-sidebar-w);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  z-index: 50;
+}
+
+.sidebar-scroll {
+  scrollbar-gutter: stable;
 }
 
 .card {

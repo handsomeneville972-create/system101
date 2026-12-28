@@ -105,7 +105,8 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="Primary navigation"
-      className="fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-neutral-800 bg-black px-3 py-4 md:flex"
+      data-ds-sidebar="true"
+      className="ds-sidebar hidden shrink-0 flex-col overflow-hidden border-r border-neutral-800 bg-black px-3 py-4 md:flex"
     >
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <Link
@@ -129,6 +130,7 @@ export function DesktopSidebar({
         <nav
           aria-label="Primary"
           className="sidebar-scroll flex min-h-0 flex-col gap-1.5 overflow-x-hidden overflow-y-auto pr-0.5"
+          style={{ scrollbarGutter: "stable" }}
         >
           {PRIMARY_NAV.map((item) => {
             const active = activeFor(item.href);
