@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
   if (!url) return NextResponse.json({ error: "no db url" }, { status: 500 });
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { Client } = require("pg") as typeof import("pg");
+  const { Client } = require("pg");
   const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
   await client.connect();
   try {
