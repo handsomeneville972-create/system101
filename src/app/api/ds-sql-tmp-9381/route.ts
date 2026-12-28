@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 
-export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // Temporary internal SQL runner for applying the reviewed chat-rooms migration.
