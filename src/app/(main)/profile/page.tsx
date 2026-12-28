@@ -2,14 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
-import { listAccountMenuOptions } from "@/lib/account-switcher";
 import { homePostsByAuthor } from "@/lib/data/home-posts";
 import { appsByUploader } from "@/lib/data/apps";
 import { listEbooks } from "@/lib/data/ebooks";
 import { myGroups } from "@/lib/data/groups";
-import { networkPeople } from "@/lib/data/network";
-import { unreadMessageCount } from "@/lib/data/messages";
-import { unreadCount } from "@/lib/data/notifications";
 import { ProfileRoute } from "@/sections/profile/ProfileRoute";
 
 export const instant = false;
@@ -25,17 +21,12 @@ export default async function ProfileRoutePage() {
   const viewer = await viewerIdentity();
   if (!viewer) redirect("/auth/sign-in?next=/profile");
 
-  const [posts, apps, books, memberships, network, unreadMessages, unreadNotifications, accounts] =
-    await Promise.all([
-      homePostsByAuthor(user.id, 20),
-      appsByUploader(user.id, 12),
-      listEbooks("all", 12, user.id),
-      myGroups(),
-      networkPeople(),
-      unreadMessageCount(),
-      unreadCount(),
-      listAccountMenuOptions(user.id),
-    ]);
+  const [posts, apps, books, memberships] = await Promise.all([
+    homePostsByAuthor(user.id, 20),
+    appsByUploader(user.id, 12),
+    listEbooks("all", 12, user.id),
+    myGroups(),
+  ]);
 
   const groups = memberships
     .map((entry) => entry.group)
@@ -65,13 +56,6 @@ export default async function ProfileRoutePage() {
       apps={apps}
       books={books}
       groups={groups}
-      connections={network.connections}
-      suggestions={network.suggestions}
-      accounts={accounts}
-      initialBadges={{
-        messages: unreadMessages,
-        notifications: unreadNotifications,
-      }}
     />
   );
 }

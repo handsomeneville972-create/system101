@@ -9,6 +9,11 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { actionRateLimit } from "@/lib/action-limit";
 import { INTERESTS } from "@/lib/domain";
 import { checkUsername, usernameError } from "@/lib/username";
+import {
+  BANNER_SPEC,
+  bannerDimensionError,
+  readImageDimensions,
+} from "@/lib/image-dimensions";
 
 export type FormState = { error?: string; ok?: boolean };
 
@@ -266,8 +271,24 @@ export async function setBanner(formData: FormData): Promise<FormState> {
   if (!metaFile) return { error: "Banner was not uploaded." };
   const size = Number((metaFile.metadata as { size?: number } | null)?.size ?? 0);
   const mime = String((metaFile.metadata as { mimetype?: string } | null)?.mimetype ?? "");
-  if (size <= 0 || size > 5 * 1024 * 1024) return { error: "Banner must be under 5MB." };
+  if (size <= 0 || size > BANNER_SPEC.maxBytes) {
+    return { error: "Banner must be under 5MB." };
+  }
   if (!Object.values(EXT_MIME).includes(mime)) return { error: "Unexpected banner type." };
+  const downloaded = await admin.storage.from("avatars").download(path);
+  if (downloaded.error || !downloaded.data) {
+    return { error: "Could not verify the banner image. Try uploading it again." };
+  }
+  const dimensions = readImageDimensions(
+    new Uint8Array(await downloaded.data.arrayBuffer())
+  );
+  const dimensionError = dimensions
+    ? bannerDimensionError(dimensions.width, dimensions.height)
+    : "Could not read the banner image size. Upload a JPG, PNG or WebP banner.";
+  if (dimensionError) {
+    await admin.storage.from("avatars").remove([path]);
+    return { error: dimensionError };
+  }
 
   const previous = await admin.auth.admin.getUserById(user.id);
   const prevMeta = (previous.data.user?.user_metadata ?? {}) as Record<string, unknown>;

@@ -476,7 +476,21 @@ export function MessagesClient({
     setRightOpen(false);
   };
 
-  const markRead = () => {
+  const markRead = async (key: string) => {
+    const conversationId = realThreads[key]?.conversationId ?? null;
+    if (conversationId) {
+      try {
+        await markDirectConversationRead(conversationId);
+      } catch {
+        showToast("Could not mark this as read.");
+        return;
+      }
+    }
+    setRealThreads((previous) =>
+      previous[key]
+        ? { ...previous, [key]: { ...previous[key] } }
+        : previous
+    );
     showToast("Marked as read");
   };
 
@@ -763,9 +777,13 @@ export function MessagesClient({
           onQueryChange={setQuery}
           hiddenOnMobile={Boolean(activeView && mobileThread)}
           onSelect={selectKey}
-          onMarkRead={markRead}
+          onMarkRead={(key) => void markRead(key)}
           onToggleMute={toggleMute}
           onArchive={archiveConversation}
+          onOpenProfile={(key) => {
+            const view = allViews.find((entry) => entry.key === key);
+            if (view) openProfile(view);
+          }}
           candidates={candidates}
           startingPeerId={startingPeerId}
           onNewConversationPick={(peer) => void handleNewConversationPick(peer)}

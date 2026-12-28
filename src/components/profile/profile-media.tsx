@@ -11,8 +11,15 @@ import {
   setBanner,
 } from "@/lib/actions/profile";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  BANNER_SPEC,
+  bannerDimensionError,
+  readImageDimensions,
+} from "@/lib/image-dimensions";
 
 const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"];
+export const BANNER_UPLOAD_HINT =
+  "JPG, PNG or WebP \u00b7 max 5 MB \u00b7 wide landscape, at least 1000\u00d7300 (1600\u00d7560 recommended)";
 
 export function useProfileMedia(
   kind: "avatar" | "banner",
@@ -34,9 +41,25 @@ export function useProfileMedia(
       onToast("Profile picture must be under 2MB.");
       return;
     }
-    if (!isAvatar && file.size > 5 * 1024 * 1024) {
+    if (!isAvatar && file.size > BANNER_SPEC.maxBytes) {
       onToast("Banner must be under 5MB.");
       return;
+    }
+    if (!isAvatar) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const dimensions = readImageDimensions(bytes);
+        const sizeError = dimensions
+          ? bannerDimensionError(dimensions.width, dimensions.height)
+          : "Could not read the banner image size. Upload a JPG, PNG or WebP banner.";
+        if (sizeError) {
+          onToast(sizeError);
+          return;
+        }
+      } catch {
+        onToast("Could not read that banner image. Try another file.");
+        return;
+      }
     }
     setBusy(true);
     try {

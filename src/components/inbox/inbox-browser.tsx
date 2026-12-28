@@ -9,6 +9,7 @@ import {
   decideJoinRequest,
   markAllInboxRead,
   markInboxRead,
+  markInboxUnread,
   undoJoinDecision,
 } from "@/lib/actions/inbox";
 import { safeNotificationHref } from "@/lib/notifications";
@@ -120,6 +121,35 @@ export function InboxBrowser({
       router.refresh();
     }
     router.push(safeNotificationHref(item.href));
+  }
+
+  async function handleToggleRead(item: InboxItem) {
+    const wasUnread = isUnread(item);
+    const nextReadAt = wasUnread ? new Date().toISOString() : null;
+    setList((prev) =>
+      prev.map((row) =>
+        row.id === item.id ? { ...row, read_at: nextReadAt } : row
+      )
+    );
+    const result = wasUnread
+      ? await markInboxRead(item.id)
+      : await markInboxUnread(item.id);
+    if (!result.ok) {
+      setList((prev) =>
+        prev.map((row) =>
+          row.id === item.id ? { ...row, read_at: item.read_at } : row
+        )
+      );
+      showToast(
+        result.error ??
+          (wasUnread
+            ? "Could not mark this as read."
+            : "Could not mark this as unread.")
+      );
+      return;
+    }
+    showToast(wasUnread ? "Marked as read" : "Marked as unread");
+    router.refresh();
   }
 
   async function handleMarkAll() {
@@ -248,7 +278,7 @@ export function InboxBrowser({
           </div>
         </div>
 
-        <h1 className="ib-page-title">Inbox</h1>
+        <h1 className="ib-page-title">Notifications</h1>
         <p className="ib-status" aria-live="polite">
           {statusLine}
         </p>
@@ -411,7 +441,8 @@ export function InboxBrowser({
                         }))
                       }
                       onOpen={handleOpen}
-                      onMore={openMobile}
+                      onToggleRead={handleToggleRead}
+                      onMarkAllRead={() => void handleMarkAll()}
                       onDecide={handleDecide}
                     />
                   ))}

@@ -1,7 +1,19 @@
 "use client";
 
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, ChevronDown, MoreHorizontal, Star } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  ChevronDown,
+  ExternalLink,
+  Mail,
+  MailOpen,
+  MoreHorizontal,
+  Star,
+  X,
+} from "lucide-react";
+import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { MessagesMenuItem } from "@/components/messages/messages-ui";
 import { bodyParts, inboxTime, isUnread, type InboxEntry, type InboxItem } from "@/lib/inbox";
 import { InboxAvatar } from "./inbox-avatar";
 
@@ -14,7 +26,8 @@ type Props = {
   updatesOpen: boolean;
   onToggleUpdates: () => void;
   onOpen: (item: InboxItem) => void;
-  onMore: () => void;
+  onToggleRead: (item: InboxItem) => void;
+  onMarkAllRead: () => void;
   onDecide: (item: InboxItem, decision: Decision) => void;
 };
 
@@ -43,11 +56,13 @@ export function InboxCard({
   updatesOpen,
   onToggleUpdates,
   onOpen,
-  onMore,
+  onToggleRead,
+  onMarkAllRead,
   onDecide,
 }: Props) {
   const { item, collapsed } = entry;
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const unread = isUnread(item);
 
   const request = item.joinRequest;
@@ -93,17 +108,86 @@ export function InboxCard({
             <time className="ib-time" dateTime={item.created_at}>
               {inboxTime(item.created_at, now)}
             </time>
-            <button
-              type="button"
-              className="ib-more"
-              aria-label={`More options for ${title}`}
-              onClick={(event) => {
-                stop(event);
-                onMore();
-              }}
-            >
-              <MoreHorizontal className="h-5 w-5" strokeWidth={2} aria-hidden />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                className="ib-more"
+                aria-label={`More options for ${title}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={(event) => {
+                  stop(event);
+                  setMenuOpen((open) => !open);
+                }}
+              >
+                <MoreHorizontal className="h-5 w-5" strokeWidth={2} aria-hidden />
+              </button>
+              {menuOpen ? (
+                <AnchoredMenu
+                  label={`Notification actions for ${title}`}
+                  className="right-0 top-[calc(100%+4px)] w-56"
+                  onClose={() => setMenuOpen(false)}
+                >
+                  <div
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <MessagesMenuItem
+                      label="Open notification"
+                      icon={<ExternalLink size={16} aria-hidden />}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onOpen(item);
+                      }}
+                    />
+                    <MessagesMenuItem
+                      label={unread ? "Mark as read" : "Mark as unread"}
+                      icon={
+                        unread ? (
+                          <MailOpen size={16} aria-hidden />
+                        ) : (
+                          <Mail size={16} aria-hidden />
+                        )
+                      }
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onToggleRead(item);
+                      }}
+                    />
+                    {showControls ? (
+                      <>
+                        <MessagesMenuItem
+                          label="Approve request"
+                          icon={<Check size={16} aria-hidden />}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onDecide(item, "approve");
+                          }}
+                        />
+                        <MessagesMenuItem
+                          label="Decline request"
+                          icon={<X size={16} aria-hidden />}
+                          danger
+                          onClick={() => {
+                            setMenuOpen(false);
+                            onDecide(item, "decline");
+                          }}
+                        />
+                      </>
+                    ) : null}
+                    <div className="mx-2 my-1.5 border-t border-[var(--line)]" />
+                    <MessagesMenuItem
+                      label="Mark all as read"
+                      icon={<CheckCheck size={16} aria-hidden />}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onMarkAllRead();
+                      }}
+                    />
+                  </div>
+                </AnchoredMenu>
+              ) : null}
+            </div>
           </div>
 
           {item.body && (

@@ -49,6 +49,23 @@ export async function markInboxRead(id: string): Promise<InboxActionResult> {
   return { ok: true };
 }
 
+export async function markInboxUnread(id: string): Promise<InboxActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+  if (!id) return { ok: false, error: "Missing notification." };
+
+  const sb = await supabaseServer();
+  const { error } = await sb
+    .from("notifications")
+    .update({ read_at: null })
+    .eq("id", id)
+    .eq("recipient_id", user.id);
+
+  if (error) return { ok: false, error: "Could not mark this as unread." };
+  revalidateInbox();
+  return { ok: true };
+}
+
 export async function markAllInboxRead(): Promise<InboxActionResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in first." };

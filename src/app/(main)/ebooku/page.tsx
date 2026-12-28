@@ -167,12 +167,15 @@ async function LibraryContent({
     active: boolean,
     href: string,
     count?: number,
+    duplicate = false,
   ) => (
     <Link
       key={label}
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
+      aria-hidden={duplicate || undefined}
+      tabIndex={duplicate ? -1 : undefined}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
         active
           ? "bg-white text-zinc-950"
           : "bg-[var(--surface-3)] text-zinc-300 hover:text-white"
@@ -184,6 +187,66 @@ async function LibraryContent({
         <span className={active ? "text-zinc-600" : "text-zinc-500"}>{count}</span>
       ) : null}
     </Link>
+  );
+
+  const renderFilterChips = (duplicate = false) => (
+    <>
+      {filterChip(
+        "All",
+        <Library size={13} aria-hidden />,
+        !activePrice && !activeView && !activeTag,
+        hrefFor({ price: null, tag: null, view: null }),
+        allBooks.length,
+        duplicate,
+      )}
+      {filterChip(
+        "Free",
+        <Tag size={13} aria-hidden />,
+        activePrice === "free",
+        hrefFor({ price: activePrice === "free" ? null : "free" }),
+        allBooks.filter((b) => b.price_cents === 0).length,
+        duplicate,
+      )}
+      {filterChip(
+        "Paid",
+        <CreditCard size={13} aria-hidden />,
+        activePrice === "paid",
+        hrefFor({ price: activePrice === "paid" ? null : "paid" }),
+        allBooks.filter((b) => b.price_cents > 0).length,
+        duplicate,
+      )}
+      {filterChip(
+        "Top rated",
+        <Star size={13} aria-hidden />,
+        activeView === "top",
+        hrefFor({ view: activeView === "top" ? null : "top" }),
+        undefined,
+        duplicate,
+      )}
+      {filterChip(
+        "New",
+        <Clock size={13} aria-hidden />,
+        activeView === "new",
+        hrefFor({ view: activeView === "new" ? null : "new" }),
+        undefined,
+        duplicate,
+      )}
+      {tags.slice(0, 8).map((entry) =>
+        filterChip(
+          `#${entry.tag}`,
+          <Hash size={12} aria-hidden />,
+          activeTag.toLowerCase() === entry.tag.toLowerCase(),
+          hrefFor({
+            tag:
+              activeTag.toLowerCase() === entry.tag.toLowerCase()
+                ? null
+                : entry.tag,
+          }),
+          entry.count,
+          duplicate,
+        ),
+      )}
+    </>
   );
 
   const filterSummary = [
@@ -275,59 +338,25 @@ async function LibraryContent({
         </div>
       </section>
 
-      {/* Sliding/scrollable filter rail */}
+      {/* Moving filter rail: right-to-left marquee, pauses on hover/focus. */}
       <div
-        className="no-scrollbar -mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4"
+        className="filter-marquee no-scrollbar -mx-3 mt-3 px-3 pb-1 sm:-mx-4 sm:px-4"
         role="group"
         aria-label="Book filters"
       >
-        {filterChip(
-          "All",
-          <Library size={13} aria-hidden />,
-          !activePrice && !activeView && !activeTag,
-          hrefFor({ price: null, tag: null, view: null }),
-          allBooks.length,
-        )}
-        {filterChip(
-          "Free",
-          <Tag size={13} aria-hidden />,
-          activePrice === "free",
-          hrefFor({ price: activePrice === "free" ? null : "free" }),
-          allBooks.filter((b) => b.price_cents === 0).length,
-        )}
-        {filterChip(
-          "Paid",
-          <CreditCard size={13} aria-hidden />,
-          activePrice === "paid",
-          hrefFor({ price: activePrice === "paid" ? null : "paid" }),
-          allBooks.filter((b) => b.price_cents > 0).length,
-        )}
-        {filterChip(
-          "Top rated",
-          <Star size={13} aria-hidden />,
-          activeView === "top",
-          hrefFor({ view: activeView === "top" ? null : "top" }),
-        )}
-        {filterChip(
-          "New",
-          <Clock size={13} aria-hidden />,
-          activeView === "new",
-          hrefFor({ view: activeView === "new" ? null : "new" }),
-        )}
-        {tags.slice(0, 8).map((entry) =>
-          filterChip(
-            `#${entry.tag}`,
-            <Hash size={12} aria-hidden />,
-            activeTag.toLowerCase() === entry.tag.toLowerCase(),
-            hrefFor({
-              tag:
-                activeTag.toLowerCase() === entry.tag.toLowerCase()
-                  ? null
-                  : entry.tag,
-            }),
-            entry.count,
-          ),
-        )}
+        <div className="filter-marquee-track">
+          {[0, 1].map((copy) => (
+            <div
+              key={copy}
+              aria-hidden={copy === 1 || undefined}
+              className={`flex shrink-0 gap-2 pr-2 ${
+                copy === 1 ? "filter-marquee-duplicate" : ""
+              }`}
+            >
+              {renderFilterChips(copy === 1)}
+            </div>
+          ))}
+        </div>
       </div>
 
       {hasFilter ? (

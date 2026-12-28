@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  UserRound,
   VolumeX,
   X,
 } from "lucide-react";
@@ -33,6 +34,7 @@ export function ConversationList({
   onMarkRead,
   onToggleMute,
   onArchive,
+  onOpenProfile,
   candidates,
   startingPeerId,
   onNewConversationPick,
@@ -46,6 +48,7 @@ export function ConversationList({
   onMarkRead: (key: string) => void;
   onToggleMute: (key: string) => void;
   onArchive: (key: string) => void;
+  onOpenProfile?: (key: string) => void;
   candidates: DirectPeer[];
   startingPeerId: string | null;
   onNewConversationPick: (peer: DirectPeer) => void;
@@ -300,6 +303,16 @@ export function ConversationList({
                               onArchive(entry.key);
                             }}
                           />
+                          {entry.realProfileHref && onOpenProfile ? (
+                            <MessagesMenuItem
+                              label="View profile"
+                              icon={<UserRound size={16} aria-hidden="true" />}
+                              onClick={() => {
+                                setOpenRowMenu(null);
+                                onOpenProfile(entry.key);
+                              }}
+                            />
+                          ) : null}
                         </AnchoredMenu>
                       ) : null}
                     </div>

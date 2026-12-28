@@ -2,9 +2,22 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Plus, Search, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Copy,
+  Info,
+  LogOut,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Users,
+} from "lucide-react";
 import { interestLabel } from "@/lib/domain";
+import { leaveGroup } from "@/lib/actions/groups";
 import { OctIcon } from "@/components/shell/oct-icon";
+import { AnchoredMenu } from "@/components/ui/anchored-menu";
+import { MessagesMenuItem } from "@/components/messages/messages-ui";
 
 export type GroupListRow = {
   id: string;
@@ -25,7 +38,11 @@ export function GroupsList({
   selectedSlug: string | null;
   className?: string;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return groups;
@@ -36,6 +53,50 @@ export function GroupsList({
         .includes(needle),
     );
   }, [groups, query]);
+
+  const showNotice = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(null), 2200);
+  };
+
+  const copyLink = async (group: GroupListRow) => {
+    const url = `${window.location.origin}/groups?group=${encodeURIComponent(group.slug)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showNotice("Group link copied");
+    } catch {
+      showNotice("Could not copy link");
+    }
+  };
+
+  const handleLeave = async (group: GroupListRow) => {
+    if (!group.role || group.role === "leader" || busyId) return;
+    if (!window.confirm(`Leave ${group.name}?`)) return;
+    setBusyId(group.id);
+    try {
+      const formData = new FormData();
+      formData.set("group_id", group.id);
+      const result = await leaveGroup({}, formData);
+      if (result?.error) {
+        showNotice(result.error);
+        return;
+      }
+      showNotice(`Left ${group.name}`);
+      router.refresh();
+    } catch (error) {
+      // Server action redirects on success; rethrow the redirect control flow.
+      const digest =
+        error && typeof error === "object" && "digest" in error
+          ? String((error as { digest?: unknown }).digest ?? "")
+          : "";
+      if (/NEXT_REDIRECT/.test(digest) || (error instanceof Error && /NEXT_REDIRECT/.test(error.message))) {
+        throw error;
+      }
+      showNotice("Could not leave this group.");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <aside
@@ -97,48 +158,120 @@ export function GroupsList({
             {filtered.map((group) => {
               const active = group.slug === selectedSlug;
               const interest = interestLabel(group.interest) ?? group.interest;
+              const menuOpen = openMenu === group.id;
               return (
-                <li key={group.id}>
-                  <Link
-                    href={`/groups?group=${encodeURIComponent(group.slug)}`}
-                    scroll={false}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-[18px] border p-2.5 transition ${
+                <li key={group.id} className="relative">
+                  <div
+                    className={`flex items-center gap-2 rounded-[18px] border p-1.5 pr-2.5 transition ${
                       active
                         ? "border-white/35 bg-[var(--surface-3)] shadow-[0_8px_24px_rgba(0,0,0,.35)]"
                         : "border-transparent bg-[var(--surface-2)] hover:border-[var(--line)] hover:bg-[#141416]"
                     }`}
                   >
-                    <OctIcon size={42}>
-                      <Users size={19} aria-hidden />
-                    </OctIcon>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <p className="min-w-0 flex-1 truncate text-[14px] font-bold text-white">
-                          {group.name}
+                    <Link
+                      href={`/groups?group=${encodeURIComponent(group.slug)}`}
+                      scroll={false}
+                      aria-current={active ? "page" : undefined}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                    >
+                      <OctIcon size={42}>
+                        <Users size={19} aria-hidden />
+                      </OctIcon>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="min-w-0 flex-1 truncate text-[14px] font-bold text-white">
+                            {group.name}
+                          </p>
+                          {group.role ? (
+                            <span className="shrink-0 rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-zinc-400">
+                              {group.role === "leader" ? "Admin" : "Member"}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 truncate text-[12px] text-zinc-400">
+                          {interest}
                         </p>
-                        {group.role ? (
-                          <span className="shrink-0 rounded-full bg-black/40 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-zinc-400">
-                            {group.role === "leader" ? "Admin" : "Member"}
-                          </span>
-                        ) : null}
+                        <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                          {group.memberCount} member{group.memberCount === 1 ? "" : "s"}
+                          {group.active ? "" : " \u00b7 forming"}
+                        </p>
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-zinc-400">
-                        {interest}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-zinc-500">
-                        {group.memberCount} member{group.memberCount === 1 ? "" : "s"}
-                        {group.active ? "" : " · forming"}
-                      </p>
-                    </div>
-                    <MoreHorizontal size={16} className="shrink-0 text-zinc-500" aria-hidden />
-                  </Link>
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`Group actions for ${group.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      onClick={() =>
+                        setOpenMenu((current) =>
+                          current === group.id ? null : group.id,
+                        )
+                      }
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                    >
+                      <MoreHorizontal size={16} aria-hidden />
+                    </button>
+                    {menuOpen ? (
+                      <AnchoredMenu
+                        label={`${group.name} actions`}
+                        className="right-0 top-[calc(100%+4px)] w-56"
+                        onClose={() => setOpenMenu(null)}
+                      >
+                        <MessagesMenuItem
+                          label="Open group chat"
+                          icon={<MessageCircle size={16} aria-hidden />}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            router.push(`/groups?group=${encodeURIComponent(group.slug)}`);
+                          }}
+                        />
+                        <MessagesMenuItem
+                          label="View group page"
+                          icon={<Info size={16} aria-hidden />}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            router.push(`/groups/${encodeURIComponent(group.slug)}`);
+                          }}
+                        />
+                        <MessagesMenuItem
+                          label="Copy group link"
+                          icon={<Copy size={16} aria-hidden />}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            void copyLink(group);
+                          }}
+                        />
+                        {group.role && group.role !== "leader" ? (
+                          <>
+                            <div className="mx-2 my-1.5 border-t border-[var(--line)]" />
+                            <MessagesMenuItem
+                              label={busyId === group.id ? "Leaving\u2026" : "Leave group"}
+                              icon={<LogOut size={16} aria-hidden />}
+                              danger
+                              onClick={() => {
+                                setOpenMenu(null);
+                                void handleLeave(group);
+                              }}
+                            />
+                          </>
+                        ) : null}
+                      </AnchoredMenu>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+      {notice ? (
+        <p
+          role="status"
+          className="mx-3 mb-3 rounded-full border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-center text-[12px] font-semibold text-zinc-200"
+        >
+          {notice}
+        </p>
+      ) : null}
     </aside>
   );
 }
