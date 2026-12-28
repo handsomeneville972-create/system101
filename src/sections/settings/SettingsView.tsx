@@ -13,7 +13,6 @@ import {
 import { deleteAccount } from "@/lib/actions/account";
 import { Honeycomb } from "@/components/ui/honeycomb";
 import { OctIcon } from "@/components/shell/oct-icon";
-import { useIsMobile } from "@/components/calls/use-is-mobile";
 import { GenderPicker } from "@/components/profile/GenderPicker";
 import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import {
@@ -68,7 +67,6 @@ export function SettingsView({
   onSessionsChange: (next: string[]) => void;
 }) {
   const active = activeCategory;
-  const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
   const [newInterest, setNewInterest] = useState("");
   const [confirmDanger, setConfirmDanger] = useState<
@@ -749,8 +747,8 @@ export function SettingsView({
                       <h2 className="border-b border-[var(--line)] py-3.5 text-[17px] font-bold tracking-tight">
                         {category.name}
                       </h2>
-                      {isMobile && category.name === "Profile" ? (
-                        <div className="border-b border-[var(--line)] py-3.5">
+                      {category.name === "Profile" ? (
+                        <div className="dp-settings-gender dp-gender-scope border-b border-[var(--line)] py-3.5">
                           <p className="text-[15px] font-semibold leading-snug text-white">
                             Gender
                           </p>

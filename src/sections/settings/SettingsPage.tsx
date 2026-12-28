@@ -527,6 +527,8 @@ export default function SettingsPage({
           onClose={() => setSheet(null)}
           onChangeAvatar={avatarMedia.openPicker}
           onChangeBanner={bannerMedia.openPicker}
+          genderDisplay={parseGenderDisplay(settings.genderDisplay)}
+          onGenderChange={(value) => void saveGender(value)}
           onSave={async (patch) => {
             const result = await updateOwnProfile({
               displayName: String(patch.displayName ?? settings.displayName ?? ""),

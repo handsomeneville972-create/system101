@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Camera, ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { OctIcon } from "@/components/shell/oct-icon";
+import { GenderPicker } from "@/components/profile/GenderPicker";
+import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import {
   PROFILE_CATEGORIES,
   type LegalKind,
@@ -92,12 +94,16 @@ export function EditProfileSheet({
   onSave,
   onChangeAvatar,
   onChangeBanner,
+  genderDisplay,
+  onGenderChange,
 }: {
   settings: Settings;
   onClose: () => void;
   onSave: (patch: Record<string, SettingValue>) => Promise<string | null | void> | string | null | void;
   onChangeAvatar?: () => void;
   onChangeBanner?: () => void;
+  genderDisplay?: GenderDisplay;
+  onGenderChange?: (value: GenderDisplay) => void;
 }) {
   const [name, setName] = useState(String(settings.displayName ?? ""));
   const [handle, setHandle] = useState(String(settings.username ?? ""));
@@ -234,6 +240,23 @@ export function EditProfileSheet({
             className={`${field} resize-none`}
           />
         </label>
+
+        {onGenderChange ? (
+          <section
+            className="dp-settings-gender dp-gender-scope hidden border-t border-[var(--line)] pt-4 md:block"
+            aria-label="Gender"
+          >
+            <p className="text-[15px] font-bold text-white">Gender</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
+              Shown as an icon next to Network on your profile. Choose Prefer
+              not to say to show a circle instead.
+            </p>
+            <GenderPicker
+              value={parseGenderDisplay(genderDisplay)}
+              onChange={onGenderChange}
+            />
+          </section>
+        ) : null}
 
         {saveError ? (
           <p className="text-[13px] font-semibold text-red-300" role="alert">
