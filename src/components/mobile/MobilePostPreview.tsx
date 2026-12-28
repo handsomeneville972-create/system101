@@ -198,7 +198,7 @@ export function MobilePostPreview({
           <div className="px-4">
             <MobilePostMedia
               media={post.media}
-              className="mt-3 aspect-video w-full"
+              className="mt-3 w-full"
               surface="preview"
               shared={sharedVideo}
               onExpand={onExpandMedia}

@@ -21,13 +21,12 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  UserRound,
   UsersRound,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { MESSAGES_LOGO } from "@/lib/messages-reference";
-import { OctIcon } from "@/components/shell/oct-icon";
-import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
 import {
   AccountMenuButton,
   type AccountMenuAccount,
@@ -66,17 +65,17 @@ function matchesPath(pathname: string, href: string) {
 function rowClass(active: boolean, collapsed: boolean, compact = false) {
   const collapsedHeight = compact ? "md:h-[42px]" : "md:h-[48px]";
   return cn(
-    "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+    "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-4 rounded-full px-2.5 text-left text-[15px] tracking-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
     active
-      ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
-      : "text-zinc-200 hover:bg-[var(--surface-3)]",
+      ? "font-bold text-white"
+      : "font-normal text-zinc-200 hover:bg-white/[0.05] hover:text-white",
     collapsed &&
       cn(
         "rail-tile md:mx-0 md:w-full md:justify-center md:gap-0 md:rounded-none md:px-0",
         collapsedHeight
       ),
     collapsed && !active && "md:text-zinc-200 md:hover:text-white",
-    collapsed && active && "md:bg-transparent md:text-[var(--accent)] md:shadow-none"
+    collapsed && active && "md:bg-transparent md:text-white md:shadow-none"
   );
 }
 
@@ -88,7 +87,6 @@ function RowBody({
   expandedIcon,
   collapsedIcon,
   badge = 0,
-  compact = false,
 }: {
   label: string;
   active: boolean;
@@ -97,61 +95,29 @@ function RowBody({
   expandedIcon?: ReactNode;
   collapsedIcon?: ReactNode;
   badge?: number;
-  compact?: boolean;
 }) {
   return (
     <>
-      {collapsed && active ? (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-1/2 z-10 hidden h-9 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)] md:block"
-        />
-      ) : null}
-      <span className={cn(collapsed && "md:hidden")}>
-        {expandedIcon ?? (
-          <OctIcon size={34} light={active}>
-            {icon}
-          </OctIcon>
-        )}
+      <span className={cn("shrink-0", collapsed && "md:hidden")}>
+        {expandedIcon ?? icon}
       </span>
       {collapsed ? (
-        <span
-          className={cn(
-            "hidden md:inline-flex",
-            !collapsedIcon && "[&_svg]:!h-[26px] [&_svg]:!w-[26px]",
-            !collapsedIcon && compact && "[&_svg]:!h-[19px] [&_svg]:!w-[19px]"
-          )}
-        >
-          {collapsedIcon ?? (
-            <OctIcon size={compact ? 34 : 46} accent={active}>
-              {icon}
-            </OctIcon>
-          )}
+        <span className="hidden shrink-0 md:inline-flex">
+          {collapsedIcon ?? icon}
         </span>
       ) : null}
       <span className={cn("truncate whitespace-nowrap", collapsed && "md:hidden")}>
         {label}
       </span>
       {badge > 0 ? (
-        active ? (
-          <span
-            className={cn(
-              "ml-auto text-[12px] font-bold leading-none text-zinc-900",
-              collapsed && "md:hidden"
-            )}
-          >
-            {badge > 99 ? "99+" : badge}
-          </span>
-        ) : (
-          <span
-            className={cn(
-              "ml-auto min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] font-bold leading-5 text-black",
-              collapsed && "md:hidden"
-            )}
-          >
-            {badge > 99 ? "99+" : badge}
-          </span>
-        )
+        <span
+          className={cn(
+            "ml-auto min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] font-bold leading-5 text-black",
+            collapsed && "md:hidden"
+          )}
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
       ) : null}
       {badge > 0 && !active && collapsed ? (
         <span className="absolute right-1.5 top-1.5 hidden h-1.5 w-1.5 rounded-full bg-white md:block" />
@@ -239,7 +205,6 @@ function SidebarLinkRow({
           expandedIcon={expandedIcon}
           collapsedIcon={collapsedIcon}
           badge={badge}
-          compact={compact}
         />
       </Link>
       {coords ? (
@@ -265,7 +230,8 @@ function SidebarAccountRow({
         accounts={accounts}
         className={rowClass(false, collapsed, true)}
         iconOnly={collapsed}
-        iconSize={collapsed ? 34 : 34}
+        iconSize={26}
+        glyphSize={26}
       />
     </div>
   );
@@ -321,10 +287,23 @@ export function AppSidebar({
     if (!isDesktop) closeMobile();
   };
 
-  const iconClass = "h-[19px] w-[19px]";
-  const navIcon = (Icon: typeof House) => (
-    <Icon className={iconClass} strokeWidth={1.8} aria-hidden />
+  const navIcon = (Icon: typeof House, active: boolean) => (
+    <Icon
+      size={26}
+      strokeWidth={1.75}
+      fill={active ? "currentColor" : "none"}
+      className="shrink-0"
+      aria-hidden
+    />
   );
+  const homeActive = matchesPath(pathname, "/home");
+  const guildsActive = matchesPath(pathname, "/findem");
+  const signalsActive = matchesPath(pathname, "/suggy");
+  const groupActive = matchesPath(pathname, "/groups");
+  const messagesActive = matchesPath(pathname, "/messages");
+  const inboxActive = matchesPath(pathname, "/notifications");
+  const shelfActive = matchesPath(pathname, "/ebooku");
+  const appsActive = matchesPath(pathname, "/apps");
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!mobileOpen || event.key !== "Tab") return;
@@ -376,13 +355,6 @@ export function AppSidebar({
           mobileOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full"
         )}
       >
-        <div
-          aria-hidden="true"
-          className="honeycomb-wrap pointer-events-none absolute inset-x-0 bottom-0 h-[330px] overflow-hidden"
-        >
-          <Honeycomb cell={34} className="inset-0 h-full w-full opacity-90" />
-        </div>
-
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
           <div
             className={cn(
@@ -481,10 +453,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/home"
                     label="Home"
-                    active={matchesPath(pathname, "/home")}
+                    active={homeActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(House)}
+                    icon={navIcon(House, homeActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -495,21 +467,7 @@ export function AppSidebar({
                     active={profileActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={null}
-                    expandedIcon={
-                      <OctAvatar
-                        src={avatarUrl ?? undefined}
-                        name={userName || "Profile"}
-                        size={34}
-                      />
-                    }
-                    collapsedIcon={
-                      <OctAvatar
-                        src={avatarUrl ?? undefined}
-                        name={userName || "Profile"}
-                        size={46}
-                      />
-                    }
+                    icon={navIcon(UserRound, profileActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -517,10 +475,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/findem"
                     label="Guilds"
-                    active={matchesPath(pathname, "/findem")}
+                    active={guildsActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(Compass)}
+                    icon={navIcon(Compass, guildsActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -528,10 +486,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/suggy"
                     label="Signals"
-                    active={matchesPath(pathname, "/suggy")}
+                    active={signalsActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(Lightbulb)}
+                    icon={navIcon(Lightbulb, signalsActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -539,10 +497,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/groups"
                     label="Group Chat"
-                    active={matchesPath(pathname, "/groups")}
+                    active={groupActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(UsersRound)}
+                    icon={navIcon(UsersRound, groupActive)}
                     badge={groupBadge}
                     onNavigate={closeMobile}
                   />
@@ -551,10 +509,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/messages"
                     label="Messages"
-                    active={matchesPath(pathname, "/messages")}
+                    active={messagesActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(MessageSquare)}
+                    icon={navIcon(MessageSquare, messagesActive)}
                     badge={liveMessages}
                     onNavigate={closeMobile}
                   />
@@ -563,10 +521,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/notifications"
                     label="Inbox"
-                    active={matchesPath(pathname, "/notifications")}
+                    active={inboxActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(Bell)}
+                    icon={navIcon(Bell, inboxActive)}
                     badge={liveNotifications}
                     onNavigate={closeMobile}
                   />
@@ -575,10 +533,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/ebooku"
                     label="Shelf"
-                    active={matchesPath(pathname, "/ebooku")}
+                    active={shelfActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(BookOpen)}
+                    icon={navIcon(BookOpen, shelfActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -586,10 +544,10 @@ export function AppSidebar({
                   <SidebarLinkRow
                     href="/apps"
                     label="Apps"
-                    active={matchesPath(pathname, "/apps")}
+                    active={appsActive}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
-                    icon={navIcon(LayoutGrid)}
+                    icon={navIcon(LayoutGrid, appsActive)}
                     onNavigate={closeMobile}
                   />
                 </li>
@@ -612,7 +570,7 @@ export function AppSidebar({
                   collapsed={collapsed}
                   showTooltip={showTooltip}
                   compact
-                  icon={navIcon(Settings)}
+                  icon={navIcon(Settings, settingsActive)}
                   onNavigate={closeMobile}
                 />
               </li>
@@ -651,7 +609,7 @@ export function AppSidebar({
                     collapsed={collapsed}
                     showTooltip={showTooltip}
                     compact
-                    icon={navIcon(LogOut)}
+                    icon={navIcon(LogOut, false)}
                     onNavigate={closeMobile}
                   />
                 )}

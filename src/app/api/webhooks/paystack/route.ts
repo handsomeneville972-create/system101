@@ -6,11 +6,20 @@ import { TAGS } from "@/lib/cache";
 import { RATE_LIMITS, rateLimit, requestIp } from "@/lib/rate-limit";
 import { parseJson, readBody, tooManyRequests } from "@/lib/http";
 import { logSlow } from "@/lib/monitoring";
+import { campaignEndsAt, type AdBilling } from "@/lib/app-ads";
+import { completeCardSetup } from "@/lib/payments";
 
 type ChargeData = {
+  id?: number;
   reference?: string;
   amount?: number;
   currency?: string;
+  status?: string;
+  channel?: string;
+  receipt_number?: string | null;
+  paid_at?: string | null;
+  gateway_response?: string | null;
+  message?: string | null;
   customer?: { email?: string };
   metadata?: Record<string, unknown>;
   transaction?: { reference?: string };
@@ -67,7 +76,7 @@ export async function POST(req: Request) {
 
       const { data: payment, error: payError } = await admin
         .from("payments")
-        .select("id,amount_cents,currency,status")
+        .select("id,amount_cents,currency,status,kind,buyer_id")
         .eq("reference", reference)
         .maybeSingle();
       if (payError) {
@@ -102,11 +111,18 @@ export async function POST(req: Request) {
         break;
       }
 
+      const paidAt = d.paid_at ?? new Date().toISOString();
       if (payment.status === "pending") {
         // Atomic compare-and-set: concurrent duplicate webhooks cannot both win.
         const { data: updated, error } = await admin
           .from("payments")
-          .update({ status: "success" })
+          .update({
+            status: "success",
+            channel: d.channel ?? null,
+            receipt_number: d.receipt_number ?? null,
+            paid_at: paidAt,
+            failure_reason: null,
+          })
           .eq("id", payment.id)
           .eq("status", "pending")
           .select("id")
@@ -121,8 +137,15 @@ export async function POST(req: Request) {
         if (!updated) break;
       }
 
-      const meta = d.metadata ?? {};
-      const paymentKind = String(meta.kind ?? "");
+      const meta =
+        d.metadata && typeof d.metadata === "object" ? d.metadata : {};
+      const paymentKind = String(meta.kind ?? payment.kind ?? "");
+
+      if (paymentKind === "card_setup") {
+        // Ensure the reusable card is stored even when the shopper never
+        // returns to the callback route.
+        await completeCardSetup(reference).catch(() => {});
+      }
       if (paymentKind === "app_listing") {
         const appId = String(meta.app_id ?? "");
         if (appId) {
@@ -160,9 +183,10 @@ export async function POST(req: Request) {
             .maybeSingle();
           if (campaign && campaign.status !== "active") {
             const start = new Date();
-            const end = new Date(start);
-            if (campaign.billing === "yearly") end.setFullYear(end.getFullYear() + 1);
-            else end.setMonth(end.getMonth() + 1);
+            const end = campaignEndsAt(
+              campaign.billing === "yearly" ? "yearly" : "monthly",
+              start
+            );
             const { error: campaignError } = await admin
               .from("app_ad_campaigns")
               .update({
@@ -180,6 +204,49 @@ export async function POST(req: Request) {
               );
             }
             revalidatePath("/apps");
+            revalidatePath("/settings");
+          }
+        }
+      }
+      if (paymentKind === "app_ad_extend") {
+        const campaignId = String(meta.campaign_id ?? "");
+        if (campaignId) {
+          const { data: campaign } = await admin
+            .from("app_ad_campaigns")
+            .select("id,status,starts_at,ends_at")
+            .eq("id", campaignId)
+            .maybeSingle();
+          if (campaign) {
+            const now = new Date();
+            const currentEnd = campaign.ends_at
+              ? new Date(campaign.ends_at)
+              : null;
+            const base =
+              currentEnd && currentEnd.getTime() > now.getTime()
+                ? currentEnd
+                : now;
+            const extendBilling: AdBilling =
+              meta.billing === "yearly" ? "yearly" : "monthly";
+            const end = campaignEndsAt(extendBilling, base);
+            const nextStatus =
+              campaign.status === "paused" ? "paused" : "active";
+            const { error: campaignError } = await admin
+              .from("app_ad_campaigns")
+              .update({
+                status: nextStatus,
+                starts_at: campaign.starts_at ?? now.toISOString(),
+                ends_at: end.toISOString(),
+              })
+              .eq("id", campaignId);
+            if (campaignError) {
+              console.error("paystack webhook campaign extend failed:", campaignError.message);
+              return NextResponse.json(
+                { error: "Campaign extension failed" },
+                { status: 500, headers: NO_STORE }
+              );
+            }
+            revalidatePath("/apps");
+            revalidatePath("/settings");
           }
         }
       }
@@ -187,9 +254,11 @@ export async function POST(req: Request) {
     }
     case "charge.failed": {
       if (!reference) break;
+      const reason =
+        d.gateway_response || d.message || "Payment failed";
       const { error } = await admin
         .from("payments")
-        .update({ status: "failed" })
+        .update({ status: "failed", failure_reason: reason })
         .eq("reference", reference)
         .eq("status", "pending");
       if (error) {
@@ -221,8 +290,24 @@ export async function POST(req: Request) {
       break;
     }
     case "transfer.success":
-    case "transfer.failed":
       break;
+    case "transfer.failed": {
+      if (!reference) break;
+      await admin
+        .from("payout_requests")
+        .update({
+          status: "requested",
+          transfer_reference: null,
+          transfer_code: null,
+          decided_at: null,
+          note: "Paystack transfer failed — review and retry.",
+        })
+        .eq("transfer_reference", reference)
+        .eq("status", "paid");
+      revalidatePath("/admin/payouts");
+      revalidatePath("/dashboard/earnings");
+      break;
+    }
   }
 
   logSlow("webhook.paystack", started, { event: event.event });

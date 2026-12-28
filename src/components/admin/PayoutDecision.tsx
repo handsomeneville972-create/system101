@@ -23,7 +23,7 @@ export function PayoutDecision({ id }: { id: string }) {
         onClick={() => decide("paid")}
         className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black disabled:opacity-50"
       >
-        Mark paid
+        Send payout
       </button>
       <button
         type="button"

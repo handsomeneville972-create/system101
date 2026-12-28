@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Camera, ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
-import { OctIcon } from "@/components/shell/oct-icon";
 import { GenderPicker } from "@/components/profile/GenderPicker";
 import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 import {
@@ -30,8 +29,8 @@ export const LEGAL_CONTENT: Record<
   privacy: {
     title: "Privacy",
     body: [
-      "Your profile, posts, and passed signals are visible according to the visibility choices in Settings. You control who can message you, who can add you to groups, and whether you appear in Guilds and Suggested to network.",
-      "Settings such as activity status (the green web), read receipts, and typing indicators can be turned off at any time in Settings under Privacy and Safety and Messages.",
+      "Your profile, posts, and passed signals are visible to signed-in members according to how you share them. Additional privacy and notification controls are not shown in Settings until server-side enforcement ships.",
+      "De'System does not sell your personal information. Payment card details are handled by Paystack; we store only tokenized references and masked display details.",
       "We do not sell your personal information. Data you save in De'System — posts, messages, apps, and settings — is stored so the network can show it back to you and the people you share it with.",
     ],
   },
@@ -47,13 +46,13 @@ export const LEGAL_CONTENT: Record<
     body: [
       "Create a Signal from the Home composer or the Signals page, push it to one group, and it is pinned in that Group Chat for voting. At an 80% pass rate it joins the Signals showcase.",
       "Find groups by interest in Guilds, message people from Online members or your Network sheet, and upload community apps from Apps or your profile.",
-      "Everything about your account — privacy, notifications, display, and more — lives in Settings at the bottom of the sidebar.",
+      "Everything about your account — profile, payments, payouts, ads, security, appearance, and data — lives in Settings at the bottom of the sidebar.",
     ],
   },
   copyright: {
     title: "Copyright",
     body: [
-      "© 2026 De'System. The De'System name, percent mark, and octagon web design belong to De'System.",
+      "© 2026 De'System. The De'System name, percent mark, and web design belong to De'System.",
       "Books on Shelf and apps in the Apps directory belong to their authors and uploaders. Report content you believe infringes your rights from the menu on any post or signal.",
     ],
   },
@@ -145,8 +144,8 @@ export function EditProfileSheet({
       <div className="flex flex-col gap-3">
         {(
           [
-            ["Change profile picture", "Octagon avatar on your profile"],
-            ["Change banner", "Honeycomb banner behind your profile"],
+            ["Change profile picture", "Avatar shown on your profile"],
+            ["Change banner", "Banner behind your profile"],
           ] as const
         ).map(([label, desc]) => (
           <button
@@ -155,10 +154,8 @@ export function EditProfileSheet({
             onClick={() => label === "Change profile picture" ? onChangeAvatar?.() : onChangeBanner?.()}
             className="flex w-full items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-left transition hover:bg-[var(--surface-3)]"
           >
-            <span className="spin-hover inline-flex">
-              <OctIcon size={38}>
-                <Camera size={17} />
-              </OctIcon>
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-black/30 text-zinc-200">
+              <Camera size={17} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold leading-tight">

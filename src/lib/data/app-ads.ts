@@ -1,28 +1,8 @@
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
-import type { AdBilling, AdPlacement, AdTierId } from "@/lib/app-ads";
-
-export type AdCampaignRecord = {
-  id: string;
-  owner_id: string;
-  tier: AdTierId;
-  billing: AdBilling;
-  price_kes_cents: number;
-  brand_name: string;
-  pitch: string;
-  cta: string;
-  destination_url: string;
-  placements: AdPlacement[];
-  status: "pending_payment" | "active" | "paused" | "expired";
-  payment_reference: string | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  created_at: string;
-  updated_at: string;
-  impressions: number;
-  clicks: number;
-};
+import type { AdBilling, AdCampaignRecord, AdPlacement, AdTierId } from "@/lib/app-ads";
+export type { AdCampaignRecord } from "@/lib/app-ads";
 
 export type ActiveAdCampaign = Pick<
   AdCampaignRecord,

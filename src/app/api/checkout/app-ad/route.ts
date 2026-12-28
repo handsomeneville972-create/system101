@@ -43,9 +43,68 @@ export async function POST(req: Request) {
   const body = parseJson<Record<string, unknown>>(raw);
   if (!body) return json({ error: "Invalid request" }, 400);
 
-  const tier = adTier(clean(body.tier, 20));
   const billing = clean(body.billing, 20) as AdBilling;
-  if (!tier || (billing !== "monthly" && billing !== "yearly")) {
+  if (billing !== "monthly" && billing !== "yearly") {
+    return json({ error: "Choose a valid billing period." }, 400);
+  }
+  const admin = supabaseAdmin();
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+  // Prepaid extension/top-up for an existing campaign.
+  const extendId = clean(body.campaignId, 64);
+  if (extendId) {
+    const { data: existing } = await admin
+      .from("app_ad_campaigns")
+      .select("id, owner_id, tier, status")
+      .eq("id", extendId)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    if (!existing) return json({ error: "Campaign not found." }, 404);
+    if (existing.status === "pending_payment") {
+      return json({ error: "Finish the original payment before extending." }, 400);
+    }
+    const tier = adTier(String(existing.tier));
+    if (!tier) return json({ error: "Campaign tier is invalid." }, 400);
+    const price = adPriceKesCents(tier.id, billing);
+    const reference = `ade_${randomUUID().replace(/-/g, "")}`;
+    const { error: paymentError } = await admin.from("payments").insert({
+      reference,
+      app_id: null,
+      buyer_id: user.id,
+      campaign_id: existing.id,
+      amount_cents: price,
+      currency: "KES",
+      status: "pending",
+      kind: "app_ad_extend",
+      platform_fee_cents: price,
+      metadata: { kind: "app_ad_extend", campaign_id: existing.id, billing },
+    });
+    if (paymentError) return json({ error: "Could not start checkout." }, 500);
+    try {
+      const data = await initTransaction({
+        email: user.email,
+        amountCents: price,
+        currency: "KES",
+        reference,
+        callbackUrl: `${site}/settings?tab=ads&extended=1`,
+        metadata: {
+          kind: "app_ad_extend",
+          campaign_id: existing.id,
+          buyer_id: user.id,
+          tier: tier.id,
+          billing,
+        },
+      });
+      logSlow("checkout.app-ad-extend", started);
+      return json({ url: data.authorization_url, reference: data.reference, campaignId: existing.id });
+    } catch (error) {
+      await admin.from("payments").update({ status: "failed" }).eq("reference", reference);
+      return json({ error: (error as Error).message }, 500);
+    }
+  }
+
+  const tier = adTier(clean(body.tier, 20));
+  if (!tier) {
     return json({ error: "Choose a valid plan and billing period." }, 400);
   }
   const brandName = clean(body.brandName, 80);
@@ -60,7 +119,6 @@ export async function POST(req: Request) {
 
   const price = adPriceKesCents(tier.id, billing);
   const reference = `ad_${randomUUID().replace(/-/g, "")}`;
-  const admin = supabaseAdmin();
 
   const { data: campaign, error: campaignError } = await admin
     .from("app_ad_campaigns")
@@ -87,17 +145,19 @@ export async function POST(req: Request) {
     reference,
     app_id: null,
     buyer_id: user.id,
+    campaign_id: campaign.id,
     amount_cents: price,
     currency: "KES",
     status: "pending",
+    kind: "app_ad",
     platform_fee_cents: price,
+    metadata: { kind: "app_ad", campaign_id: campaign.id, billing, tier: tier.id },
   });
   if (paymentError) {
     await admin.from("app_ad_campaigns").delete().eq("id", campaign.id);
     return json({ error: "Could not start checkout." }, 500);
   }
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   try {
     const data = await initTransaction({
       email: user.email,

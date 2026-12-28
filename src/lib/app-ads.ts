@@ -81,3 +81,24 @@ export function campaignEndsAt(billing: AdBilling, from = new Date()): Date {
   else end.setMonth(end.getMonth() + 1);
   return end;
 }
+
+export type AdCampaignRecord = {
+  id: string;
+  owner_id: string;
+  tier: AdTierId;
+  billing: AdBilling;
+  price_kes_cents: number;
+  brand_name: string;
+  pitch: string;
+  cta: string;
+  destination_url: string;
+  placements: AdPlacement[];
+  status: "pending_payment" | "active" | "paused" | "expired";
+  payment_reference: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+  impressions: number;
+  clicks: number;
+};

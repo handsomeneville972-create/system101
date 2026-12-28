@@ -7,6 +7,7 @@ import "./mobile-chat.css";
 import "./mobile-profile.css";
 import "./desktop-profile.css";
 import { SITE } from "@/lib/site";
+import { PreferencesApplier } from "@/components/shell/PreferencesApplier";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -101,7 +102,10 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-full bg-black text-zinc-50">{children}</body>
+      <body className="min-h-full bg-black text-zinc-50">
+        <PreferencesApplier />
+        {children}
+      </body>
     </html>
   );
 }

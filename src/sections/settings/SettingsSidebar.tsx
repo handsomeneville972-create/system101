@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useState,
-  type ReactNode,
-  type RefObject,
-  type SyntheticEvent,
-} from "react";
+import type { ReactNode } from "react";
 import {
   Bell,
   Bookmark,
@@ -16,11 +11,9 @@ import {
   MessageCircle,
   Settings as GearIcon,
   UserRound,
-  Users,
+  UsersRound,
   X,
 } from "lucide-react";
-import { OctIcon } from "@/components/shell/oct-icon";
-import { Honeycomb } from "@/components/ui/honeycomb";
 import {
   SETTINGS_LOGO,
   type LegalKind,
@@ -43,122 +36,73 @@ function BulbIcon({ size = 20 }: { size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.75"
       strokeLinecap="round"
       aria-hidden="true"
     >
       <path d="M9.5 18.5h5M10.5 21h3" />
       <path d="M12 3a6 6 0 0 1 3.6 10.8c-.7.6-1.1 1.3-1.3 2.2H9.7c-.2-.9-.6-1.6-1.3-2.2A6 6 0 0 1 12 3Z" />
-      <path
-        d="M12 6.2v5.6M9.2 7.6l5.6 3.2M14.8 7.6l-5.6 3.2"
-        strokeWidth="0.9"
-        opacity="0.85"
-      />
-      <path
-        d="M10.2 7.4h3.6M9.6 9.2h4.8M10.4 11h3.2"
-        strokeWidth="0.9"
-        opacity="0.85"
-      />
     </svg>
   );
 }
 
 export const DEFAULT_BADGES: Badges = {};
 
-function initialsOf(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "U";
-}
-
-function buildNav(ownAvatar: string | null | undefined, ownName = "Member"): NavEntry[] {
+function buildNav(): NavEntry[] {
   return [
-    { view: "home", label: "Home", icon: (size) => <House size={size} /> },
+    { view: "home", label: "Home", icon: (size) => <House size={size} strokeWidth={1.75} /> },
     {
       view: "profile",
       label: "Profile",
-      icon: (size) => {
-        const px = size > 19 ? 38 : 22;
-        return ownAvatar ? (
-          // Signed Supabase URLs are short-lived, so next/image is not a fit.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={ownAvatar} alt={ownName} draggable={false} className="oct rail-avatar object-cover" style={{ width: px, height: px }} />
-        ) : (
-          <span aria-label={ownName} className="oct rail-avatar flex items-center justify-center bg-[#1e1e22] font-extrabold text-white" style={{ width: px, height: px, fontSize: Math.max(9, px * 0.34) }}>
-            {initialsOf(ownName)}
-          </span>
-        );
-      },
+      icon: (size) => <UserRound size={size} strokeWidth={1.75} />,
     },
     {
       view: "findem",
       label: "Guilds",
-      icon: (size) => <Compass size={size} />,
+      icon: (size) => <Compass size={size} strokeWidth={1.75} />,
     },
     { view: "suggy", label: "Signals", icon: (size) => <BulbIcon size={size} /> },
     {
       view: "group",
       label: "Group Chat",
       icon: (size) => (
-        <span className="relative inline-flex">
-          <Users size={size} />
-          <MessageCircle
-            size={Math.max(11, Math.round(size * 0.52))}
-            className="absolute -bottom-1 -right-1.5 rounded-full"
-            style={{ background: "var(--surface-2)" }}
-          />
-        </span>
+        <UsersRound size={size} strokeWidth={1.75} />
       ),
     },
     {
       view: "messages",
       label: "Messages",
-      icon: (size) => <MessageCircle size={size} />,
+      icon: (size) => <MessageCircle size={size} strokeWidth={1.75} />,
     },
     {
       view: "notifications",
       label: "Inbox",
-      icon: (size) => <Bell size={size} />,
+      icon: (size) => <Bell size={size} strokeWidth={1.75} />,
     },
     {
       view: "ebooku",
       label: "Shelf",
-      icon: (size) => <BookOpen size={size} />,
+      icon: (size) => <BookOpen size={size} strokeWidth={1.75} />,
     },
-    { view: "apps", label: "Apps", icon: (size) => <LayoutGrid size={size} /> },
-    { view: "bookmarks", label: "Bookmarks", icon: (size) => <Bookmark size={size} /> },
+    { view: "apps", label: "Apps", icon: (size) => <LayoutGrid size={size} strokeWidth={1.75} /> },
+    { view: "bookmarks", label: "Bookmarks", icon: (size) => <Bookmark size={size} strokeWidth={1.75} /> },
   ];
 }
 
-type RailTip = { label: string; left: number; top: number };
-
 function SidebarNavList({
-  withNames,
   badges,
-  ownAvatar,
-  ownName,
   onNavigate,
-  onRequestCloseMenus,
-  onShowTip,
-  onHideTip,
+  onClose,
 }: {
-  withNames: boolean;
   badges: Badges;
-  ownAvatar?: string | null;
-  ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
-  onRequestCloseMenus?: () => void;
-  onShowTip?: (
-    label: string
-  ) => (event: SyntheticEvent<HTMLButtonElement>) => void;
-  onHideTip?: () => void;
+  onClose: () => void;
 }) {
-  const nav = buildNav(ownAvatar, ownName);
+  const nav = buildNav();
   return (
     <nav
       aria-label="De'System projects"
-      onScroll={withNames ? undefined : onHideTip}
-      className={`no-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-y-auto ${
-        withNames ? "gap-1.5" : "justify-between gap-[7px]"
-      }`}
+      className="no-scrollbar flex min-h-0 w-full flex-1 flex-col gap-1.5 overflow-y-auto"
     >
       {nav.map((item) => {
         const badge = badges[item.view] ?? 0;
@@ -167,41 +111,22 @@ function SidebarNavList({
             key={item.view}
             type="button"
             onClick={() => {
-              onHideTip?.();
-              onRequestCloseMenus?.();
+              onClose();
               onNavigate?.(item.view);
             }}
-            onMouseEnter={withNames ? undefined : onShowTip?.(item.label)}
-            onMouseLeave={withNames ? undefined : onHideTip}
-            onFocus={withNames ? undefined : onShowTip?.(item.label)}
-            onBlur={withNames ? undefined : onHideTip}
             aria-label={badge ? `${item.label}, ${badge} unread` : item.label}
-            className={
-              withNames
-                ? "spin-hover group relative flex h-11 shrink-0 items-center gap-3 rounded-full px-2.5 text-left text-zinc-200 transition hover:bg-[var(--surface-3)]"
-                : "spin-hover rail-tile group relative mx-2 flex min-h-[48px] max-h-[84px] w-[calc(100%-16px)] flex-[1_1_48px] items-center justify-center text-zinc-200 hover:text-white"
-            }
+            className="group relative flex h-11 shrink-0 items-center gap-4 rounded-full px-2.5 text-left text-[15px] font-normal tracking-tight text-zinc-200 transition hover:bg-white/[0.05] hover:text-white"
           >
-            {withNames ? (
-              <OctIcon size={34}>{item.icon(19)}</OctIcon>
-            ) : item.view === "profile" ? (
-              item.icon(27)
-            ) : (
-              <OctIcon size={46}>{item.icon(27)}</OctIcon>
-            )}
-            {withNames ? (
-              <span className="fade-in truncate text-[15px] font-semibold tracking-tight">
-                {item.label}
-              </span>
-            ) : null}
+            <span className="shrink-0" aria-hidden="true">
+              {item.icon(26)}
+            </span>
+            <span className="fade-in truncate text-[15px] tracking-tight">
+              {item.label}
+            </span>
             {badge > 0 ? (
               <span
                 aria-hidden="true"
-                className={
-                  withNames
-                    ? "ml-auto min-w-[20px] shrink-0 rounded-full bg-[var(--accent)] px-1.5 text-center text-[11px] font-bold leading-[20px] text-[var(--accent-text)]"
-                    : "absolute right-1.5 top-1.5 z-10 min-w-[18px] rounded-full bg-[var(--accent)] px-1 text-center text-[10px] font-bold leading-[18px] text-[var(--accent-text)]"
-                }
+                className="ml-auto min-w-[20px] shrink-0 rounded-full bg-[var(--accent)] px-1.5 text-center text-[11px] font-bold leading-[20px] text-[var(--accent-text)]"
               >
                 {badge}
               </span>
@@ -214,258 +139,93 @@ function SidebarNavList({
 }
 
 function SidebarBottom({
-  withNames,
   onSettingsClick,
   onAccount,
   onLegal,
-  onRequestCloseMenus,
-  onShowTip,
-  onHideTip,
+  onClose,
 }: {
-  withNames: boolean;
   onSettingsClick: () => void;
   onAccount: () => void;
   onLegal: (kind: LegalKind) => void;
-  onRequestCloseMenus?: () => void;
-  onShowTip?: (
-    label: string
-  ) => (event: SyntheticEvent<HTMLButtonElement>) => void;
-  onHideTip?: () => void;
+  onClose: () => void;
 }) {
   const entries = [
     {
       label: "Settings",
       active: true,
-      icon: (size: number) => <GearIcon size={size} />,
+      icon: (size: number) => (
+        <GearIcon
+          size={size}
+          strokeWidth={1.75}
+          fill="currentColor"
+          aria-hidden="true"
+        />
+      ),
       onClick: onSettingsClick,
     },
     {
       label: "Account",
       active: false,
-      icon: (size: number) => <UserRound size={size} />,
+      icon: (size: number) => (
+        <UserRound size={size} strokeWidth={1.75} aria-hidden="true" />
+      ),
       onClick: onAccount,
     },
   ] as const;
 
   return (
-    <div className="relative">
-      <div
-        className={`relative flex flex-col border-t border-[var(--line)] ${
-          withNames ? "gap-1.5 pt-3" : "mx-2 gap-[7px] pt-[7px]"
-        }`}
-      >
+    <div className="relative border-t border-[var(--line)] pt-3">
+      <div className="flex flex-col gap-1.5">
         {entries.map((item) => (
           <button
             key={item.label}
             type="button"
-            onClick={() => {
-              onHideTip?.();
-              item.onClick();
-            }}
+            onClick={item.onClick}
             aria-label={item.label}
-            onMouseEnter={withNames ? undefined : onShowTip?.(item.label)}
-            onMouseLeave={withNames ? undefined : onHideTip}
-            onFocus={withNames ? undefined : onShowTip?.(item.label)}
-            onBlur={withNames ? undefined : onHideTip}
             aria-current={item.active ? "page" : undefined}
-            data-active={!withNames && item.active ? "true" : undefined}
-            className={
-              withNames
-                ? `spin-hover group relative flex h-11 shrink-0 items-center gap-3 rounded-full px-2.5 text-left transition ${
-                    item.active
-                      ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
-                      : "text-zinc-200 hover:bg-[var(--surface-3)]"
-                  }`
-                : `spin-hover rail-tile group relative flex h-[54px] w-full shrink-0 items-center justify-center ${
-                    item.active
-                      ? "text-[var(--accent)]"
-                      : "text-zinc-200 hover:text-white"
-                  }`
-            }
+            className={`group relative flex h-11 shrink-0 items-center gap-4 rounded-full px-2.5 text-left text-[15px] tracking-tight transition ${
+              item.active
+                ? "font-bold text-white"
+                : "font-normal text-zinc-200 hover:bg-white/[0.05] hover:text-white"
+            }`}
           >
-            {!withNames && item.active ? (
-              <span
-                aria-hidden="true"
-                className="absolute left-0 top-1/2 z-10 h-8 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]"
-              />
-            ) : null}
-            {withNames ? (
-              <OctIcon size={34} light={item.active}>
-                {item.icon(19)}
-              </OctIcon>
-            ) : (
-              <OctIcon size={42} accent={item.active}>
-                {item.icon(25)}
-              </OctIcon>
-            )}
-            {withNames ? (
-              <span className="fade-in truncate text-[15px] font-semibold tracking-tight">
-                {item.label}
-              </span>
-            ) : null}
+            <span className="shrink-0" aria-hidden="true">
+              {item.icon(26)}
+            </span>
+            <span className="fade-in truncate text-[15px] tracking-tight">
+              {item.label}
+            </span>
           </button>
         ))}
-        {withNames ? (
-          <footer className="px-2.5 pb-1 pt-2.5" aria-label="Legal">
-            <nav
-              className="flex flex-wrap gap-x-3 gap-y-1"
-              aria-label="Legal links"
-            >
-              {(
-                [
-                  ["Terms", "terms"],
-                  ["Privacy", "privacy"],
-                  ["About", "about"],
-                  ["Help", "help"],
-                ] as const
-              ).map(([label, kind]) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => {
-                    onRequestCloseMenus?.();
-                    onLegal(kind);
-                  }}
-                  className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
-                >
-                  {label}
-                </button>
-              ))}
-            </nav>
-            <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
-              © 2026 De&apos;System
-            </p>
-          </footer>
-        ) : null}
+        <footer className="px-2.5 pb-1 pt-2.5" aria-label="Legal">
+          <nav className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Legal links">
+            {(
+              [
+                ["Terms", "terms"],
+                ["Privacy", "privacy"],
+                ["About", "about"],
+                ["Help", "help"],
+              ] as const
+            ).map(([label, kind]) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onLegal(kind);
+                }}
+                className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
+            © 2026 De&apos;System
+          </p>
+        </footer>
       </div>
     </div>
-  );
-}
-
-export function SettingsDesktopSidebar({
-  asideRef,
-  expanded,
-  badges = DEFAULT_BADGES,
-  logoUrl = SETTINGS_LOGO,
-  ownAvatar = null,
-  ownName,
-  onNavigate,
-  onSettingsClick,
-  onAccount,
-  onLegal,
-  onRequestCloseMenus,
-}: {
-  asideRef?: RefObject<HTMLElement | null>;
-  expanded: boolean;
-  onToggleExpanded: () => void;
-  badges?: Badges;
-  logoUrl?: string;
-  ownAvatar?: string | null;
-  ownName?: string;
-  onNavigate?: (view: SettingsViewName) => void;
-  onSettingsClick: () => void;
-  onAccount: () => void;
-  onLegal: (kind: LegalKind) => void;
-  onRequestCloseMenus?: () => void;
-}) {
-  const [railTip, setRailTip] = useState<RailTip | null>(null);
-  const withNames = expanded;
-  const showRailTip =
-    (label: string) => (event: SyntheticEvent<HTMLButtonElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      setRailTip({
-        label,
-        left: Math.min(rect.right + 10, window.innerWidth - 140),
-        top: Math.min(
-          Math.max(rect.top + rect.height / 2, 28),
-          window.innerHeight - 28
-        ),
-      });
-    };
-  const hideRailTip = () => setRailTip(null);
-
-  return (
-    <aside
-      ref={asideRef}
-      aria-label="De'System sections"
-      style={{
-        background: "linear-gradient(180deg, var(--sidebar), transparent 92%)",
-      }}
-      className={`settings-sidebar fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] min-h-0 shrink-0 flex-col overflow-hidden rounded-b-[24px] transition-[width,padding] duration-300 md:flex ${
-        expanded ? "px-3 py-4" : "px-0 py-2"
-      }`}
-    >
-      {expanded ? (
-        <div
-          aria-hidden="true"
-          className="settings-honey-sidebar pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[360px] overflow-hidden"
-        >
-          <Honeycomb cell={34} className="inset-0 h-full w-full opacity-70" />
-        </div>
-      ) : null}
-
-      <div className="relative z-10 flex h-full min-h-0 flex-col">
-        <div
-          aria-label="De'System"
-          className="flex shrink-0 items-center gap-3 rounded-2xl px-1 py-1 text-left"
-        >
-          {/* Local reference logo asset; not a fit for next/image. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={logoUrl}
-            alt="De'System"
-            draggable={false}
-            className={`shrink-0 rounded-xl object-cover mix-blend-screen transition-[width,height] duration-300 ${
-              expanded ? "h-11 w-11" : "h-12 w-12"
-            }`}
-          />
-          {expanded ? (
-            <span className="fade-in truncate text-[20px] font-bold tracking-tight">
-              De&apos;System
-            </span>
-          ) : null}
-        </div>
-
-        <div className={`flex min-h-0 flex-1 ${expanded ? "mt-5" : "mt-2"}`}>
-          <SidebarNavList
-            withNames={withNames}
-            badges={badges}
-            ownAvatar={ownAvatar}
-            ownName={ownName}
-            onNavigate={onNavigate}
-            onRequestCloseMenus={onRequestCloseMenus}
-            onShowTip={showRailTip}
-            onHideTip={hideRailTip}
-          />
-        </div>
-
-        <div className={`shrink-0 ${expanded ? "mt-3" : "mt-2"}`}>
-          <SidebarBottom
-            withNames={withNames}
-            onSettingsClick={() => {
-              hideRailTip();
-              onRequestCloseMenus?.();
-              onSettingsClick();
-            }}
-            onAccount={onAccount}
-            onLegal={onLegal}
-            onRequestCloseMenus={onRequestCloseMenus}
-            onShowTip={showRailTip}
-            onHideTip={hideRailTip}
-          />
-        </div>
-      </div>
-
-      {railTip && !expanded ? (
-        <div
-          role="tooltip"
-          style={{ left: railTip.left, top: railTip.top }}
-          className="fade-in pointer-events-none fixed z-[95] -translate-y-1/2 whitespace-nowrap rounded-full bg-[#1c1c20] px-3 py-1.5 text-xs font-semibold text-white shadow-2xl ring-1 ring-[var(--line-strong)]"
-        >
-          {railTip.label}
-        </div>
-      ) : null}
-    </aside>
   );
 }
 
@@ -474,8 +234,6 @@ export function SettingsMobileDrawer({
   onClose,
   badges = DEFAULT_BADGES,
   logoUrl = SETTINGS_LOGO,
-  ownAvatar = null,
-  ownName,
   onNavigate,
   onSettingsClick,
   onAccount,
@@ -485,8 +243,6 @@ export function SettingsMobileDrawer({
   onClose: () => void;
   badges?: Badges;
   logoUrl?: string;
-  ownAvatar?: string | null;
-  ownName?: string;
   onNavigate?: (view: SettingsViewName) => void;
   onSettingsClick: () => void;
   onAccount: () => void;
@@ -506,12 +262,6 @@ export function SettingsMobileDrawer({
         aria-modal="true"
         aria-label="Menu"
       >
-        <div
-          aria-hidden="true"
-          className="settings-honey-sidebar pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[360px] overflow-hidden"
-        >
-          <Honeycomb cell={34} className="inset-0 h-full w-full opacity-70" />
-        </div>
         <div className="relative z-10 flex min-h-0 flex-1 flex-col px-4 pb-6 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="flex items-center gap-3 px-1">
             {/* Local reference logo asset; not a fit for next/image. */}
@@ -529,37 +279,24 @@ export function SettingsMobileDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface-3)] text-[var(--silver)]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--silver)] transition hover:bg-white/[0.06]"
             >
-              <X size={17} aria-hidden="true" />
+              <X size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
           <div className="mt-6 flex min-h-0 flex-1 flex-col">
             <SidebarNavList
-              withNames
               badges={badges}
-              ownAvatar={ownAvatar}
-              ownName={ownName}
               onNavigate={onNavigate}
-              onRequestCloseMenus={onClose}
+              onClose={onClose}
             />
           </div>
           <div className="mt-auto pt-6">
             <SidebarBottom
-              withNames
-              onSettingsClick={() => {
-                onSettingsClick();
-                onClose();
-              }}
-              onAccount={() => {
-                onClose();
-                onAccount();
-              }}
-              onLegal={(kind) => {
-                onClose();
-                onLegal(kind);
-              }}
-              onRequestCloseMenus={onClose}
+              onSettingsClick={onSettingsClick}
+              onAccount={onAccount}
+              onLegal={onLegal}
+              onClose={onClose}
             />
           </div>
         </div>

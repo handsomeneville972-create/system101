@@ -19,7 +19,7 @@ export default async function PayoutSettingsPage() {
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Payouts</h1>
       <p className="mt-1 text-sm text-zinc-400">
-        Where you get paid when your books sell.
+        Where you get paid when your books sell. Transfers use a Paystack recipient code.
       </p>
       <div className="mt-6">
         <PayoutForm account={account} />

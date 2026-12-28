@@ -36,7 +36,7 @@ export function MobilePostMedia({
   }
   return (
     <div
-      className={`relative isolate overflow-hidden rounded-2xl border border-[#2f3336] bg-[#0a0a0a] ${className}`}
+      className={`relative isolate overflow-hidden rounded-[20px] border border-[#2f3336] bg-[#0a0a0a] ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -44,7 +44,7 @@ export function MobilePostMedia({
         alt={media.alt}
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-cover"
+        className="block h-auto w-full object-contain"
       />
       <button
         type="button"

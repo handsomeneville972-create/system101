@@ -21,7 +21,8 @@ import {
   AccountActionsInline,
   type AccountMenuAccount,
 } from "@/components/account/AccountMenu";
-import { OctAvatar, OctFrame } from "./octagon";
+import { OctAvatar } from "./octagon";
+import { isProfileRoutePath } from "@/components/shell/shell-visibility";
 
 const LINKS = [
   { href: "/home", label: "Home", icon: House },
@@ -125,11 +126,9 @@ export function MobileGlobalDrawer({
             aria-label="Close navigation"
             tabIndex={open ? 0 : -1}
             onClick={() => setOpen(false)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center text-[#71767b]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#71767b] transition hover:bg-white/10 hover:text-white"
           >
-            <OctFrame size={32}>
-              <X size={17} aria-hidden="true" />
-            </OctFrame>
+            <X size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
         <nav
@@ -140,7 +139,8 @@ export function MobileGlobalDrawer({
             const Icon = item.icon;
             const active =
               pathname === item.href ||
-              (item.href !== "/home" && pathname?.startsWith(`${item.href}/`));
+              (item.href !== "/home" && pathname?.startsWith(`${item.href}/`)) ||
+              (item.href === "/profile" && isProfileRoutePath(pathname));
             return (
               <Link
                 key={item.href}
@@ -148,23 +148,25 @@ export function MobileGlobalDrawer({
                 tabIndex={open ? 0 : -1}
                 onClick={() => setOpen(false)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[46px] items-center gap-4 rounded-full px-3 py-2 text-[15.5px] font-bold transition ${
-                  active ? "bg-white text-black" : "text-white hover:bg-white/10"
+                className={`flex min-h-[48px] items-center gap-4 rounded-full px-3 py-2 text-left text-[15.5px] transition ${
+                  active
+                    ? "font-bold text-white"
+                    : "font-normal text-zinc-200 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                <OctFrame size={38}>
-                  <Icon size={20} strokeWidth={2.1} aria-hidden="true" />
-                </OctFrame>
+                <Icon
+                  size={26}
+                  strokeWidth={1.75}
+                  fill={active ? "currentColor" : "none"}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
                 {item.label}
               </Link>
             );
           })}
         </nav>
         <div className="relative shrink-0 border-t border-[#2f3336] p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div
-            aria-hidden="true"
-            className="dsm-honeycomb dsm-honeycomb-fade-t pointer-events-none absolute inset-x-0 bottom-0 h-28 opacity-[0.14]"
-          />
           <div className="relative rounded-2xl border border-[#2f3336] bg-black/80 p-1.5">
             <AccountActionsInline
               current={currentAccount}

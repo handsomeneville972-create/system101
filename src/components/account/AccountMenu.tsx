@@ -190,6 +190,7 @@ export function AccountMenuButton({
   className,
   menuClassName = "bottom-[calc(100%+8px)] left-0 w-64",
   iconSize = 34,
+  glyphSize,
   iconOnly = false,
 }: {
   current: AccountMenuAccount;
@@ -197,9 +198,11 @@ export function AccountMenuButton({
   className: string;
   menuClassName?: string;
   iconSize?: number;
+  glyphSize?: number;
   iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const glyph = glyphSize ?? (iconOnly ? 25 : 19);
   return (
     <div className="relative w-full">
       <button
@@ -212,8 +215,8 @@ export function AccountMenuButton({
       >
         <OctIcon size={iconSize}>
           <UserRound
-            size={iconOnly ? 25 : 19}
-            strokeWidth={1.8}
+            size={glyph}
+            strokeWidth={1.75}
             aria-hidden
           />
         </OctIcon>

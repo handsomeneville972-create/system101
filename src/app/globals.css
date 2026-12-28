@@ -4912,6 +4912,13 @@ body {
 }
 
 /* Octagon frame turns one step on hover; the icon stays upright. */
+/* Collapsed sidebar rows are plain rounded rows, not octagon tiles. */
+.rail-tile {
+  -webkit-clip-path: none !important;
+  clip-path: none !important;
+  border-radius: 12px;
+}
+
 .oct-frame {
   transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
@@ -5528,20 +5535,16 @@ select option {
 .ds-media-grid {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 10;
-  max-height: 440px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 20px;
   border: 1px solid var(--line, rgba(232, 232, 238, 0.14));
   background: #0b0b0d;
 }
 
 .ds-media-cell {
-  position: absolute;
-  inset: 0;
+  position: relative;
   display: block;
   width: 100%;
-  height: 100%;
   overflow: hidden;
   background: #0d0d10;
   padding: 0;
@@ -5552,8 +5555,8 @@ select option {
 .ds-media-cell img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
   transition: transform 0.25s ease;
 }
 
@@ -5944,8 +5947,7 @@ select option {
 /* Messages + Sidebar reference surface ------------------------------------ */
 
 .sidebar-surface {
-  background: linear-gradient(180deg, #0a0a0c 0%, rgba(10, 10, 12, 0) 92%),
-    var(--bg);
+  background: #000;
 }
 
 .sidebar-surface .honeycomb-wrap {
@@ -6287,3 +6289,51 @@ select option {
   .message-row .message-quick-toolbar { transition: none; }
 }
 
+
+/* ==========================================================================
+   Mature UI refresh: the octagon is reserved for member avatars.
+   Frames/blocks and chips use plain line icons or ordinary rounded corners.
+   ========================================================================== */
+
+.oct-frame {
+  -webkit-clip-path: none !important;
+  clip-path: none !important;
+  border-radius: 12px;
+  transition: none !important;
+}
+
+.spin-hover:hover .oct-frame,
+.no-spin .spin-hover:hover .oct-frame,
+.hover-card:hover .oct-frame,
+.hover-row:hover .oct-frame,
+.static-card:hover .oct-frame,
+.static-card .spin-hover:hover .oct-frame {
+  transform: none !important;
+}
+
+.ib-empty-octagon {
+  -webkit-clip-path: none;
+  clip-path: none;
+  border-radius: 16px;
+}
+
+.sg-media-dot > span,
+.sg-note-mark,
+.sg-lightbox-dot,
+.sg-end span {
+  -webkit-clip-path: none;
+  clip-path: none;
+  border-radius: 999px;
+}
+
+.fm-chip,
+.fm-sort-btn,
+.fm-net,
+.fm-create,
+.sg-chip,
+.sg-primary-btn,
+.sg-ghost-btn,
+.ib-empty-btn,
+.ds-post-btn {
+  border-radius: 999px;
+}

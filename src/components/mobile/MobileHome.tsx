@@ -807,8 +807,8 @@ export function MobileHome(props: MobileHomeProps) {
       <div className="relative mx-auto flex min-h-0 w-full max-w-[430px] flex-1 flex-col overflow-hidden bg-black">
         <h1 className="sr-only">{screenLabel}</h1>
 
-        {/* Fixed octagonal outline pattern behind the OLED feed and empty states. */}
-        <div aria-hidden="true" className="dsm-octo-pattern pointer-events-none absolute inset-0" />
+        {/* Flat OLED feed background. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black" />
 
         <div
           ref={scrollRef}
@@ -921,7 +921,7 @@ export function MobileHome(props: MobileHomeProps) {
                           <div className="-ml-[52px] mt-3">
                             <MobilePostMedia
                               media={post.media}
-                              className="aspect-video w-full"
+                              className="w-full"
                               surface="feed"
                               shared={sharedVideo}
                               autoplay={
@@ -1479,21 +1479,20 @@ export function MobileHome(props: MobileHomeProps) {
                     type="button"
                     tabIndex={drawer ? 0 : -1}
                     onClick={() => handleDrawerItem(item.label)}
-                    className="flex min-h-[48px] items-center gap-4 rounded-full px-3 py-2 text-left text-[16px] font-bold text-white transition hover:bg-white/10"
+                    className="flex min-h-[48px] items-center gap-4 rounded-full px-3 py-2 text-left text-[15.5px] font-normal text-zinc-200 transition hover:bg-white/[0.05] hover:text-white"
                   >
-                    <OctFrame size={40}>
-                      <Icon size={21} strokeWidth={2.1} aria-hidden="true" />
-                    </OctFrame>
+                    <Icon
+                      size={26}
+                      strokeWidth={1.75}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                     {item.label}
                   </button>
                 );
               })}
             </nav>
             <div className="relative mt-auto">
-              <div
-                aria-hidden="true"
-                className="dsm-honeycomb dsm-honeycomb-fade-t pointer-events-none absolute inset-x-0 bottom-0 h-36 opacity-[0.14]"
-              />
               <button
                 type="button"
                 tabIndex={drawer ? 0 : -1}
@@ -1518,9 +1517,7 @@ export function MobileHome(props: MobileHomeProps) {
                     Switch account
                   </span>
                 </span>
-                <OctFrame size={32} className="text-[#71767b]">
-                  <ChevronsUpDown size={17} aria-hidden="true" />
-                </OctFrame>
+                <ChevronsUpDown size={22} strokeWidth={1.75} className="shrink-0 text-[#71767b]" aria-hidden="true" />
               </button>
             </div>
           </aside>
@@ -1963,7 +1960,7 @@ function PostSkeletonRows() {
               {[0, 1, 2, 3, 4].map((dot) => (
                 <div
                   key={dot}
-                  className={`dsm-skel dsm-octagon dsm-skel-d${(index + dot) % 3} h-[30px] w-[30px]`}
+                  className={`dsm-skel rounded-full dsm-skel-d${(index + dot) % 3} h-[30px] w-[30px]`}
                 />
               ))}
             </div>

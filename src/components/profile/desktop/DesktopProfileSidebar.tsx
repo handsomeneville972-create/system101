@@ -1,19 +1,19 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Send, Settings as GearIcon, Upload, UserRound as UserIcon } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Send, Settings as GearIcon, Upload, UserRound } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
-import { Honeycomb } from "@/components/ui/honeycomb";
 import {
   AccountActionsInline,
   type AccountMenuAccount,
 } from "@/components/account/AccountMenu";
 import { PRIMARY_NAV } from "@/components/navigation/nav-items";
 import { MESSAGES_LOGO } from "@/lib/messages-reference";
-import { OctIcon } from "@/components/shell/oct-icon";
+import { isNavActive } from "@/components/navigation/nav-items";
+import { isProfileRoutePath } from "@/components/shell/shell-visibility";
 
 const LEGAL_LINKS = [
   ["Terms", "/terms"],
@@ -21,41 +21,6 @@ const LEGAL_LINKS = [
   ["About", "/about"],
   ["Help", "/how-it-works"],
 ] as const;
-
-/** Octagon outline icon from the profile reference sidebar. */
-function SideOct({
-  children,
-  size = 34,
-}: {
-  children: ReactNode;
-  size?: number;
-}) {
-  return (
-    <span
-      className="dp-side-icon"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 40 40" className="dp-side-icon-ring" focusable="false">
-        <polygon
-          points="12.5,1.6 27.5,1.6 38.4,12.5 38.4,27.5 27.5,38.4 12.5,38.4 1.6,27.5 1.6,12.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        />
-      </svg>
-      <span className="dp-side-icon-glyph">{children}</span>
-    </span>
-  );
-}
-
-function SettingsGlyph() {
-  return <GearIcon size={18} strokeWidth={1.8} />;
-}
-
-function AccountGlyph() {
-  return <UserIcon size={18} strokeWidth={1.8} />;
-}
 
 export type DesktopProfileSidebarProps = {
   user: {
@@ -72,6 +37,7 @@ export function DesktopProfileSidebar({
   user,
   accounts,
 }: DesktopProfileSidebarProps) {
+  const pathname = usePathname();
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -87,12 +53,13 @@ export function DesktopProfileSidebar({
   const accountOptions =
     accounts && accounts.length > 0 ? accounts : [currentAccount];
 
+  const activeFor = (href: string) =>
+    isNavActive(pathname, href) ||
+    (href === "/profile" && isProfileRoutePath(pathname));
+  const settingsActive = isNavActive(pathname, "/settings");
+
   return (
     <aside className="dp-sidebar" aria-label="Primary navigation">
-      <div className="dp-side-honey" aria-hidden="true">
-        <Honeycomb cell={34} className="h-full w-full" />
-      </div>
-
       <div className="dp-sidebar-inner no-scrollbar">
         <Link href="/home" className="dp-side-brand" aria-label="De'System home">
           <Image
@@ -109,15 +76,22 @@ export function DesktopProfileSidebar({
         <nav className="dp-side-nav" aria-label="Primary">
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
+            const active = activeFor(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className="dp-side-link"
+                data-active={active ? "true" : "false"}
               >
-                <SideOct>
-                  <Icon size={17} strokeWidth={1.75} />
-                </SideOct>
+                <Icon
+                  size={26}
+                  strokeWidth={1.75}
+                  fill={active ? "currentColor" : "none"}
+                  className="dp-side-glyph"
+                  aria-hidden="true"
+                />
                 <span>{item.label}</span>
               </Link>
             );
@@ -132,9 +106,12 @@ export function DesktopProfileSidebar({
             onClick={() => setUploadOpen((value) => !value)}
             className="dp-upload"
           >
-            <SideOct size={30}>
-              <Upload size={15} strokeWidth={1.9} />
-            </SideOct>
+            <Upload
+              size={26}
+              strokeWidth={1.75}
+              className="shrink-0"
+              aria-hidden="true"
+            />
             <span>Upload</span>
           </button>
           {uploadOpen ? (
@@ -154,9 +131,7 @@ export function DesktopProfileSidebar({
                 }}
                 className="dp-side-menu-item"
               >
-                <OctIcon size={36} glow={false}>
-                  <Send size={17} aria-hidden="true" />
-                </OctIcon>
+                <Send size={22} strokeWidth={1.75} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="dp-side-menu-title">Create Signal</span>
                   <span className="dp-side-menu-desc">
@@ -173,9 +148,7 @@ export function DesktopProfileSidebar({
                 }}
                 className="dp-side-menu-item"
               >
-                <OctIcon size={36} glow={false}>
-                  <Upload size={17} aria-hidden="true" />
-                </OctIcon>
+                <Upload size={22} strokeWidth={1.75} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="dp-side-menu-title">Create Post</span>
                   <span className="dp-side-menu-desc">Push to Home feed</span>
@@ -186,10 +159,19 @@ export function DesktopProfileSidebar({
         </div>
 
         <div className="dp-side-bottom">
-          <Link href="/settings" className="dp-side-link">
-            <SideOct size={32}>
-              <SettingsGlyph />
-            </SideOct>
+          <Link
+            href="/settings"
+            aria-current={settingsActive ? "page" : undefined}
+            className="dp-side-link"
+            data-active={settingsActive ? "true" : "false"}
+          >
+            <GearIcon
+              size={26}
+              strokeWidth={1.75}
+              fill={settingsActive ? "currentColor" : "none"}
+              className="dp-side-glyph"
+              aria-hidden="true"
+            />
             <span>Settings</span>
           </Link>
           <div className="dp-side-account-wrap">
@@ -201,9 +183,12 @@ export function DesktopProfileSidebar({
               onClick={() => setAccountOpen((value) => !value)}
               className="dp-side-link dp-side-account-btn"
             >
-              <SideOct size={32}>
-                <AccountGlyph />
-              </SideOct>
+              <UserRound
+                size={26}
+                strokeWidth={1.75}
+                className="dp-side-glyph"
+                aria-hidden="true"
+              />
               <span>Account</span>
             </button>
             {accountOpen ? (

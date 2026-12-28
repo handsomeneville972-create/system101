@@ -1,22 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import SettingsPage from "./SettingsPage";
+import SettingsPage, { type SettingsPageProps } from "./SettingsPage";
 import type { SettingsViewName } from "./settingsData";
 
-export function SettingsRoute({
-  myAppsCount = 0,
-  userId,
-  viewer,
-  badges,
-  accounts,
-}: {
-  myAppsCount?: number;
-  userId?: string;
-  viewer?: React.ComponentProps<typeof SettingsPage>["viewer"];
-  badges?: React.ComponentProps<typeof SettingsPage>["badges"];
-  accounts?: React.ComponentProps<typeof SettingsPage>["accounts"];
-}) {
+export function SettingsRoute(props: SettingsPageProps) {
   const router = useRouter();
 
   const navigate = (view: SettingsViewName) => {
@@ -37,16 +25,7 @@ export function SettingsRoute({
     router.push(paths[view]);
   };
 
-  return (
-    <SettingsPage
-      onNavigate={navigate}
-      myAppsCount={myAppsCount}
-      userId={userId}
-      viewer={viewer}
-      badges={badges}
-      accounts={accounts}
-    />
-  );
+  return <SettingsPage {...props} onNavigate={navigate} />;
 }
 
 export default SettingsRoute;

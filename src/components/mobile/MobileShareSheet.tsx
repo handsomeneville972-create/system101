@@ -24,9 +24,9 @@ export type MobileShareGroup = {
   slug?: string;
 };
 
-/* Exact brand marks drawn inline as SVG inside the honeycomb icon frame. */
+/* Exact brand marks drawn inline as SVG inside rounded icon tiles. */
 function AppBrandIcon({ app }: { app: string }) {
-  const tile = "dsm-octagon flex h-10 w-10 items-center justify-center";
+  const tile = "flex h-10 w-10 items-center justify-center rounded-[12px]";
   switch (app) {
     case "WhatsApp":
       return (

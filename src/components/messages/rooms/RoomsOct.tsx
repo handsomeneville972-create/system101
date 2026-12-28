@@ -94,7 +94,7 @@ export function MiniAvatar({
     .join("") || "M";
   return (
     <span
-      className="dsr-oct relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#27272b] font-bold text-white ring-1 ring-black"
+      className="dsr-mini-avatar relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#27272b] font-bold text-white ring-1 ring-black"
       style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.38)) }}
       title={name}
     >

@@ -4,16 +4,12 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 
 export type OctFrameVariant = "default" | "glass" | "honey";
 
-const VARIANT_CLASS: Record<OctFrameVariant, string> = {
-  default: "",
-  glass: " dsm-frame-glass",
-  honey: " dsm-frame-honey",
-};
-
-/** Octagonal honeycomb icon frame used by every mobile functional icon. */
+/**
+ * Shared mobile icon wrapper. Frames were removed globally so functional
+ * icons render as plain glyphs; octagons remain only on avatars.
+ */
 export function OctFrame({
   size = 32,
-  variant = "default",
   className = "",
   style,
   label,
@@ -23,18 +19,17 @@ export function OctFrame({
   variant?: OctFrameVariant;
   className?: string;
   style?: CSSProperties;
-  /** When provided the frame becomes an accessible image; otherwise hidden. */
+  /** When provided the wrapper becomes an accessible image; otherwise hidden. */
   label?: string;
   children: ReactNode;
 }) {
   return (
     <span
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
-      className={`dsm-frame${VARIANT_CLASS[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center ${className}`}
       style={{ width: size, height: size, ...style }}
     >
-      <span className="dsm-frame-inner" />
-      <span className="dsm-frame-content">{children}</span>
+      {children}
     </span>
   );
 }

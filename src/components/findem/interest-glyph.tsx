@@ -39,7 +39,7 @@ const SIZES = {
   xl: "h-24 w-24",
 } as const;
 
-/** Octagon icon tile. The icon is always a silver line icon. */
+/** Rounded icon tile. The icon is always a silver line icon. */
 export function InterestGlyph({
   slug,
   size = "md",
@@ -53,7 +53,7 @@ export function InterestGlyph({
   return (
     <span
       aria-hidden="true"
-      className={cn("fm-glyph avatar-octagon-clip", SIZES[size], className)}
+      className={cn("fm-glyph rounded-[12px]", SIZES[size], className)}
     >
       <Icon
         className={cn("text-zinc-100", size === "xl" ? "h-[44%] w-[44%]" : "h-[46%] w-[46%]")}

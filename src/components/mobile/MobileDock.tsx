@@ -379,7 +379,7 @@ export function MobileDock({
           }}
           className="relative flex items-center justify-center will-change-transform"
         >
-          <OctFrame size={40} className="text-white">
+          <OctFrame size={40} className="dsm-dock-icon text-white">
             <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
           </OctFrame>
           {badge > 0 ? (
@@ -430,7 +430,7 @@ export function MobileDock({
                     >
                       <OctFrame
                         size={option.large ? 64 : 56}
-                        className="text-white"
+                        className="dsm-dock-icon text-white"
                       >
                         <Icon
                           size={option.large ? 27 : 24}
@@ -480,7 +480,7 @@ export function MobileDock({
                   }}
                   className="relative flex items-center justify-center will-change-transform"
                 >
-                  <OctFrame size={40} className="text-white">
+                  <OctFrame size={40} className="dsm-dock-icon text-white">
                     <Plus
                       size={22}
                       strokeWidth={2.6}
@@ -518,7 +518,7 @@ export function MobileDock({
               className="pointer-events-none absolute left-1/2 top-1/2 h-[42px] w-[52px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.15]"
             />
             <span className="relative">
-              <OctFrame size={40} className="text-white">
+              <OctFrame size={40} className="dsm-dock-icon text-white">
                 {(() => {
                   const Icon = activeIcon;
                   return <Icon size={22} strokeWidth={1.8} aria-hidden="true" />;
@@ -526,7 +526,7 @@ export function MobileDock({
               </OctFrame>
             </span>
           </span>
-          <OctFrame size={40} className="text-white">
+          <OctFrame size={40} className="dsm-dock-icon text-white">
             <Plus size={22} strokeWidth={2.6} aria-hidden="true" />
           </OctFrame>
         </button>

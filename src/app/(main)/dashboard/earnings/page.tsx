@@ -4,6 +4,7 @@ import { Wallet } from "lucide-react";
 import { RequestPayoutButton } from "@/components/dashboard/RequestPayoutButton";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { getUser } from "@/lib/auth";
+import { maskedPayoutAccount } from "@/lib/payout-types";
 import { payoutAccount, payoutMinimumCents, sellerEarnings } from "@/lib/data/earnings";
 import { shortDate, usd } from "@/lib/money";
 
@@ -43,7 +44,7 @@ export default async function EarningsPage() {
   }
 
   const minimum = payoutMinimumCents();
-  const hasAccount = Boolean(account?.account_number);
+  const hasAccount = Boolean(account?.paystack_recipient_code && maskedPayoutAccount(account));
   const pending = earnings.payouts.find((payout) => payout.status === "requested");
   const canRequest = hasAccount && !pending && earnings.available_cents >= minimum;
 
@@ -89,7 +90,7 @@ export default async function EarningsPage() {
             <h2 className="text-sm font-medium">Payout</h2>
             <p className="mt-1 text-xs text-zinc-400">
               {hasAccount
-                ? `${account?.bank_name} · ${account?.account_number}`
+                ? maskedPayoutAccount(account)
                 : "Add your payout details to request a payout."}
             </p>
             <p className="mt-1 text-[11px] text-zinc-500">

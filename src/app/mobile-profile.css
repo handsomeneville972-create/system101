@@ -370,11 +370,11 @@
   display: inline-flex;
   flex: 0 0 auto;
   flex-shrink: 0;
+  align-items: center;
   padding: 1px;
   border: 0;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
-  -webkit-clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
   color: #ffffff;
   font-family: inherit;
   white-space: nowrap;
@@ -393,15 +393,14 @@ button.mp-pill {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 0 12px;
+  padding: 0 13px;
+  border-radius: 999px;
   background: #141414;
   color: #f2f3f4;
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.01em;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-  -webkit-clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
 }
 
 .mp-pill--interest .mp-pill-body {
@@ -492,9 +491,8 @@ button.mp-pill--network {
   width: 26px;
   height: 5px;
   transform: translateX(-50%);
+  border-radius: 999px;
   background: #ffffff;
-  clip-path: polygon(28% 0, 72% 0, 100% 35%, 100% 65%, 72% 100%, 28% 100%, 0 65%, 0 35%);
-  -webkit-clip-path: polygon(28% 0, 72% 0, 100% 35%, 100% 65%, 72% 100%, 28% 100%, 0 65%, 0 35%);
 }
 
 .mp-tab:focus-visible {
@@ -600,7 +598,7 @@ button.mp-pill--network {
   gap: 4px;
   margin-top: 12px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 20px;
 }
 
 .mp-post-media[data-count="1"] {
@@ -616,7 +614,7 @@ button.mp-pill--network {
   width: 100%;
   overflow: hidden;
   border: 0;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #111214;
   padding: 0;
   cursor: zoom-in;
@@ -624,15 +622,15 @@ button.mp-pill--network {
 }
 
 .mp-post-media:not([data-count="1"]) .mp-post-media-cell {
-  border-radius: 10px;
+  border-radius: 20px;
 }
 
 .mp-post-media-cell img {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 440px;
-  object-fit: cover;
+  max-height: none;
+  object-fit: contain;
 }
 
 .mp-post-actions {
@@ -831,10 +829,9 @@ button.mp-pill--network {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  border-radius: 12px;
   background: #141414;
   color: #dfe2e5;
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
-  -webkit-clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
 }
 
 .mp-list-thumb img {
@@ -1056,12 +1053,11 @@ button.mp-pill--network {
   min-height: 88px;
   padding: 1px;
   border: 0;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.14);
   color: #8a8f94;
   font-family: inherit;
   cursor: pointer;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  -webkit-clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1084,11 +1080,10 @@ button.mp-pill--network {
   align-items: center;
   justify-content: center;
   gap: 7px;
+  border-radius: 15px;
   background: #141414;
   padding: 10px 6px;
   color: #8a8f94;
-  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
-  -webkit-clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
 }
 
 .mp-gender-card[data-selected="true"] .mp-gender-card-inner {
@@ -1235,12 +1230,11 @@ button.mp-pill--network {
   align-items: center;
   justify-content: center;
   border: 0;
+  border-radius: 999px;
   background: rgba(8, 9, 10, 0.78);
   padding: 0;
   color: #ffffff;
   cursor: pointer;
-  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
-  -webkit-clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1417,4 +1411,70 @@ button.mp-pill--network {
   .mp-oct-btn-inner {
     transition: none;
   }
+}
+
+
+/* Header icon buttons: no frames, circular tap areas with subtle hover. */
+.mp-oct-btn {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mp-oct-btn:hover,
+.mp-oct-btn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.mp-oct-btn-bg {
+  display: none;
+  clip-path: none;
+  -webkit-clip-path: none;
+}
+
+.mp-oct-btn-inner,
+.mp-edit-head .mp-oct-btn-inner,
+.mp-action-oct .mp-oct-btn-inner {
+  position: relative;
+  inset: auto;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: transparent;
+  color: #ffffff;
+  clip-path: none;
+  -webkit-clip-path: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.mp-oct-btn:active .mp-oct-btn-inner,
+.mp-action-oct:active .mp-oct-btn-inner {
+  background: transparent;
+}
+
+.mp-oct-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.mp-action-oct {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
 }

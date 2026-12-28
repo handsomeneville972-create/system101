@@ -11,6 +11,7 @@ import {
 import { StatCard } from "@/components/dashboard/StatCard";
 import { getProfile, getUser } from "@/lib/auth";
 import { analyticsFor, ctr } from "@/lib/data/analytics";
+import { maskedPayoutAccount } from "@/lib/payout-types";
 import { payoutAccount, payoutMinimumCents, sellerEarnings } from "@/lib/data/earnings";
 import { usd } from "@/lib/money";
 
@@ -47,7 +48,7 @@ export default async function DashboardPage() {
       <header className="flex flex-wrap items-center gap-4">
         <span
           aria-hidden="true"
-          className="fm-glyph avatar-octagon-clip h-11 w-11 ring-1 ring-inset ring-white/15"
+          className="fm-glyph h-11 w-11 rounded-[12px] ring-1 ring-inset ring-white/15"
         >
           <BarChart3 className="h-5 w-5" strokeWidth={1.6} />
         </span>
@@ -213,8 +214,8 @@ export default async function DashboardPage() {
         </div>
 
         <p className="mt-3 text-[13px] text-zinc-400">
-          {account?.account_number
-            ? `Payouts go to ${account.bank_name ?? "your bank"} · ${account.account_number}.`
+          {maskedPayoutAccount(account)
+            ? `Payouts go to ${maskedPayoutAccount(account)}.`
             : "Add payout details to request a payout."}{" "}
           Minimum {usd(minimum)}.
         </p>

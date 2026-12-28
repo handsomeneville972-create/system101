@@ -32,7 +32,7 @@ function BadgeIcon({ kind }: { kind: BadgeKind }) {
   }
 }
 
-/** Octagon actor avatar with a small round type badge on its corner. */
+/** Actor avatar (or rounded system glyph) with a small round type badge on its corner. */
 export function InboxAvatar({
   item,
   approved = false,
@@ -58,7 +58,7 @@ export function InboxAvatar({
           size={44}
         />
       ) : (
-        <span className="ib-avatar-glyph avatar-octagon-clip">{glyph}</span>
+        <span className="ib-avatar-glyph rounded-[12px]">{glyph}</span>
       )}
       <span className="ib-badge">
         <BadgeIcon kind={badge} />

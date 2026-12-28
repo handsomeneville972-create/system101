@@ -211,11 +211,11 @@
 .dsm-skel-d2::after { animation-delay: 0.3s; }
 
 .dsm-skel-bar {
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  border-radius: 8px;
 }
 
 .dsm-skel-media {
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+  border-radius: 20px;
 }
 
 .dsm-video-slider {
@@ -246,26 +246,12 @@
   pointer-events: none;
 }
 
-.dsm-dock-quiet .dsm-frame {
-  background: #26292c;
+.dsm-dock-quiet .dsm-dock-icon {
   color: #7b8085;
 }
 
-.dsm-dock-quiet .dsm-frame-inner {
-  background-color: #101214;
-  background-image: none;
-}
-
-.dsm-dock-quiet .dsm-frame-content {
-  color: #7b8085;
-}
-
-.dsm-dock-quiet .dsm-frame svg {
+.dsm-dock-quiet .dsm-dock-icon svg {
   color: currentColor;
-}
-
-.dsm-dock-quiet button[aria-current="page"] .dsm-frame {
-  background: #26292c;
 }
 
 @media (prefers-reduced-motion: reduce) {

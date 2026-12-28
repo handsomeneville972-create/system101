@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,8 +17,7 @@ import {
 } from "@/components/account/AccountMenu";
 import { MESSAGES_LOGO } from "@/lib/messages-reference";
 import { cn } from "@/lib/cn";
-import { OctIcon } from "@/components/shell/oct-icon";
-import { OctAvatar, Honeycomb } from "@/components/messages/messages-ui";
+import { isProfileRoutePath } from "@/components/shell/shell-visibility";
 import { useGroupChatUnread } from "@/components/shell/groupchat-unread";
 import {
   useLiveUnreadCount,
@@ -81,12 +80,16 @@ export function DesktopSidebar({
     group: seen.has("group") ? 0 : groupChatUnread,
   };
 
+  const activeFor = (href: string) =>
+    isNavActive(pathname, href) ||
+    (href === "/profile" && isProfileRoutePath(pathname));
+
   const rowClass = (active: boolean) =>
     cn(
-      "spin-hover group relative flex h-11 w-full shrink-0 items-center gap-3 whitespace-nowrap rounded-full px-2.5 text-left text-[15px] font-semibold tracking-tight transition",
+      "group relative flex h-11 w-full shrink-0 items-center gap-4 whitespace-nowrap rounded-full px-2.5 text-left text-[15px] tracking-tight transition",
       active
-        ? "bg-white text-zinc-950 shadow-[0_8px_24px_rgba(255,255,255,.18)]"
-        : "text-zinc-200 hover:bg-[var(--surface-3)]",
+        ? "font-bold text-white"
+        : "font-normal text-zinc-200 hover:bg-white/[0.05] hover:text-white",
     );
 
   const openCreatePost = () => {
@@ -99,33 +102,11 @@ export function DesktopSidebar({
     router.push("/suggy");
   };
 
-  const iconFor = (item: (typeof PRIMARY_NAV)[number], active: boolean): ReactNode =>
-    item.avatar ? (
-      <span aria-hidden="true" className="inline-flex">
-        <OctAvatar
-          src={user.avatarUrl ?? undefined}
-          name={user.name}
-          size={34}
-        />
-      </span>
-    ) : (
-      <OctIcon size={34} light={active}>
-        <item.icon size={19} strokeWidth={active ? 2 : 1.8} aria-hidden />
-      </OctIcon>
-    );
-
   return (
     <aside
       aria-label="Primary navigation"
       className="fixed inset-y-0 left-0 z-50 hidden h-dvh w-[248px] shrink-0 flex-col overflow-hidden border-r border-neutral-800 bg-black px-3 py-4 md:flex"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[360px] overflow-hidden"
-      >
-        <Honeycomb cell={34} className="inset-0 h-full w-full opacity-70" />
-      </div>
-
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <Link
           href="/home"
@@ -150,7 +131,8 @@ export function DesktopSidebar({
           className="sidebar-scroll flex min-h-0 flex-col gap-1.5 overflow-x-hidden overflow-y-auto pr-0.5"
         >
           {PRIMARY_NAV.map((item) => {
-            const active = isNavActive(pathname, item.href);
+            const active = activeFor(item.href);
+            const Icon = item.icon;
             const count = item.badge ? badges[item.badge] : 0;
             return (
               <Link
@@ -160,7 +142,13 @@ export function DesktopSidebar({
                 aria-current={active ? "page" : undefined}
                 className={rowClass(active)}
               >
-                {iconFor(item, active)}
+                <Icon
+                  size={26}
+                  strokeWidth={1.75}
+                  fill={active ? "currentColor" : "none"}
+                  className="shrink-0"
+                  aria-hidden
+                />
                 <span>{item.label}</span>
                 {count > 0 ? (
                   <span
@@ -186,11 +174,9 @@ export function DesktopSidebar({
             aria-expanded={uploadOpen}
             aria-haspopup="menu"
             onClick={() => setUploadOpen((value) => !value)}
-            className="flex h-11 w-full items-center gap-3 whitespace-nowrap rounded-full border border-[#a66a3a]/60 bg-[#5c361f] px-2.5 text-left text-[15px] font-semibold tracking-tight text-[#ffead8] shadow-[0_6px_20px_rgba(120,63,24,0.28)] transition hover:bg-[#704326]"
+            className="flex h-11 w-full items-center gap-4 whitespace-nowrap rounded-full border border-[#a66a3a]/60 bg-[#5c361f] pl-[9px] pr-2.5 text-left text-[15px] font-semibold tracking-tight text-[#ffead8] transition hover:bg-[#704326]"
           >
-            <OctIcon size={34}>
-              <Upload size={19} strokeWidth={1.9} aria-hidden />
-            </OctIcon>
+            <Upload size={26} strokeWidth={1.75} className="shrink-0" aria-hidden />
             <span>Upload</span>
           </button>
           {uploadOpen ? (
@@ -209,9 +195,7 @@ export function DesktopSidebar({
                 onClick={openCreateSuggy}
                 className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
               >
-                <OctIcon size={38}>
-                  <Lightbulb size={19} aria-hidden />
-                </OctIcon>
+                <Lightbulb size={22} strokeWidth={1.75} className="shrink-0 text-zinc-200" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-[15px] font-bold leading-tight text-zinc-100">
                     Create Signal
@@ -227,9 +211,7 @@ export function DesktopSidebar({
                 onClick={openCreatePost}
                 className="spin-hover flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--surface-3)]"
               >
-                <OctIcon size={38}>
-                  <Send size={19} aria-hidden />
-                </OctIcon>
+                <Send size={22} strokeWidth={1.75} className="shrink-0 text-zinc-200" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-[15px] font-bold leading-tight text-zinc-100">
                     Create Post
@@ -247,13 +229,17 @@ export function DesktopSidebar({
           <Link
             href="/settings"
             aria-current={
-              isNavActive(pathname, "/settings") ? "page" : undefined
+              activeFor("/settings") ? "page" : undefined
             }
-            className={cn(rowClass(isNavActive(pathname, "/settings")), "mt-1")}
+            className={cn(rowClass(activeFor("/settings")), "mt-1")}
           >
-            <OctIcon size={34} light={isNavActive(pathname, "/settings")}>
-              <GearIcon size={19} strokeWidth={1.8} aria-hidden />
-            </OctIcon>
+            <GearIcon
+              size={26}
+              strokeWidth={1.75}
+              fill={activeFor("/settings") ? "currentColor" : "none"}
+              className="shrink-0"
+              aria-hidden
+            />
             <span>Settings</span>
           </Link>
 
@@ -262,6 +248,8 @@ export function DesktopSidebar({
               current={currentAccount}
               accounts={accountOptions}
               className={rowClass(false)}
+              iconSize={26}
+              glyphSize={26}
             />
           </div>
 
@@ -278,7 +266,7 @@ export function DesktopSidebar({
               ))}
             </nav>
             <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
-              Ac 2026 De&apos;System
+              © 2026 De&apos;System
             </p>
           </footer>
         </div>

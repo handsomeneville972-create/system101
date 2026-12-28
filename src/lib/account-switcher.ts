@@ -1,14 +1,10 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-} from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { cachedSignedUrls } from "@/lib/media-signing";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import type { AccountOption } from "@/lib/account-types";
 
 export type SavedAccountRecord = {
@@ -20,77 +16,112 @@ export type SavedAccountRecord = {
   refreshToken: string;
 };
 
-const COOKIE_NAME = "ds_accounts";
+const COOKIE_NAME = "ds_accounts_session";
+const LEGACY_COOKIE_NAME = "ds_accounts";
 const MAX_SAVED_ACCOUNTS = 5;
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+const TABLE = "account_switcher_sessions";
 
-function secretKey() {
-  const source =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    "desystem-account-switcher";
-  return createHash("sha256").update(source).digest();
+function newSessionId() {
+  return randomBytes(32).toString("base64url");
 }
 
-function encrypt(records: SavedAccountRecord[]): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", secretKey(), iv);
-  const payload = Buffer.from(JSON.stringify(records), "utf8");
-  const encrypted = Buffer.concat([cipher.update(payload), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return Buffer.concat([iv, tag, encrypted]).toString("base64url");
+function validSessionId(value: string | undefined): value is string {
+  return Boolean(value && /^[A-Za-z0-9_-]{32,64}$/.test(value));
 }
 
-function decrypt(value: string): SavedAccountRecord[] {
+async function cookieSessionId(): Promise<string | null> {
+  const store = await cookies();
+  const value = store.get(COOKIE_NAME)?.value;
+  return validSessionId(value) ? value : null;
+}
+
+function parseRecords(payload: string): SavedAccountRecord[] {
   try {
-    const raw = Buffer.from(value, "base64url");
-    if (raw.length < 29) return [];
-    const iv = raw.subarray(0, 12);
-    const tag = raw.subarray(12, 28);
-    const encrypted = raw.subarray(28);
-    const decipher = createDecipheriv("aes-256-gcm", secretKey(), iv);
-    decipher.setAuthTag(tag);
-    const payload = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
-    const parsed = JSON.parse(payload) as unknown;
+    const decrypted = decryptSecret(payload);
+    const parsed = JSON.parse(decrypted) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (entry): entry is SavedAccountRecord =>
-        !!entry &&
-        typeof entry === "object" &&
-        typeof (entry as SavedAccountRecord).userId === "string" &&
-        typeof (entry as SavedAccountRecord).refreshToken === "string",
-    );
+    return parsed
+      .filter(
+        (entry): entry is SavedAccountRecord =>
+          !!entry &&
+          typeof entry === "object" &&
+          typeof (entry as SavedAccountRecord).userId === "string" &&
+          typeof (entry as SavedAccountRecord).refreshToken === "string",
+      )
+      .slice(0, MAX_SAVED_ACCOUNTS);
   } catch {
     return [];
   }
 }
 
 export async function readSavedAccountRecords(): Promise<SavedAccountRecord[]> {
-  const store = await cookies();
-  const raw = store.get(COOKIE_NAME)?.value;
-  if (!raw) return [];
-  return decrypt(raw).slice(0, MAX_SAVED_ACCOUNTS);
+  const sessionId = await cookieSessionId();
+  if (!sessionId) return [];
+  const admin = supabaseAdmin();
+  const { data, error } = await admin
+    .from(TABLE)
+    .select("encrypted_payload, expires_at")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error || !data) return [];
+  if (new Date(data.expires_at as string).getTime() <= Date.now()) {
+    await admin.from(TABLE).delete().eq("id", sessionId).then(() => {});
+    return [];
+  }
+  return parseRecords(data.encrypted_payload as string);
 }
 
 export async function writeSavedAccountRecords(records: SavedAccountRecord[]) {
   const store = await cookies();
+  const admin = supabaseAdmin();
   const capped = records.slice(0, MAX_SAVED_ACCOUNTS);
+  const existingId = await cookieSessionId();
+
   if (capped.length === 0) {
-    store.set(COOKIE_NAME, "", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 0,
-    });
+    if (existingId) {
+      await admin.from(TABLE).delete().eq("id", existingId).then(() => {});
+    }
+    for (const name of [COOKIE_NAME, LEGACY_COOKIE_NAME]) {
+      store.set(name, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 0,
+      });
+    }
     return;
   }
-  store.set(COOKIE_NAME, encrypt(capped), {
+
+  const expiresAt = new Date(Date.now() + COOKIE_MAX_AGE * 1000).toISOString();
+  const encrypted = encryptSecret(JSON.stringify(capped));
+  const sessionId = existingId ?? newSessionId();
+  const { error } = await admin.from(TABLE).upsert(
+    {
+      id: sessionId,
+      encrypted_payload: encrypted,
+      expires_at: expiresAt,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error) throw new Error("Could not persist saved accounts");
+
+  store.set(COOKIE_NAME, sessionId, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: COOKIE_MAX_AGE,
+  });
+  // Drop the legacy self-contained token cookie.
+  store.set(LEGACY_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
   });
 }
 
@@ -152,7 +183,9 @@ export async function rememberAccountFromSession(input: {
     username ||
     email?.split("@")[0] ||
     "Member";
-  const handle = username ? `@${username}` : `@${(email?.split("@")[0] ?? "member").toLowerCase()}`;
+  const handle = username
+    ? `@${username}`
+    : `@${(email?.split("@")[0] ?? "member").toLowerCase()}`;
   const avatarPath =
     (profile?.avatar_url as string | null) ||
     (typeof meta.avatar_url === "string" ? meta.avatar_url : null) ||
@@ -168,7 +201,9 @@ export async function rememberAccountFromSession(input: {
 }
 
 /** Saved account options for UI; the current account is marked when present. */
-export async function listSavedAccountOptions(currentUserId?: string): Promise<AccountOption[]> {
+export async function listSavedAccountOptions(
+  currentUserId?: string,
+): Promise<AccountOption[]> {
   const records = await readSavedAccountRecords();
   const options = records.map((record) => ({
     userId: record.userId,

@@ -12,7 +12,7 @@ export function CourseCard({ course }: { course: CourseListItem }) {
   return (
     <Link href={`/decourse/${course.id}`} className="card hover-card block p-5">
       <div className="flex items-start gap-3">
-        <span className="avatar-octagon-clip mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center bg-white/[0.06] text-white">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-white/[0.06] text-white">
           <Play size={14} />
         </span>
         <div className="min-w-0 flex-1">

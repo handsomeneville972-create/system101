@@ -3,6 +3,7 @@ import { PayoutDecision } from "@/components/admin/PayoutDecision";
 import { isAdmin } from "@/lib/admin";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { maskedPayoutAccount, type PayoutAccount } from "@/lib/payout-types";
 import { shortDate, usd } from "@/lib/money";
 
 export const instant = false;
@@ -43,13 +44,18 @@ export default async function AdminPayoutsPage() {
     sellerIds.length
       ? admin
           .from("payout_accounts")
-          .select("user_id, bank_name, account_name, account_number, country, currency")
+          .select("user_id, bank_name, account_name, account_last4, paystack_recipient_code, country, currency, updated_at")
           .in("user_id", sellerIds)
       : Promise.resolve({ data: [] }),
   ]);
 
   const names = new Map((profiles ?? []).map((p) => [p.id, p.display_name]));
-  const banks = new Map((accounts ?? []).map((a) => [a.user_id, a]));
+  const banks = new Map(
+    ((accounts ?? []) as (PayoutAccount & { user_id: string })[]).map((a) => [
+      a.user_id,
+      a,
+    ])
+  );
 
   const pending = requests.filter((row) => row.status === "requested");
   const decided = requests.filter((row) => row.status !== "requested");
@@ -58,7 +64,7 @@ export default async function AdminPayoutsPage() {
     <div className="mx-auto max-w-5xl px-4 py-10">
       <h1 className="text-2xl font-semibold">Payouts</h1>
       <p className="mt-1 text-sm text-zinc-400">
-        Review requests and mark them paid after you send the transfer.
+        Marking a request paid sends the transfer through Paystack using the seller&apos;s recipient code.
       </p>
 
       <div className="card mt-6 overflow-hidden">
@@ -96,10 +102,10 @@ export default async function AdminPayoutsPage() {
                         {usd(row.amount_cents)}
                       </td>
                       <td className={TD}>
-                        {bank
-                          ? `${bank.bank_name} · ${bank.account_number} · ${bank.account_name}${
+                        {bank && maskedPayoutAccount(bank)
+                          ? `${maskedPayoutAccount(bank)}${
                               bank.country ? ` (${bank.country})` : ""
-                            }`
+                            }${bank.paystack_recipient_code ? "" : " · No recipient code"}`
                           : "No payout details"}
                       </td>
                       <td className={TD}>{shortDate(row.requested_at)}</td>
