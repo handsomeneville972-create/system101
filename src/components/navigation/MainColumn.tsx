@@ -1,7 +1,12 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import {
+  getMobileConversationSnapshot,
+  subscribeMobileConversation,
+} from "@/components/messages/mobile/MobileChatUi";
 
 function isWideRoute(pathname: string | null): boolean {
   return Boolean(
@@ -18,20 +23,32 @@ function isEbookuRoute(pathname: string | null): boolean {
 }
 
 function isFullHeightWorkspace(pathname: string | null): boolean {
-  return Boolean(pathname && (pathname === "/groups" || pathname.startsWith("/groups/")));
+  return Boolean(
+    pathname &&
+      (pathname === "/groups" ||
+        pathname.startsWith("/groups/") ||
+        pathname.startsWith("/messages/dm/")),
+  );
 }
 
 export function MainColumn({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const inlineConversation = useSyncExternalStore(
+    subscribeMobileConversation,
+    getMobileConversationSnapshot,
+    () => false,
+  );
   const wide = isWideRoute(pathname);
   const workspace = isFullHeightWorkspace(pathname);
+  const hideDockPadding =
+    workspace || (pathname === "/messages" && inlineConversation);
 
   return (
     <div
       className={cn(
         "flex min-h-screen w-full max-w-[680px] min-w-0 flex-col border-r border-neutral-800 pb-20 md:pb-0",
         wide && "lg:max-w-[1000px] xl:max-w-[1512px]",
-        workspace && "pb-0 md:pb-0",
+        hideDockPadding && "pb-0 md:pb-0",
       )}
     >
       {children}

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Pin } from "lucide-react";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
 import type { GroupChatSignal } from "@/lib/data/group-chat";
 import { Honeycomb, endsInLabel } from "./group-ui";
 
@@ -21,6 +22,7 @@ export function PinnedSignalBar({
   onMinimize: () => void;
   onJump: () => void;
 }) {
+  const isMobile = useIsMobile();
   const title = actuallyPinned ? "Pinned signal" : "Group signal";
   const detail = [signal.title, signal.body.replace(/\s+/g, " ").trim()]
     .filter(Boolean)
@@ -31,6 +33,48 @@ export function PinnedSignalBar({
       : signal.status === "rejected"
         ? "Ended"
         : `Ends in ${endsInLabel(signal.deadline, now)}`;
+
+  if (isMobile) {
+    return (
+      <div className="mchat-pinned-wrap">
+        <div className="mchat-pinned-card" data-minimized={minimized ? "true" : "false"}>
+          <Honeycomb
+            from="left"
+            className="mchat-pinned-honey pointer-events-none absolute"
+          />
+          <button
+            type="button"
+            onClick={onJump}
+            aria-label={`Jump to ${title}: ${signal.title}`}
+            className="mchat-pinned-main"
+          >
+            <span className="mchat-pinned-pin">
+              <Pin size={20} strokeWidth={1.9} aria-hidden />
+            </span>
+            <span className="mchat-pinned-text">
+              <span className="mchat-pinned-title">Pinned signal</span>
+              {!minimized ? (
+                <span className="mchat-pinned-preview">{detail || signal.title}</span>
+              ) : null}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={minimized ? onExpand : onMinimize}
+            aria-expanded={!minimized}
+            aria-label={minimized ? `Expand ${title}` : `Minimize ${title}`}
+            className="mchat-pinned-toggle"
+          >
+            {minimized ? (
+              <ChevronDown size={21} strokeWidth={2} aria-hidden />
+            ) : (
+              <ChevronUp size={21} strokeWidth={2} aria-hidden />
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative z-10 shrink-0 border-t border-[rgba(235,235,235,0.14)] px-3.5 pt-2.5">

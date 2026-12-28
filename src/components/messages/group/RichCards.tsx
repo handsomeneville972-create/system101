@@ -10,11 +10,13 @@ export function MediaCard({
   kind,
   alt,
   onOpen,
+  className = "",
 }: {
   url: string | null;
   kind: "image" | "gif";
   alt: string;
   onOpen?: (url: string) => void;
+  className?: string;
 }) {
   const gif = kind === "gif";
   if (!url) {
@@ -29,7 +31,7 @@ export function MediaCard({
       type="button"
       onClick={() => onOpen?.(url)}
       aria-label={gif ? "View GIF" : "View image"}
-      className="relative block max-w-full overflow-hidden rounded-[16px] border border-[rgba(235,235,235,0.14)] active:scale-[0.99]"
+      className={`relative block max-w-full overflow-hidden rounded-[16px] border border-[rgba(235,235,235,0.14)] active:scale-[0.99] ${className}`}
     >
       <img
         src={url}

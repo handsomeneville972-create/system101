@@ -54,6 +54,7 @@ export function AttachSheet({
   busyLabel,
   error,
   pdfHint,
+  initialTab = "images",
 }: {
   onClose: () => void;
   onPickFile: (kind: AttachFileKind, file: File) => void;
@@ -62,8 +63,9 @@ export function AttachSheet({
   busyLabel: string | null;
   error: string | null;
   pdfHint?: string;
+  initialTab?: AttachPanel;
 }) {
-  const [tab, setTab] = useState<AttachPanel>("images");
+  const [tab, setTab] = useState<AttachPanel>(initialTab);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const gifInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);

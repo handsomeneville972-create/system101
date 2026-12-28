@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Loader2, Phone, Pin, Video } from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Phone, Pin, Search, UserRound, Video, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { CHAT_MAX_BODY } from "@/lib/chat";
+import { CHAT_MAX_BODY, chatMessageTime } from "@/lib/chat";
+import type { ChatMsg } from "@/lib/messages-reference";
 import { profilePath } from "@/lib/urls";
 import type {
   ChatMessage,
@@ -36,6 +37,7 @@ import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
 import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
 import { useIsMobile } from "@/components/calls/use-is-mobile";
 import {
+  deleteChatMessage,
   editChatMessage,
   pinChatMessage,
   toggleChatReaction,
@@ -53,6 +55,16 @@ import {
   newId,
 } from "../chat/chat-ui";
 import { AttachSheet, type AttachFileKind } from "../group/AttachSheet";
+import {
+  MobileAttachmentPreview,
+  MobileChatComposer,
+  MobileChatEmpty,
+  MobileChatHeader,
+  MobileChatScreen,
+  MobileDmMessageList,
+  MobileMenuItem,
+  useMobileStickyBottom,
+} from "@/components/messages/mobile/MobileChatUi";
 import { isExternalChatMedia } from "@/lib/chat-media";
 import type { GiphyMedia } from "@/lib/giphy-types";
 import {
@@ -154,6 +166,7 @@ export function DirectChat({
   const [editing, setEditing] = useState<DirectMessage | null>(null);
   const [attachment, setAttachment] = useState<DirectAttachmentDraft | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [attachTab, setAttachTab] = useState<"images" | "gif">("images");
   const [attachError, setAttachError] = useState<string | null>(null);
   const [attachBusyLabel, setAttachBusyLabel] = useState<string | null>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
@@ -167,6 +180,9 @@ export function DirectChat({
   const [lightbox, setLightbox] = useState<ChatMessage | null>(null);
   const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileQuery, setMobileQuery] = useState("");
 
   const activeRoom =
     rooms?.rooms.find((room) => room.id === activeRoomId) ?? rooms?.rooms[0] ?? null;
@@ -1035,6 +1051,7 @@ export function DirectChat({
   const openAttach = useCallback(() => {
     if (editing || sendingRef.current) return;
     setAttachError(null);
+    setAttachTab("images");
     setAttachOpen(true);
   }, [editing]);
 
@@ -1733,6 +1750,403 @@ export function DirectChat({
     ongoingCall &&
     ongoingCall.id !== activeCallSession?.id &&
     incoming?.id !== ongoingCall.id;
+
+  const mobileMessages = useMemo<ChatMsg[]>(() => {
+    const persisted = messages.map((message) => {
+      const own = message.senderId === me.id;
+      const deleted = Boolean(message.deletedAt);
+      const filename =
+        message.meta && typeof message.meta.filename === "string"
+          ? message.meta.filename
+          : null;
+      return {
+        id: message.id,
+        own,
+        name: own ? "You" : message.senderName || peer.name,
+        avatar: message.senderAvatarUrl ?? peer.avatarUrl ?? "",
+        text: deleted ? "Message deleted" : message.body,
+        time: chatMessageTime(message.createdAt),
+        kind: message.kind as ChatMsg["kind"],
+        attachmentUrl: deleted ? null : message.attachmentUrl,
+        attachmentMime: deleted ? null : message.attachmentMime,
+        filename,
+        createdAt: message.createdAt,
+        pending: false,
+        meta: message.meta,
+        conversationId: message.conversationId,
+        peerId: peer.id,
+        senderId: message.senderId,
+        reactions: deleted ? [] : message.reactions,
+        canDelete: !deleted && message.canDelete,
+        canEdit: !deleted && message.canEdit,
+        deletedAt: message.deletedAt,
+        editedAt: message.editedAt,
+        pinnedAt: message.pinnedAt,
+        replyToId: message.replyToId,
+        roomId: message.roomId ?? null,
+        replyTo: message.replyTo
+          ? `${message.replyTo.senderName}: ${replySnippet(message.replyTo)}`
+          : undefined,
+      } satisfies ChatMsg;
+    });
+    const pendingMessages = pending.map((item) => ({
+      id: item.id,
+      own: true,
+      name: "You",
+      avatar: "",
+      text: item.body,
+      time: chatMessageTime(item.createdAt),
+      kind: (item.kind === "call" || item.kind === "system"
+        ? "text"
+        : item.kind) as ChatMsg["kind"],
+      attachmentUrl: item.previewUrl,
+      attachmentMime: null,
+      filename: item.filename,
+      createdAt: item.createdAt,
+      pending: true,
+      senderId: me.id,
+      peerId: peer.id,
+      roomId: activeRoomId || null,
+      replyTo: item.replyTo
+        ? `${item.replyTo.author}: ${item.replyTo.text}`
+        : undefined,
+    } satisfies ChatMsg));
+    return [...persisted, ...pendingMessages];
+  }, [
+    activeRoomId,
+    me.id,
+    messages,
+    peer.avatarUrl,
+    peer.id,
+    peer.name,
+    pending,
+  ]);
+
+  const mobileSeen = useCallback(
+    (message: ChatMsg) => {
+      if (!peerReadAt || !message.createdAt) return false;
+      return Date.parse(peerReadAt) >= Date.parse(message.createdAt);
+    },
+    [peerReadAt],
+  );
+
+  const visibleMobileMessages = useMemo(() => {
+    const needle = mobileQuery.trim().toLowerCase();
+    if (!needle) return mobileMessages;
+    return mobileMessages.filter((message) => {
+      if (message.deletedAt) return false;
+      return [message.text, message.filename ?? "", message.name].some((value) =>
+        value.toLowerCase().includes(needle),
+      );
+    });
+  }, [mobileMessages, mobileQuery]);
+
+  useMobileStickyBottom(
+    scrollRef,
+    isMobile ? `${conversationId ?? "new"}:${activeRoomId}` : null,
+  );
+
+  const handleMobileDelete = useCallback(
+    async (message: ChatMsg) => {
+      const result = await deleteChatMessage(message.id);
+      if (!result.ok) {
+        showToast(result.error);
+        throw new Error(result.error);
+      }
+      handleDeleted(message.id);
+    },
+    [handleDeleted, showToast],
+  );
+
+  if (isMobile) {
+    return (
+      <MobileChatScreen signalConversation={false}>
+        <MobileChatHeader
+          title={peer.name}
+          subtitle={statusLine}
+          avatarName={peer.name}
+          avatarUrl={peer.avatarUrl}
+          online={peerOnline}
+          backHref="/messages"
+          backLabel="Back to messages"
+          onCall={() => void startDirectCall("voice")}
+          callLabel={`Voice call ${peer.name}`}
+          onVideo={() => void startDirectCall("video")}
+          videoLabel={`Video call ${peer.name}`}
+          menuOpen={menuOpen}
+          onToggleMenu={() => setMenuOpen((open) => !open)}
+          onCloseMenu={() => setMenuOpen(false)}
+          menuLabel="Conversation menu"
+          menu={
+            <>
+              <MobileMenuItem
+                label="Search in conversation"
+                icon={<Search size={17} aria-hidden />}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (mobileSearchOpen) {
+                    setMobileSearchOpen(false);
+                    setMobileQuery("");
+                  } else {
+                    setMobileSearchOpen(true);
+                  }
+                }}
+              />
+              <div className="mchat-menu-sep" />
+              <MobileMenuItem
+                label={pinnedOpen ? "Hide pinned messages" : "Pinned messages"}
+                icon={<Pin size={17} aria-hidden />}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPinnedOpen((open) => !open);
+                }}
+              />
+              {profileHref ? (
+                <MobileMenuItem
+                  label="View profile"
+                  icon={<UserRound size={17} aria-hidden />}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    router.push(profileHref);
+                  }}
+                />
+              ) : null}
+            </>
+          }
+          search={
+            mobileSearchOpen ? (
+              <>
+                <div className="mchat-search-row">
+                  <Search size={17} className="shrink-0 text-[#9da2a8]" aria-hidden />
+                  <input
+                    value={mobileQuery}
+                    type="search"
+                    enterKeyHint="search"
+                    autoFocus
+                    onChange={(event) => setMobileQuery(event.target.value)}
+                    placeholder="Search conversation"
+                    aria-label="Search conversation"
+                  />
+                  {mobileQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      className="mchat-search-clear"
+                      onClick={() => setMobileQuery("")}
+                    >
+                      <X size={17} aria-hidden />
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : undefined
+          }
+        />
+
+        {showOngoingCall ? (
+          <div className="mchat-call-banner-wrap">
+            <div className="mchat-call-banner">
+              <span className="mchat-call-banner-icon">
+                {ongoingCall.callType === "video" ? (
+                  <Video size={15} aria-hidden />
+                ) : (
+                  <Phone size={15} aria-hidden />
+                )}
+              </span>
+              <span className="mchat-call-banner-text">
+                <span className="mchat-call-banner-title">
+                  Ongoing {ongoingCall.callType === "video" ? "video" : "voice"} call
+                </span>
+                <span className="mchat-call-banner-sub">
+                  {ongoingCall.initiatorName} started this call
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void joinCall(ongoingCall.id)}
+                className="mchat-call-banner-btn"
+              >
+                Join call
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {pinnedOpen ? (
+          <div className="mchat-pin-panel">
+            <PinnedPanel
+              pinned={pinned}
+              onClose={() => setPinnedOpen(false)}
+              onJump={jumpToMessage}
+              emptyHint="No pinned messages yet. Pin a message from its action menu and it will stay here."
+            />
+          </div>
+        ) : null}
+
+        <div className="mchat-body">
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            className="mchat-scroll"
+            aria-label={`Messages with ${peer.name}`}
+          >
+            <div className="mchat-thread">
+              {olderLoading ? (
+                <p role="status" aria-live="polite" className="mchat-older-status">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  Loading older messages…
+                </p>
+              ) : null}
+              {olderError ? (
+                <div role="alert" className="mchat-older-error">
+                  <span>{olderError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOlderError(null);
+                      void loadOlder();
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : null}
+              {hasMore && mobileMessages.length > 0 && !olderLoading && !olderError ? (
+                <div className="flex justify-center pb-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void loadOlder()}
+                    className="mchat-older-btn"
+                  >
+                    Load older messages
+                  </button>
+                </div>
+              ) : null}
+              {!roomLoading && visibleMobileMessages.length === 0 ? (
+                <MobileChatEmpty
+                  text={
+                    mobileQuery.trim()
+                      ? "No matches in this chat"
+                      : "No messages yet. Say the first signal."
+                  }
+                />
+              ) : null}
+              {!roomLoading ? (
+                <MobileDmMessageList
+                  messages={visibleMobileMessages}
+                  viewerId={me.id}
+                  peerId={peer.id}
+                  activeActionsId={activeActionsId}
+                  onActiveActionsChange={setActiveActionsId}
+                  onReply={(message) => {
+                    const found = messagesRef.current.find((item) => item.id === message.id);
+                    if (found) startReply(found);
+                  }}
+                  onDelete={handleMobileDelete}
+                  onReact={(message, emoji) => {
+                    const found = messagesRef.current.find((item) => item.id === message.id);
+                    if (found) void handleReact(found, emoji);
+                  }}
+                  onPin={(message) => {
+                    const found = messagesRef.current.find((item) => item.id === message.id);
+                    if (found) void handlePin(found);
+                  }}
+                  onEdit={(message) => {
+                    const found = messagesRef.current.find((item) => item.id === message.id);
+                    if (found) startEdit(found);
+                  }}
+                  onForwarded={() => {
+                    window.setTimeout(() => void refreshNow(), 350);
+                  }}
+                  onNotify={showToast}
+                  onOpenImage={(message) => {
+                    const found = messagesRef.current.find((item) => item.id === message.id);
+                    if (found) openLightbox(found);
+                  }}
+                  onOpenRoom={(roomId) => void openRoomById(roomId)}
+                  onJumpTo={jumpToMessage}
+                  ownSeen={mobileSeen}
+                  isLeader
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {roomUi?.status === "paused" ? (
+          <footer className="mchat-composer">
+            <p role="status" className="mchat-composer-note">
+              {roomLabel(roomUi)} is paused. The composer is disabled until an admin resumes it.
+            </p>
+          </footer>
+        ) : (
+          <MobileChatComposer
+            text={text}
+            onTextChange={handleTextChange}
+            onTextBlur={stopTyping}
+            textareaRef={textareaRef}
+            placeholder={editing ? "Edit message" : `Message ${peer.name}`}
+            canSend={canSend}
+            sending={sending}
+            onSend={() => void handleSend()}
+            onPickFile={(kind, file) => applyPickedFile(kind, file, false)}
+            onOpenGif={() => {
+              if (editing || sendingRef.current) return;
+              setAttachError(null);
+              setAttachTab("gif");
+              setAttachOpen(true);
+            }}
+            onInsertEmoji={handleSheetEmoji}
+            editing={!!editing}
+            onCancelEdit={cancelEdit}
+            replyingTo={replyingToPreview}
+            onCancelReply={cancelReply}
+            typingNames={typingNames}
+            error={composerError}
+            topContent={
+              attachment ? (
+                <MobileAttachmentPreview
+                  kind={attachment.kind}
+                  filename={attachment.filename}
+                  bytes={attachment.bytes}
+                  previewUrl={attachment.previewUrl}
+                  onClear={clearAttachment}
+                />
+              ) : null
+            }
+          />
+        )}
+
+        {attachOpen ? (
+          <AttachSheet
+            onClose={closeAttach}
+            onPickFile={handlePickFile}
+            onPickGiphy={handlePickGiphy}
+            onEmoji={handleSheetEmoji}
+            busyLabel={attachBusyLabel}
+            error={attachError}
+            pdfHint="PDF up to 10 MB. Only the two of you can open it."
+            initialTab={attachTab}
+          />
+        ) : null}
+
+        {toast ? (
+          <div
+            key={toast.key}
+            role="status"
+            aria-live="polite"
+            className="mchat-toast pointer-events-none fixed bottom-24 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 truncate rounded-full border border-white/10 bg-[#17191c] px-4 py-2 text-xs font-medium text-white"
+          >
+            {toast.text}
+          </div>
+        ) : null}
+
+        {lightbox ? (
+          <ImageLightbox message={lightbox} onClose={() => setLightbox(null)} />
+        ) : null}
+      </MobileChatScreen>
+    );
+  }
 
   return (
     <div className="gc-root flex h-dvh w-full min-w-0 overflow-hidden bg-[#0F0F0F] text-[#f4f4f5]">

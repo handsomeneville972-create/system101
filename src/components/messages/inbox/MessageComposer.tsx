@@ -19,6 +19,11 @@ import {
 } from "@/components/messages/messages-ui";
 import { validateDirectAttachment } from "@/components/messages/direct/direct-attachments";
 import { formatBytes } from "@/components/messages/chat/chat-ui";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
+import {
+  MobileAttachmentPreview,
+  MobileChatComposer,
+} from "@/components/messages/mobile/MobileChatUi";
 
 export type ComposerAttachment = {
   kind: "pdf" | "image" | "gif";
@@ -64,6 +69,7 @@ export function MessageComposer({
   replyingTo?: { name: string; text: string } | null;
   onCancelReply?: () => void;
 }) {
+  const isMobile = useIsMobile();
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<ComposerAttachment | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -182,6 +188,58 @@ export function MessageComposer({
     }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
+
+  if (isMobile) {
+    if (readOnlyNote) {
+      return (
+        <footer className="mchat-composer">
+          <p role="status" data-testid="room-paused-composer" className="mchat-composer-note">
+            {readOnlyNote}
+          </p>
+        </footer>
+      );
+    }
+    if (blockedName) {
+      return (
+        <footer className="mchat-composer">
+          <p className="mchat-composer-note">
+            You blocked {blockedName}. Unblock from the conversation menu to message.
+          </p>
+        </footer>
+      );
+    }
+    return (
+      <MobileChatComposer
+        text={text}
+        onTextChange={setText}
+        textareaRef={textareaRef}
+        placeholder={placeholder}
+        canSend={!blockedName && !sending && (text.trim().length > 0 || !!attachment)}
+        sending={sending}
+        onSend={() => void submit()}
+        onPickFile={(kind, file) => stageFile(kind, file)}
+        onOpenGif={onOpenGif}
+        onInsertEmoji={insertEmoji}
+        onSignal={() => onCreateSuggy(text.trim())}
+        replyingTo={
+          replyingTo ? { author: replyingTo.name, text: replyingTo.text } : null
+        }
+        onCancelReply={onCancelReply}
+        error={null}
+        topContent={
+          attachment ? (
+            <MobileAttachmentPreview
+              kind={attachment.kind}
+              filename={attachment.filename}
+              bytes={attachment.bytes}
+              previewUrl={attachment.previewUrl}
+              onClear={clearAttachment}
+            />
+          ) : null
+        }
+      />
+    );
+  }
 
   if (readOnlyNote) {
     return (

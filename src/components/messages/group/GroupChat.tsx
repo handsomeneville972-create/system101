@@ -64,7 +64,13 @@ import type {
 } from "@/lib/data/group-chat";
 import { GroupOngoingCallBanner } from "@/components/calls/GroupOngoingCallBanner";
 import { imageSize, newId } from "@/components/messages/chat/chat-ui";
-import { AttachSheet, type AttachFileKind } from "./AttachSheet";
+import { AttachSheet, type AttachFileKind, type AttachPanel } from "./AttachSheet";
+import {
+  MobileChatComposer,
+  MobileHoneycombBackground,
+  useMobileChatViewport,
+  useMobileStickyBottom,
+} from "@/components/messages/mobile/MobileChatUi";
 import { isExternalChatMedia } from "@/lib/chat-media";
 import type { GiphyMedia } from "@/lib/giphy-types";
 import { BottomSheet } from "./BottomSheet";
@@ -138,7 +144,7 @@ function writePinnedMinimized(value: boolean) {
 }
 
 type SheetState =
-  | { kind: "attach" }
+  | { kind: "attach"; tab?: AttachPanel }
   | { kind: "create" }
   | { kind: "info" }
   | { kind: "leave" }
@@ -449,6 +455,11 @@ export function GroupChat({
   );
   const roomPaused = activeRoom?.status === "paused";
   const isMobile = useIsMobile();
+  const mobileViewport = useMobileChatViewport(isMobile);
+  useMobileStickyBottom(
+    scrollRef,
+    isMobile && section === "chat" ? `${conversationId}:${activeRoomId}` : null,
+  );
   const roomUi = isMobile ? null : activeRoom;
   const roomIsEmpty = messages.length === 0 && pending.length === 0;
 
@@ -1993,6 +2004,7 @@ export function GroupChat({
       const validation = validateAttachment(kind, file);
       if (!validation.ok) {
         setAttachError(validation.error);
+        showToast(validation.error);
         return;
       }
 
@@ -2038,9 +2050,9 @@ export function GroupChat({
             prev.filter((item) => item.id !== pendingId)
           );
           cleanupPreview();
-          setAttachError(
-            uploadErrorMessage(uploadError.message, kind)
-          );
+          const uploadMessage = uploadErrorMessage(uploadError.message, kind);
+          setAttachError(uploadMessage);
+          showToast(uploadMessage);
           return;
         }
         uploaded = true;
@@ -2075,6 +2087,7 @@ export function GroupChat({
           );
           cleanupPreview();
           setAttachError(result.error);
+          showToast(result.error);
           return;
         }
         setPending((prev) =>
@@ -2091,12 +2104,13 @@ export function GroupChat({
         setPending((prev) => prev.filter((item) => item.id !== pendingId));
         cleanupPreview();
         setAttachError("Could not send that attachment. Try again.");
+        showToast("Could not send that attachment. Try again.");
       } finally {
         attachBusyRef.current = false;
         setAttachBusyLabel(null);
       }
     },
-    [conversationId, me.id, mergeCanonical, roomPaused, slug]
+    [conversationId, me.id, mergeCanonical, roomPaused, showToast, slug]
   );
 
   const handleEmoji = useCallback((emoji: string) => {
@@ -2530,13 +2544,24 @@ export function GroupChat({
     roomIsEmpty &&
     (!activeRoom || activeRoom.section !== "voice");
 
+  const mobileStyle = isMobile
+    ? {
+        height: mobileViewport.height ? `${mobileViewport.height}px` : undefined,
+        transform: mobileViewport.offsetTop
+          ? `translate3d(0, ${mobileViewport.offsetTop}px, 0)`
+          : undefined,
+      }
+    : undefined;
+
   return (
     <div
       className={`gc-root flex min-h-0 w-full min-w-0 overflow-hidden bg-black text-[#f5f5f4] ${
-        embedded ? "h-full" : "h-dvh"
+        isMobile ? "gc-root--mobile" : embedded ? "h-full" : "h-dvh"
       }`}
+      style={mobileStyle}
     >
-      {rooms ? (
+      {isMobile ? <MobileHoneycombBackground /> : null}
+      {rooms && !isMobile ? (
         <RoomsPanel
           bundle={rooms}
           activeRoomId={activeRoomId}
@@ -2545,7 +2570,11 @@ export function GroupChat({
           onToast={showToast}
         />
       ) : null}
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black md:my-3 md:mr-3 md:rounded-[22px] md:border md:border-[var(--line)]">
+      <div
+        className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black md:my-3 md:mr-3 md:rounded-[22px] md:border md:border-[var(--line)] ${
+          isMobile ? "mchat-inner" : ""
+        }`}
+      >
       <GroupChatHeader
         section={section}
         embedded={embedded}
@@ -2575,7 +2604,13 @@ export function GroupChat({
       />
 
       {section === "chat" ? (
-        <GroupOngoingCallBanner conversationId={conversationId} />
+        isMobile ? (
+          <div className="mchat-call-banner-wrap">
+            <GroupOngoingCallBanner conversationId={conversationId} />
+          </div>
+        ) : (
+          <GroupOngoingCallBanner conversationId={conversationId} />
+        )
       ) : null}
 
       {section === "chat" && roomUi?.status === "paused" ? (
@@ -2630,9 +2665,9 @@ export function GroupChat({
           section !== "chat"
             ? "border-t border-[rgba(235,235,235,0.14)]"
             : ""
-        }`}
+        } ${isMobile ? "mchat-scroll" : ""}`}
       >
-        <div className="mx-auto w-full max-w-3xl">
+        <div className={isMobile ? "mchat-scroll-inner" : "mx-auto w-full max-w-3xl"}>
           {section === "chat" ? (
             roomLoading ? (
               <div role="status" aria-live="polite" className="space-y-3 px-4 py-6" data-testid="room-loading">
@@ -2784,6 +2819,7 @@ export function GroupChat({
                 seenLabel={seenLabel}
                 onNotify={showToast}
                 onOpenRoom={(roomId) => void loadRoomById(roomId)}
+                mobile={isMobile}
               />
             </>
             )
@@ -2834,6 +2870,37 @@ export function GroupChat({
               {roomLabel(roomUi as ChatRoom)} is paused. The composer is disabled until an admin resumes it.
             </div>
           </footer>
+        ) : isMobile ? (
+          <MobileChatComposer
+            text={text}
+            onTextChange={handleTextChange}
+            onTextBlur={stopTyping}
+            textareaRef={textareaRef}
+            placeholder={
+              editing
+                ? "Edit message"
+                : replyingToPreview
+                  ? `Reply to ${replyingToPreview.author}`
+                  : `Message ${group.name}`
+            }
+            canSend={canSend}
+            sending={sending}
+            onSend={() => void handleSend()}
+            onPickFile={(kind, file) => void handlePickFile(kind, file)}
+            onOpenGif={() => {
+              if (editing || sendingRef.current) return;
+              setAttachError(null);
+              setSheet({ kind: "attach", tab: "gif" });
+            }}
+            onInsertEmoji={handleEmoji}
+            onSignal={handleOpenCreate}
+            editing={!!editing}
+            onCancelEdit={cancelEdit}
+            replyingTo={replyingToPreview}
+            onCancelReply={cancelReply}
+            typingNames={typingNames}
+            error={composerError}
+          />
         ) : (
           <GroupComposer
             groupName={
@@ -2868,7 +2935,9 @@ export function GroupChat({
           key={toast.key}
           role="status"
           aria-live="polite"
-          className="gc-toast-up pointer-events-none absolute left-1/2 z-30 max-w-[calc(100%-2rem)] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-[rgba(235,235,235,0.38)] bg-[#1f1f1f] px-4 py-2.5 text-[13px] font-semibold text-white shadow-2xl"
+          className={`gc-toast-up pointer-events-none absolute left-1/2 z-30 max-w-[calc(100%-2rem)] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-[rgba(235,235,235,0.38)] bg-[#1f1f1f] px-4 py-2.5 text-[13px] font-semibold text-white shadow-2xl ${
+            isMobile ? "mchat-toast" : ""
+          }`}
           style={{ bottom: toastBottom }}
         >
           {toast.text}
@@ -2887,6 +2956,7 @@ export function GroupChat({
           onEmoji={handleEmoji}
           busyLabel={attachBusyLabel}
           error={attachError}
+          initialTab={sheet.tab ?? "images"}
         />
       ) : null}
 

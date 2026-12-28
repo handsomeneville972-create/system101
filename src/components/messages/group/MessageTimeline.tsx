@@ -13,6 +13,7 @@ import type {
 } from "@/lib/data/group-chat";
 import { SignalCard } from "./SignalCard";
 import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
+import { MobileChatAvatar, MobileChatEmpty } from "@/components/messages/mobile/MobileChatUi";
 import {
   EbookuCard,
   GroupInviteCard,
@@ -174,6 +175,8 @@ type MessageTimelineProps = {
   seenLabel: string | null;
   onNotify?: (message: string) => void;
   onOpenRoom?: (roomId: string) => void;
+  /** Mobile DM/group reference skin. Desktop rendering is untouched. */
+  mobile?: boolean;
 };
 
 export function MessageTimeline({
@@ -204,6 +207,7 @@ export function MessageTimeline({
   seenLabel,
   onNotify,
   onOpenRoom,
+  mobile = false,
 }: MessageTimelineProps) {
   const normalizedQuery = query.trim().toLowerCase();
   const signalById = new Map(signals.map((signal) => [signal.id, signal]));
@@ -359,6 +363,15 @@ export function MessageTimeline({
 
   const visible = entries.filter((entry) => entryMatches(entry, normalizedQuery));
   if (visible.length === 0) {
+    if (mobile) {
+      return (
+        <div className="mchat-msg-list">
+          <MobileChatEmpty
+            text={normalizedQuery ? "No matches in this chat" : "No messages yet"}
+          />
+        </div>
+      );
+    }
     return (
       <div className="flex flex-col gap-4 px-3.5 py-3">
         <EmptyWeb label={normalizedQuery ? "No matches in this chat" : "No messages yet"} />
@@ -377,6 +390,14 @@ export function MessageTimeline({
         : reply?.hasImage
           ? "Photo"
           : "Message unavailable";
+    if (mobile) {
+      return (
+        <span className="mchat-quote">
+          <span className="mchat-quote-label">{author}</span>
+          <span className="mchat-quote-text">{quote}</span>
+        </span>
+      );
+    }
     return (
       <span className="mb-2 block rounded-[10px] border-l-2 border-white/70 bg-black/35 px-2.5 py-1.5 text-left">
         <span className="block text-[11px] font-bold text-white">{author}</span>
@@ -385,13 +406,24 @@ export function MessageTimeline({
     );
   };
 
-  const ownReceipt = (createdAt: string, isLastOwn: boolean) => (
-    <p className="mt-1.5 flex items-center gap-1.5 pr-1 text-[12px] text-[#a3a3a3]">
-      <span>{chatMessageTime(createdAt)}</span>
-      <CheckCheck size={16} className="text-white" aria-hidden />
-      {isLastOwn && seenLabel ? <span>{seenLabel}</span> : null}
-    </p>
-  );
+  const ownReceipt = (createdAt: string, isLastOwn: boolean) => {
+    if (mobile) {
+      const read = isLastOwn && Boolean(seenLabel);
+      return (
+        <p className={`mchat-meta mchat-meta--own ${read ? "mchat-meta--read" : ""}`}>
+          <span>{chatMessageTime(createdAt)}</span>
+          <CheckCheck size={16} strokeWidth={2.2} aria-hidden />
+        </p>
+      );
+    }
+    return (
+      <p className="mt-1.5 flex items-center gap-1.5 pr-1 text-[12px] text-[#a3a3a3]">
+        <span>{chatMessageTime(createdAt)}</span>
+        <CheckCheck size={16} className="text-white" aria-hidden />
+        {isLastOwn && seenLabel ? <span>{seenLabel}</span> : null}
+      </p>
+    );
+  };
 
   const forwardedFrom = (message: GroupChatMessage): string | null => {
     const forwarded = message.meta?.forwarded;
@@ -405,7 +437,7 @@ export function MessageTimeline({
   const forwardedLabel = (message: GroupChatMessage) => {
     const name = forwardedFrom(message);
     return name ? (
-      <span className="mb-1 block text-[11px] font-medium text-[#a3a3a3]">
+      <span className={mobile ? "mchat-forwarded" : "mb-1 block text-[11px] font-medium text-[#a3a3a3]"}>
         Forwarded from {name}
       </span>
     ) : null;
@@ -417,18 +449,27 @@ export function MessageTimeline({
     own: boolean
   ) => {
     const bKind = entry.bubbleKind;
+    const bubbleTone = own ? "mchat-bubble--own" : "mchat-bubble--other";
     if (bKind === "text") {
       return (
         <div
           className={
-            own
-              ? "max-w-full rounded-[16px] bg-[#2b2b2b] px-4 py-3 text-left"
-              : "block max-w-[88%] rounded-[16px] bg-[#1d1d1d] px-4 py-3 text-left"
+            mobile
+              ? `mchat-bubble ${bubbleTone}`
+              : own
+                ? "max-w-full rounded-[16px] bg-[#2b2b2b] px-4 py-3 text-left"
+                : "block max-w-[88%] rounded-[16px] bg-[#1d1d1d] px-4 py-3 text-left"
           }
         >
           {forwardedLabel(message)}
           {replyQuote(message)}
-          <span className="block whitespace-pre-wrap text-[15.5px] leading-[1.5] text-[#f5f5f4] [overflow-wrap:anywhere]">
+          <span
+            className={
+              mobile
+                ? "mchat-text block whitespace-pre-wrap [overflow-wrap:anywhere]"
+                : "block whitespace-pre-wrap text-[15.5px] leading-[1.5] text-[#f5f5f4] [overflow-wrap:anywhere]"
+            }
+          >
             {entry.text || "\u00a0"}
           </span>
         </div>
@@ -436,7 +477,13 @@ export function MessageTimeline({
     }
     if (bKind === "pdf") {
       return (
-        <div className="block max-w-full text-left">
+        <div
+          className={
+            mobile
+              ? `mchat-bubble ${bubbleTone} block max-w-full text-left`
+              : "block max-w-full text-left"
+          }
+        >
           {forwardedLabel(message)}
           {replyQuote(message)}
           <PdfCard
@@ -448,6 +495,32 @@ export function MessageTimeline({
             bytes={message.attachmentBytes ?? null}
             url={message.attachmentUrl}
           />
+        </div>
+      );
+    }
+    if (mobile) {
+      return (
+        <div
+          className={
+            entry.text
+              ? `mchat-bubble ${bubbleTone} max-w-full text-left`
+              : "mchat-media-wrap block max-w-full text-left"
+          }
+        >
+          {forwardedLabel(message)}
+          {replyQuote(message)}
+          <MediaCard
+            url={message.attachmentUrl}
+            kind={bKind === "gif" ? "gif" : "image"}
+            alt={own ? `Photo shared by ${me.name}` : `Photo shared by ${entry.senderName}`}
+            onOpen={onOpenLightbox}
+            className={entry.text ? "" : "mchat-media-card"}
+          />
+          {entry.text ? (
+            <span className="mchat-text mt-1.5 block whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {entry.text}
+            </span>
+          ) : null}
         </div>
       );
     }
@@ -506,11 +579,70 @@ export function MessageTimeline({
         onDelete={() => onDelete(message)}
         onReact={(emoji) => onReact(message, emoji)}
         onNotify={onNotify}
-        className={own ? undefined : bKind === "text" ? "max-w-[88%]" : "max-w-full"}
+        className={
+          mobile
+            ? "mchat-action-wrap"
+            : own
+              ? undefined
+              : bKind === "text"
+                ? "max-w-[88%]"
+                : "max-w-full"
+        }
       >
         {bubbleBody(message, entry, own)}
       </MessageActionWrapper>
     );
+
+    if (mobile) {
+      if (own) {
+        return (
+          <div
+            key={entry.id}
+            id={`message-${entry.id}`}
+            data-message-id={entry.id}
+            className="mchat-group-msg mchat-group-msg--own"
+          >
+            <div className="mchat-group-content">
+              {actions}
+              <MessageReactions
+                reactions={message.reactions ?? []}
+                align="end"
+                onToggle={(emoji) => onReact(message, emoji)}
+              />
+              {ownReceipt(entry.createdAt, isLastOwn)}
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div
+          key={entry.id}
+          id={`message-${entry.id}`}
+          data-message-id={entry.id}
+          className="mchat-group-msg"
+        >
+          <MobileChatAvatar
+            src={message.senderAvatarUrl}
+            name={entry.senderName}
+            size={38}
+            className="mchat-group-avatar"
+          />
+          <div className="mchat-group-content">
+            <p className="mchat-sender-row">
+              <span className="mchat-sender-name">{entry.senderName}</span>
+              <span className="mchat-sender-time">{time}</span>
+            </p>
+            {actions}
+            {message.editedAt ? <span className="mchat-meta">edited</span> : null}
+            <MessageReactions
+              reactions={message.reactions ?? []}
+              align="start"
+              onToggle={(emoji) => onReact(message, emoji)}
+            />
+          </div>
+        </div>
+      );
+    }
 
     if (own) {
       return (
@@ -579,6 +711,63 @@ export function MessageTimeline({
   ) => {
     const item = entry.pending;
     const time = chatMessageTime(entry.createdAt);
+    if (mobile) {
+      return (
+        <div
+          key={entry.id}
+          className="mchat-group-msg mchat-group-msg--own opacity-80"
+        >
+          <div className="mchat-group-content">
+            {item.kind === "text" ? (
+              <div className="mchat-bubble mchat-bubble--own">
+                {item.replyTo ? (
+                  <span className="mchat-quote">
+                    <span className="mchat-quote-label">{item.replyTo.author}</span>
+                    <span className="mchat-quote-text">{item.replyTo.body}</span>
+                  </span>
+                ) : null}
+                <span className="mchat-text block whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {item.body || "\u00a0"}
+                </span>
+              </div>
+            ) : item.kind === "pdf" ? (
+              <div className="mchat-bubble mchat-bubble--own">
+                <PdfCard
+                  filename={item.filename || "Document.pdf"}
+                  bytes={item.bytes ?? null}
+                  url={null}
+                />
+              </div>
+            ) : (
+              <div className="mchat-media mchat-media--pending">
+                {item.previewUrl ? (
+                  <img
+                    src={item.previewUrl}
+                    alt="Uploading attachment"
+                    className={item.kind === "gif" ? "gc-gif-zoom" : ""}
+                  />
+                ) : (
+                  <div className="flex h-[140px] w-[220px] max-w-full items-center justify-center text-[12.5px] text-[#9aa0a6]">
+                    Uploading...
+                  </div>
+                )}
+                {item.kind === "gif" ? (
+                  <span className="mchat-gif-label">GIF</span>
+                ) : null}
+              </div>
+            )}
+            <p className="mchat-meta mchat-meta--own">
+              <span>{time}</span>
+              <span
+                className="mchat-send-spin h-3 w-3 animate-spin rounded-full border border-current border-t-transparent"
+                aria-hidden
+              />
+              <span className="mchat-sending">Sending</span>
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <div key={entry.id} className="opacity-80">
         <div className="flex items-start justify-end gap-3">
@@ -663,20 +852,28 @@ export function MessageTimeline({
       previousDay = day;
       previousSender = null;
       nodes.push(
-        <div key={`day-${day}`} className="flex items-center gap-3.5">
-          <span className="h-px flex-1 bg-[rgba(235,235,235,0.14)]" />
-          <span className="rounded-full border border-[rgba(235,235,235,0.14)] bg-[#171717] px-3.5 py-1 text-[11.5px] font-semibold text-[#a3a3a3]">
-            {chatDayLabel(entry.createdAt)}
-          </span>
-          <span className="h-px flex-1 bg-[rgba(235,235,235,0.14)]" />
-        </div>
+        mobile ? (
+          <div key={`day-${day}`} className="mchat-date">
+            <span className="mchat-date-line" aria-hidden />
+            <span className="mchat-date-pill">{chatDayLabel(entry.createdAt)}</span>
+            <span className="mchat-date-line" aria-hidden />
+          </div>
+        ) : (
+          <div key={`day-${day}`} className="flex items-center gap-3.5">
+            <span className="h-px flex-1 bg-[rgba(235,235,235,0.14)]" />
+            <span className="rounded-full border border-[rgba(235,235,235,0.14)] bg-[#171717] px-3.5 py-1 text-[11.5px] font-semibold text-[#a3a3a3]">
+              {chatDayLabel(entry.createdAt)}
+            </span>
+            <span className="h-px flex-1 bg-[rgba(235,235,235,0.14)]" />
+          </div>
+        )
       );
     }
 
     const bubbleLike = entry.type === "bubble" || entry.type === "pending";
     const firstOfGroup = !bubbleLike || previousSender !== entry.senderId;
     const consecutive = bubbleLike && previousSender === entry.senderId;
-    const wrapperClass = consecutive ? "-mt-2.5" : undefined;
+    const wrapperClass = !mobile && consecutive ? "-mt-2.5" : undefined;
 
     let node: React.ReactNode = null;
     if (entry.type === "system") {
@@ -684,12 +881,22 @@ export function MessageTimeline({
       if (metaEvent.startsWith("room_")) {
         node = (
           <RoomSystemLine
+            mobile={mobile}
             body={entry.text}
             meta={entry.meta}
             viewerId={me.id}
             onOpenRoom={onOpenRoom}
-            className="px-4 py-1"
+            className={mobile ? "" : "px-4 py-1"}
           />
+        );
+      } else if (mobile) {
+        node = (
+          <div className="mchat-system-wrap">
+            <p className="mchat-system">
+              <SpiderWeb size={15} className="mchat-system-icon" />
+              <span className="min-w-0">{entry.text}</span>
+            </p>
+          </div>
         );
       } else {
         node = (
@@ -701,7 +908,7 @@ export function MessageTimeline({
       }
     } else if (entry.type === "signal") {
       node = (
-        <div className="pl-[62px]">
+        <div className={mobile ? "mchat-rich" : "pl-[62px]"}>
           <SignalCard
             signal={entry.signal}
             now={now}
@@ -714,7 +921,7 @@ export function MessageTimeline({
       );
     } else if (entry.type === "book") {
       node = (
-        <div className="pl-[62px]">
+        <div className={mobile ? "mchat-rich" : "pl-[62px]"}>
           <EbookuCard
             data={entry.data}
             busy={!!entry.data.ebookId && shelfBusyId === entry.data.ebookId}
@@ -724,13 +931,13 @@ export function MessageTimeline({
       );
     } else if (entry.type === "invite") {
       node = (
-        <div className="pl-[62px]">
+        <div className={mobile ? "mchat-rich" : "pl-[62px]"}>
           <GroupInviteCard data={entry.data} />
         </div>
       );
     } else if (entry.type === "call") {
       node = (
-        <div className="flex justify-center py-0.5">
+        <div className={mobile ? "mchat-call-line" : "flex justify-center py-0.5"}>
           <CallHistoryCard
             meta={entry.meta}
             viewerId={me.id}
@@ -763,7 +970,11 @@ export function MessageTimeline({
     );
   }
 
-  return <div className="flex flex-col gap-4 px-3.5 py-3">{nodes}</div>;
+  return (
+    <div className={mobile ? "mchat-msg-list" : "flex flex-col gap-4 px-3.5 py-3"}>
+      {nodes}
+    </div>
+  );
 }
 
 export function membersById(members: GroupChatMember[]): Map<string, GroupChatMember> {

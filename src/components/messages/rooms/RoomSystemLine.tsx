@@ -2,6 +2,27 @@
 
 import { ArrowUpRight, Pause, Plus, RotateCcw, Trash2 } from "lucide-react";
 
+function SystemWebGlyph() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="mchat-system-icon"
+    >
+      <polygon points="12,1.8 19.2,6 19.2,18 12,22.2 4.8,18 4.8,6" />
+      <polygon points="12,6 15.7,8.1 15.7,15.9 12,18 8.3,15.9 8.3,8.1" />
+      <path d="M12 1.8v4.2M19.2 6l-3.5 2.1M19.2 18l-3.5-2.1M12 22.2V18M4.8 18l3.5-2.1M4.8 6l3.5 2.1M12 6v12M8.3 8.1l7.4 7.8M15.7 8.1l-7.4 7.8" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 const VERB: Record<string, string> = {
   room_created: "created",
   room_paused: "paused",
@@ -20,12 +41,14 @@ export function RoomSystemLine({
   viewerId,
   onOpenRoom,
   className = "",
+  mobile = false,
 }: {
   body: string;
   meta?: Record<string, unknown> | null;
   viewerId: string;
   onOpenRoom?: (roomId: string) => void;
   className?: string;
+  mobile?: boolean;
 }) {
   const event = typeof meta?.event === "string" ? meta.event : "";
   const roomId = typeof meta?.roomId === "string" ? meta.roomId : null;
@@ -59,6 +82,28 @@ export function RoomSystemLine({
           : event === "room_created"
             ? Plus
             : null;
+
+  if (mobile) {
+    return (
+      <div className={`mchat-system-wrap ${className}`} data-room-system-event={event || "system"}>
+        {clickable ? (
+          <button
+            type="button"
+            onClick={() => onOpenRoom?.(roomId as string)}
+            className="mchat-system mchat-system--button"
+          >
+            <SystemWebGlyph />
+            <span className="min-w-0">{text}</span>
+          </button>
+        ) : (
+          <p className="mchat-system">
+            <SystemWebGlyph />
+            <span className="min-w-0">{text}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex justify-center ${className}`} data-room-system-event={event || "system"}>

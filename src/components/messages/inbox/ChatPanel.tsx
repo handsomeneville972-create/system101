@@ -9,9 +9,11 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Phone,
+  Search,
   UserRound,
   Video,
   VolumeX,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCall } from "@/components/calls/CallProvider";
@@ -41,6 +43,15 @@ import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
 import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
 import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
 import { useIsMobile } from "@/components/calls/use-is-mobile";
+import {
+  MobileChatEmpty,
+  MobileChatHeader,
+  MobileChatScreen,
+  MobileDmMessageList,
+  MobileMenuItem,
+  useMobileConversationSignal,
+  useMobileStickyBottom,
+} from "@/components/messages/mobile/MobileChatUi";
 
 function useClock(): number | null {
   const [now, setNow] = useState<number | null>(null);
@@ -132,6 +143,7 @@ export function ChatPanel({
 }) {
   const now = useClock();
   const isMobile = useIsMobile();
+  useMobileConversationSignal(Boolean(isMobile && mobileActive));
   const roomUi = isMobile ? null : activeRoom;
   const bundleUi = isMobile ? null : roomsBundle;
   const [draftInsert, setDraftInsert] = useState<{ text: string; nonce: number } | null>(null);
@@ -148,6 +160,8 @@ export function ChatPanel({
     incoming,
   } = useCall();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileQuery, setMobileQuery] = useState("");
   const ongoingCall = callForConversation(view.conversationId);
   const showOngoingCall =
     ongoingCall &&
@@ -167,7 +181,18 @@ export function ChatPanel({
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [view.key, messageCount]);
+  }, [view.key, messageCount, isMobile, mobileActive]);
+
+  useMobileStickyBottom(scrollRef, isMobile && mobileActive ? view.key : null);
+
+  const visibleMobileMessages = view.messages.filter((message) => {
+    const needle = mobileQuery.trim().toLowerCase();
+    if (!needle) return true;
+    if (message.deletedAt) return false;
+    return [message.text, message.filename ?? "", message.name].some((value) =>
+      value.toLowerCase().includes(needle),
+    );
+  });
 
   const activeReplyTarget =
     replyTarget &&
@@ -199,6 +224,194 @@ export function ChatPanel({
 
   const headerButton =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-2)] text-zinc-100 transition hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
+
+  if (isMobile) {
+    if (!mobileActive) return null;
+    const mobileOnline = view.presence === "active" || view.activeNow;
+    return (
+      <MobileChatScreen>
+        <MobileChatHeader
+          title={view.name}
+          subtitle={view.handle}
+          avatarName={view.name}
+          avatarUrl={view.avatar}
+          online={mobileOnline}
+          onBack={onBack}
+          backLabel="Back to conversations"
+          onCall={() => onCall("voice")}
+          callLabel={`Call ${view.name}`}
+          onVideo={() => onCall("video")}
+          videoLabel={`Video call ${view.name}`}
+          menuOpen={moreOpen}
+          onToggleMenu={() => setMoreOpen((open) => !open)}
+          onCloseMenu={() => setMoreOpen(false)}
+          menuLabel={`More actions for ${view.name}`}
+          menu={
+            <>
+              <MobileMenuItem
+                label="Search in conversation"
+                icon={<Search size={17} aria-hidden="true" />}
+                onClick={() => {
+                  setMoreOpen(false);
+                  if (mobileSearchOpen) {
+                    setMobileSearchOpen(false);
+                    setMobileQuery("");
+                  } else {
+                    setMobileSearchOpen(true);
+                  }
+                }}
+              />
+              <div className="mchat-menu-sep" />
+              <MobileMenuItem
+                label="View profile"
+                icon={<UserRound size={17} aria-hidden="true" />}
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenProfile();
+                }}
+              />
+              <MobileMenuItem
+                label={view.muted ? "Unmute notifications" : "Mute notifications"}
+                icon={<VolumeX size={17} aria-hidden="true" />}
+                onClick={() => {
+                  setMoreOpen(false);
+                  onMute();
+                }}
+              />
+              <div className="mchat-menu-sep" />
+              <MobileMenuItem
+                label={view.blocked ? "Unblock" : "Block"}
+                icon={<Flag size={17} aria-hidden="true" />}
+                onClick={() => {
+                  setMoreOpen(false);
+                  onBlock();
+                }}
+              />
+            </>
+          }
+          search={
+            mobileSearchOpen ? (
+              <>
+                <div className="mchat-search-row">
+                  <Search size={17} className="shrink-0 text-[#9da2a8]" aria-hidden />
+                  <input
+                    value={mobileQuery}
+                    type="search"
+                    enterKeyHint="search"
+                    autoFocus
+                    onChange={(event) => setMobileQuery(event.target.value)}
+                    placeholder="Search conversation"
+                    aria-label="Search conversation"
+                  />
+                  {mobileQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      className="mchat-search-clear"
+                      onClick={() => setMobileQuery("")}
+                    >
+                      <X size={17} aria-hidden />
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : undefined
+          }
+        />
+
+        {showOngoingCall ? (
+          <div className="mchat-call-banner-wrap">
+            <div className="mchat-call-banner">
+              <span className="mchat-call-banner-icon">
+                {ongoingCall.callType === "video" ? (
+                  <Video size={15} aria-hidden />
+                ) : (
+                  <Phone size={15} aria-hidden />
+                )}
+              </span>
+              <span className="mchat-call-banner-text">
+                <span className="mchat-call-banner-title">
+                  Ongoing {ongoingCall.callType === "video" ? "video" : "voice"} call
+                </span>
+                <span className="mchat-call-banner-sub">
+                  {ongoingCall.initiatorName} started this call
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void joinCall(ongoingCall.id)}
+                className="mchat-call-banner-btn"
+              >
+                Join call
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mchat-body">
+          <div
+            ref={scrollRef}
+            className="mchat-scroll"
+            aria-label={`Messages with ${view.name}`}
+          >
+            <div className="mchat-thread">
+              {visibleMobileMessages.length === 0 ? (
+                <MobileChatEmpty
+                  text={
+                    mobileQuery.trim()
+                      ? "No matches in this chat"
+                      : "No messages yet. Say the first signal."
+                  }
+                />
+              ) : null}
+              {visibleMobileMessages.length > 0 ? (
+                <MobileDmMessageList
+                  messages={visibleMobileMessages}
+                  viewerId={viewerId}
+                  peerId={view.realPeerId}
+                  activeActionsId={activeActionsId}
+                  onActiveActionsChange={setActiveActionsId}
+                  onReply={(target) => {
+                    setActiveActionsId(null);
+                    setReplyTarget(target);
+                  }}
+                  onDelete={async (target) => {
+                    await onDeleteMessage(target.id);
+                  }}
+                  onReact={(target, emoji) => onReactMessage(target.id, emoji)}
+                  onForwarded={onForwarded}
+                  onNotify={onToast}
+                  onOpenRoom={onOpenRoom}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        <MessageComposer
+          key={`${view.key}:${roomUi?.id ?? "main"}`}
+          placeholder={`Message ${view.name}`}
+          onSend={sendWithReply}
+          onCreateSuggy={onCreateSuggy}
+          onOpenGif={onOpenGif}
+          onToast={onToast}
+          blockedName={!roomPaused && view.blocked ? view.name : null}
+          readOnlyNote={null}
+          autoFocus={false}
+          draftInsert={draftInsert}
+          replyingTo={
+            activeReplyTarget
+              ? {
+                  name: activeReplyTarget.own ? "You" : activeReplyTarget.name,
+                  text: replySnippet(activeReplyTarget),
+                }
+              : null
+          }
+          onCancelReply={() => setReplyTarget(null)}
+        />
+      </MobileChatScreen>
+    );
+  }
 
   return (
     <section

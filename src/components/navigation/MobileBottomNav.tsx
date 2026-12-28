@@ -1,6 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { isGroupChatPath } from "@/components/shell/shell-visibility";
+import {
+  getMobileConversationSnapshot,
+  subscribeMobileConversation,
+} from "@/components/messages/mobile/MobileChatUi";
 import { MobileDock } from "@/components/mobile/MobileDock";
 import { MobileGlobalDrawer } from "@/components/mobile/MobileGlobalDrawer";
 import type { AccountMenuAccount } from "@/components/account/AccountMenu";
@@ -32,7 +38,19 @@ export function MobileBottomNav({
   user,
 }: MobileBottomNavProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const groupParam = pathname === "/groups" ? searchParams?.get("group") ?? null : null;
+  const inlineConversationOpen = useSyncExternalStore(
+    subscribeMobileConversation,
+    getMobileConversationSnapshot,
+    () => false,
+  );
+
   if (pathname === "/home" || pathname?.startsWith("/home/")) return null;
+  // Opened conversation pages do not render the bottom dock or drawer at all.
+  if (isGroupChatPath(pathname)) return null;
+  if (groupParam) return null;
+  if (inlineConversationOpen) return null;
 
   return (
     <>

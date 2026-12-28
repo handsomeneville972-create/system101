@@ -20,6 +20,11 @@ import {
   X,
 } from "lucide-react";
 import { useCall } from "@/components/calls/CallProvider";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
+import {
+  MobileChatHeader,
+  MobileMenuItem,
+} from "@/components/messages/mobile/MobileChatUi";
 import {
   GROUP_SECTION_LABEL,
   type GroupMenuAction,
@@ -84,6 +89,7 @@ export function GroupChatHeader({
   muted: boolean;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
   const { startCall, notify } = useCall();
   const startGroupCall = async (callType: "voice" | "video") => {
     const result = await startCall({ conversationId, callType });
@@ -108,6 +114,107 @@ export function GroupChatHeader({
     },
     { id: "leave", label: "Leave group", icon: <LogOut size={18} /> },
   ];
+
+  if (isMobile) {
+    const subtitle = `${memberCount} ${memberCount === 1 ? "member" : "members"} · ${onlineCount} online`;
+    return (
+      <MobileChatHeader
+        title={groupName}
+        subtitle={subtitle}
+        avatarName={groupName}
+        group
+        backHref={embedded ? "/groups" : "/messages"}
+        backLabel={embedded ? "Back to groups" : "Back to messages"}
+        onCall={() => void startGroupCall("voice")}
+        callLabel={`Voice call ${groupName}`}
+        onVideo={() => void startGroupCall("video")}
+        videoLabel={`Video call ${groupName}`}
+        menuOpen={menuOpen}
+        onToggleMenu={onToggleMenu}
+        onCloseMenu={onCloseMenu}
+        menuLabel="Group menu"
+        menu={
+          <>
+            <MobileMenuItem
+              label="Search in conversation"
+              icon={<Search size={17} aria-hidden />}
+              onClick={() => {
+                onCloseMenu();
+                onToggleSearch();
+              }}
+            />
+            <div className="mchat-menu-sep" />
+            {SECTION_ITEMS.map((item) => (
+              <MobileMenuItem
+                key={item.id}
+                label={section === item.id ? `${item.label} ✓` : item.label}
+                icon={item.icon}
+                onClick={() => onSelectSection(item.id)}
+              />
+            ))}
+            <div className="mchat-menu-sep" />
+            {actions.map((item) => (
+              <MobileMenuItem
+                key={item.id}
+                label={item.label}
+                icon={item.icon}
+                onClick={() => onAction(item.id)}
+              />
+            ))}
+          </>
+        }
+        search={
+          searchOpen ? (
+            <>
+              <div className="mchat-search-row">
+                <Search size={17} className="shrink-0 text-[#9da2a8]" aria-hidden />
+                <input
+                  ref={searchRef}
+                  value={query}
+                  type="search"
+                  enterKeyHint="search"
+                  onChange={(event) => onQueryChange(event.target.value)}
+                  placeholder={
+                    section === "chat" && searchScope === "room" && roomLabel
+                      ? `Search ${roomLabel}`
+                      : `Search ${GROUP_SECTION_LABEL[section]}`
+                  }
+                  aria-label={`Search ${GROUP_SECTION_LABEL[section]}`}
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    className="mchat-search-clear"
+                    onClick={() => {
+                      onQueryChange("");
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    <X size={17} aria-hidden />
+                  </button>
+                ) : null}
+              </div>
+              {searchScopeVisible && onSearchScopeChange ? (
+                <div className="mchat-search-scope">
+                  {(["room", "parent"] as const).map((scope) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      aria-pressed={searchScope === scope}
+                      onClick={() => onSearchScopeChange(scope)}
+                    >
+                      {scope === "room" ? "This room" : "Whole group"}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
+    );
+  }
 
   return (
     <header className="relative z-20 shrink-0 px-3.5 pb-2 pt-1">
