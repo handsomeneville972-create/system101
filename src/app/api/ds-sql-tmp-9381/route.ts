@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       };
     };
     if (!Client) return NextResponse.json({ error: "no pg client" }, { status: 500 });
-    const client = new Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
+    const client = new Client({ connectionString: url.replace(/([?&])sslmode=[^&]+(&|$)/, "$1").replace(/[?&]$/, ""), ssl: { rejectUnauthorized: false } });
     await client.connect();
     try {
       const result = await client.query(sql);
