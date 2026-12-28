@@ -30,7 +30,7 @@ export function MainColumn({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         "flex min-h-screen w-full max-w-[680px] min-w-0 flex-col border-r border-neutral-800 pb-20 md:pb-0",
-        wide && "lg:max-w-[1000px]",
+        wide && "lg:max-w-[1000px] xl:max-w-[1512px]",
         workspace && "pb-0 md:pb-0",
       )}
     >

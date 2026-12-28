@@ -27,6 +27,11 @@ export type GroupListRow = {
   active: boolean;
   memberCount: number;
   role: string | null;
+  lastRoomEmoji?: string | null;
+  lastRoomName?: string | null;
+  lastBody?: string | null;
+  lastSender?: string | null;
+  totalUnread?: number;
 };
 
 export function GroupsList({
@@ -190,13 +195,42 @@ export function GroupsList({
                         </div>
                         <p className="mt-0.5 truncate text-[12px] text-zinc-400">
                           {interest}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                          <span className="text-zinc-600"> · </span>
                           {group.memberCount} member{group.memberCount === 1 ? "" : "s"}
-                          {group.active ? "" : " \u00b7 forming"}
+                          {group.active ? "" : " · forming"}
+                        </p>
+                        <p className="mt-0.5 flex min-w-0 items-center gap-1 truncate text-[11px] text-zinc-500">
+                          <span className="shrink-0 font-semibold text-zinc-300">
+                            {group.lastRoomEmoji ?? "💬"} {group.lastRoomName ?? "Main"}
+                          </span>
+                          {group.lastBody || group.lastSender ? (
+                            <>
+                              <span className="shrink-0 text-zinc-600">·</span>
+                              <span className="truncate">
+                                {group.lastSender &&
+                                group.lastBody?.trim() &&
+                                !group.lastBody.trim().startsWith(group.lastSender)
+                                  ? `${group.lastSender}: `
+                                  : ""}
+                                {group.lastBody?.trim() || "Attachment"}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="truncate text-zinc-600">No messages yet</span>
+                          )}
                         </p>
                       </div>
                     </Link>
+                    {(group.totalUnread ?? 0) > 0 ? (
+                      <span
+                        aria-label={`${group.totalUnread} unread`}
+                        className={`inline-flex h-[21px] min-w-[21px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold leading-none ${
+                          active ? "bg-zinc-950 text-white" : "bg-white text-zinc-950"
+                        }`}
+                      >
+                        {(group.totalUnread ?? 0) > 99 ? "99+" : group.totalUnread}
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       aria-label={`Group actions for ${group.name}`}

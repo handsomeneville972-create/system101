@@ -12,6 +12,7 @@ import type {
   GroupShelfBook,
 } from "@/lib/data/group-chat";
 import { SignalCard } from "./SignalCard";
+import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
 import {
   EbookuCard,
   GroupInviteCard,
@@ -67,6 +68,7 @@ type TimelineEntry =
       id: string;
       createdAt: string;
       text: string;
+      meta?: Record<string, unknown>;
     }
   | {
       type: "signal";
@@ -171,6 +173,7 @@ type MessageTimelineProps = {
   lastOwnId: string | null;
   seenLabel: string | null;
   onNotify?: (message: string) => void;
+  onOpenRoom?: (roomId: string) => void;
 };
 
 export function MessageTimeline({
@@ -200,6 +203,7 @@ export function MessageTimeline({
   lastOwnId,
   seenLabel,
   onNotify,
+  onOpenRoom,
 }: MessageTimelineProps) {
   const normalizedQuery = query.trim().toLowerCase();
   const signalById = new Map(signals.map((signal) => [signal.id, signal]));
@@ -223,6 +227,7 @@ export function MessageTimeline({
         id: message.id,
         createdAt: message.createdAt,
         text: message.body,
+        meta,
       });
       continue;
     }
@@ -675,12 +680,25 @@ export function MessageTimeline({
 
     let node: React.ReactNode = null;
     if (entry.type === "system") {
-      node = (
-        <div className="flex items-center justify-center gap-2 px-6 py-1 text-center">
-          <SpiderWeb size={15} className="shrink-0 text-[#737373]" />
-          <span className="text-[12.5px] text-[#a3a3a3]">{entry.text}</span>
-        </div>
-      );
+      const metaEvent = typeof entry.meta?.event === "string" ? entry.meta.event : "";
+      if (metaEvent.startsWith("room_")) {
+        node = (
+          <RoomSystemLine
+            body={entry.text}
+            meta={entry.meta}
+            viewerId={me.id}
+            onOpenRoom={onOpenRoom}
+            className="px-4 py-1"
+          />
+        );
+      } else {
+        node = (
+          <div className="flex items-center justify-center gap-2 px-6 py-1 text-center">
+            <SpiderWeb size={15} className="shrink-0 text-[#737373]" />
+            <span className="text-[12.5px] text-[#a3a3a3]">{entry.text}</span>
+          </div>
+        );
+      }
     } else if (entry.type === "signal") {
       node = (
         <div className="pl-[62px]">

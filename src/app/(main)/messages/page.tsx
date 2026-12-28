@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
 import { directMessageCandidates, directThreadByUsername } from "@/lib/data/direct-messages";
-import { markAllConversationsRead } from "@/lib/data/messages";
 import { inboxThreads } from "@/lib/data/direct-messages";
 import { myGroups } from "@/lib/data/groups";
 import { MessagesClient } from "@/components/messages/inbox/MessagesClient";
@@ -16,19 +15,17 @@ export const metadata: Metadata = {
 };
 
 type MessagesPageProps = {
-  searchParams: Promise<{ dm?: string; to?: string }>;
+  searchParams: Promise<{ dm?: string; to?: string; room?: string }>;
 };
 
 export default async function MessagesPage({ searchParams }: MessagesPageProps) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/messages");
 
-  await markAllConversationsRead();
-
   const viewer = await viewerIdentity();
   if (!viewer) redirect("/auth/sign-in?next=/messages");
 
-  const { dm, to } = await searchParams;
+  const { dm, to, room: requestedRoom } = await searchParams;
   const [candidates, { threads }, memberships] = await Promise.all([
     directMessageCandidates(),
     inboxThreads(),
@@ -39,42 +36,53 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
     group ? [{ id: group.id, name: group.name, slug: group.slug }] : []
   );
 
-  const directThreads = await Promise.all(
-    threads
-      .filter((thread) => thread.kind === "direct" && thread.username)
-      .map(async (thread) => {
-        const result = await directThreadByUsername(thread.username as string);
-        if (result.status !== "ok") return null;
-        const key = `real:${result.peer.username ?? result.peer.id}`;
-        const payload: RealThreadPayload = {
-          key,
-          conversationId: result.conversationId,
-          peer: result.peer,
-          me: { ...result.me, avatarUrl: viewer.avatarUrl ?? null },
-          messages: result.messages,
-        };
-        return payload;
-      }),
+  const wantedDm = dm?.replace(/^@+/, "").toLowerCase();
+  const directThreads = threads.filter((thread) => thread.kind === "direct" && thread.username);
+  const initialThread =
+    directThreads.find(
+      (thread) =>
+        (wantedDm && (thread.username ?? "").toLowerCase() === wantedDm) ||
+        (to &&
+          (thread.username ?? "").toLowerCase() === to.replace(/^@+/, "").toLowerCase()),
+    ) ?? null;
+
+  const payloads = await Promise.all(
+    directThreads.map(async (thread) => {
+      const isInitial = initialThread?.id === thread.id;
+      const result = await directThreadByUsername(
+        thread.username as string,
+        isInitial ? requestedRoom ?? null : null,
+      );
+      if (result.status !== "ok") return null;
+      const key = `real:${result.peer.username ?? result.peer.id}`;
+      const payload: RealThreadPayload = {
+        key,
+        conversationId: result.conversationId,
+        peer: result.peer,
+        me: { ...result.me, avatarUrl: viewer.avatarUrl ?? null },
+        messages: result.messages,
+        hasMore: result.hasMore,
+        pinned: result.pinned,
+        roomId: result.roomId,
+        rooms: result.rooms,
+        lastRoomEmoji: thread.lastRoomEmoji,
+        lastRoomName: thread.lastRoomName,
+        lastRoomId: thread.lastRoomId,
+        totalUnread: thread.totalUnread,
+      };
+      return payload;
+    }),
   );
 
-  const initialRealThreads: RealThreadPayload[] = directThreads.filter(
+  const initialRealThreads: RealThreadPayload[] = payloads.filter(
     (thread): thread is RealThreadPayload => thread !== null,
   );
 
   let initialKey: string | null = null;
-  const wantedDm = dm?.replace(/^@+/, "").toLowerCase();
-  if (wantedDm) {
+  if (initialThread) {
     initialKey =
       initialRealThreads.find(
-        (thread) => (thread.peer.username ?? "").toLowerCase() === wantedDm,
-      )?.key ?? null;
-  }
-  if (!initialKey && to) {
-    initialKey =
-      initialRealThreads.find(
-        (thread) =>
-          thread.peer.id === to ||
-          (thread.peer.username ?? "").toLowerCase() === to.replace(/^@+/, "").toLowerCase(),
+        (thread) => thread.peer.username === initialThread.username,
       )?.key ?? null;
   }
 

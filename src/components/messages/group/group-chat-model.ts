@@ -8,6 +8,7 @@ import type {
 export type RealtimeMessageRow = {
   id: string;
   conversation_id: string;
+  room_id?: string | null;
   sender_id: string;
   body: string;
   attachment_path: string | null;
@@ -90,6 +91,7 @@ export function messageFromRow(
     canDelete: !deleted && kind !== "call" && (row.sender_id === meId || isLeader),
     kind,
     meta: rowMeta(row.meta),
+    roomId: row.room_id ?? null,
   };
 }
 

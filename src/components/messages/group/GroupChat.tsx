@@ -8,9 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Pause } from "lucide-react";
+import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
 import type { FormState } from "@/lib/actions/groups";
 import {
   createGroupSuggyAction,
+  loadGroupChatRoomAction,
   loadGroupShelfAction,
   loadOlderGroupMessagesAction,
   sendGroupMessage,
@@ -21,6 +25,18 @@ import {
   voteGroupSignal,
   type SyncGroupChatResult,
 } from "@/lib/actions/group-chat";
+import {
+  searchChatMessagesAction,
+  selectChatRoomAction,
+} from "@/lib/actions/chat-rooms";
+import {
+  roomLabel,
+  type ChatRoom,
+  type RoomsBundle,
+} from "@/lib/chat-rooms";
+import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
+import { RoomsOct } from "@/components/messages/rooms/RoomsOct";
+import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
 import {
   deleteChatMessage,
   editChatMessage,
@@ -46,7 +62,6 @@ import type {
   GroupChatSignal,
   GroupShelfBook,
 } from "@/lib/data/group-chat";
-import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
 import { GroupOngoingCallBanner } from "@/components/calls/GroupOngoingCallBanner";
 import { imageSize, newId } from "@/components/messages/chat/chat-ui";
 import { AttachSheet, type AttachFileKind } from "./AttachSheet";
@@ -291,6 +306,8 @@ type GroupChatProps = {
   shelf: GroupShelfBook[];
   muted: boolean;
   embedded?: boolean;
+  initialRoomId?: string | null;
+  initialRooms?: RoomsBundle | null;
   leaveAction: (prev: FormState, formData: FormData) => Promise<FormState>;
 };
 
@@ -310,8 +327,19 @@ export function GroupChat({
   shelf: initialShelf,
   muted: initialMuted,
   embedded = false,
+  initialRoomId = null,
+  initialRooms = null,
   leaveAction,
 }: GroupChatProps) {
+  const [rooms, setRooms] = useState<RoomsBundle | null>(initialRooms);
+  const [activeRoomId, setActiveRoomId] = useState<string>(
+    initialRoomId ?? initialRooms?.activeRoomId ?? "",
+  );
+  const [roomLoading, setRoomLoading] = useState(false);
+  const roomSwitchSeqRef = useRef(0);
+  const loadRoomByIdRef = useRef<((roomId: string) => Promise<void>) | null>(null);
+  const activeRoomIdRef = useRef(activeRoomId);
+  const roomsRef = useRef(rooms);
   const [messages, setMessages] = useState<GroupChatMessage[]>(initialMessages);
   const [pending, setPending] = useState<PendingGroupSend[]>([]);
   const [reads, setReads] = useState<ChatRead[]>(initialReads);
@@ -330,6 +358,12 @@ export function GroupChat({
   const [section, setSection] = useState<GroupSection>("chat");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchScope, setSearchScope] = useState<"room" | "parent">("room");
+  const [searchResults, setSearchResults] = useState<
+    import("@/lib/actions/chat-rooms").RoomSearchResult[] | null
+  >(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetState>(null);
 
@@ -408,6 +442,15 @@ export function GroupChat({
   /* -------------------------------------------------------------------- */
   /* Derived values                                                        */
   /* -------------------------------------------------------------------- */
+
+  const activeRoom = useMemo<ChatRoom | null>(
+    () => rooms?.rooms.find((room) => room.id === activeRoomId) ?? rooms?.rooms[0] ?? null,
+    [rooms, activeRoomId],
+  );
+  const roomPaused = activeRoom?.status === "paused";
+  const isMobile = useIsMobile();
+  const roomUi = isMobile ? null : activeRoom;
+  const roomIsEmpty = messages.length === 0 && pending.length === 0;
 
   const onlineCount = useMemo(
     () =>
@@ -495,6 +538,14 @@ export function GroupChat({
   /* -------------------------------------------------------------------- */
 
   useEffect(() => {
+    activeRoomIdRef.current = activeRoomId;
+  }, [activeRoomId]);
+
+  useEffect(() => {
+    roomsRef.current = rooms;
+  }, [rooms]);
+
+  useEffect(() => {
     messagesRef.current = messages;
     const last = messages.at(-1);
     if (last) {
@@ -576,6 +627,164 @@ export function GroupChat({
   }, []);
 
   /* -------------------------------------------------------------------- */
+  /* Rooms: switching, deep links, live bundle updates                     */
+  /* -------------------------------------------------------------------- */
+
+  const applyRoomData = useCallback((data: Extract<import("@/lib/data/group-chat").GroupChatData, { status: "ok" }>) => {
+    setMessages(data.messages);
+    messagesRef.current = data.messages;
+    setPending([]);
+    setReads(data.reads);
+    setPinned(data.pinned);
+    setPinnedSignalId(data.pinnedSignalId);
+    setSignals(data.signals);
+    setHasMore(data.hasMore);
+    hasMoreRef.current = data.hasMore;
+    setOlderError(null);
+    setSelectedId(null);
+    setReplyTo(null);
+    setEditing(null);
+    setText("");
+    setComposerError(null);
+    setSection("chat");
+    setSearchOpen(false);
+    setQuery("");
+    setSheet(null);
+    setActiveRoomId(data.roomId ?? activeRoomIdRef.current);
+    activeRoomIdRef.current = data.roomId ?? activeRoomIdRef.current;
+    latestIsoRef.current = data.messages.at(-1)?.createdAt ?? null;
+    totalRef.current = data.messages.length;
+    olderLoadingRef.current = false;
+    setOlderLoading(false);
+    nearBottomRef.current = true;
+    if (data.rooms) {
+      setRooms(data.rooms);
+      roomsRef.current = data.rooms;
+    }
+  }, []);
+
+  const loadRoomById = useCallback(
+    async (roomId: string) => {
+      if (!roomId) return;
+      const seq = ++roomSwitchSeqRef.current;
+      const previousRoom = activeRoomIdRef.current;
+      setActiveRoomId(roomId);
+      activeRoomIdRef.current = roomId;
+      setRoomLoading(true);
+      setPending([]);
+      setText("");
+      setReplyTo(null);
+      setEditing(null);
+      setComposerError(null);
+      setSection("chat");
+      setSearchOpen(false);
+      setQuery("");
+      window.history.replaceState(
+        null,
+        "",
+        `/groups?group=${encodeURIComponent(slug)}&room=${encodeURIComponent(roomId)}`,
+      );
+      try {
+        const [dataRes, bundleRes] = await Promise.all([
+          loadGroupChatRoomAction(slug, roomId),
+          selectChatRoomAction({ parentType: "group", parentId: group.id, roomId }),
+        ]);
+        if (seq !== roomSwitchSeqRef.current) return;
+        setRoomLoading(false);
+        if (!dataRes.ok) {
+          showToast(dataRes.error);
+          if (bundleRes.ok) {
+            setRooms(bundleRes.bundle);
+            const fallback = bundleRes.roomId || bundleRes.bundle.rooms[0]?.id;
+            if (fallback && fallback !== roomId) {
+              activeRoomIdRef.current = fallback;
+              setActiveRoomId(fallback);
+              window.setTimeout(() => {
+                void loadRoomByIdRef.current?.(fallback);
+              }, 0);
+            }
+          }
+          return;
+        }
+        applyRoomData(dataRes.data);
+        if (bundleRes.ok) {
+          setRooms(bundleRes.bundle);
+          roomsRef.current = bundleRes.bundle;
+        } else if (dataRes.data.rooms) {
+          setRooms(dataRes.data.rooms);
+          roomsRef.current = dataRes.data.rooms;
+        }
+        if (previousRoom !== roomId) {
+          window.requestAnimationFrame(() => {
+            textareaRef.current?.focus();
+          });
+        }
+      } catch {
+        if (seq !== roomSwitchSeqRef.current) return;
+        setRoomLoading(false);
+        showToast("Could not open that room. Try again.");
+      }
+    },
+    [applyRoomData, group.id, showToast, slug],
+  );
+
+  useEffect(() => {
+    loadRoomByIdRef.current = loadRoomById;
+  }, [loadRoomById]);
+
+  /* Keep the deep-linkable room URL in sync, including the remembered room. */
+  useEffect(() => {
+    if (!activeRoomId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("group") !== slug || params.get("room") !== activeRoomId) {
+      const next = new URLSearchParams({ group: slug, room: activeRoomId });
+      window.history.replaceState(null, "", `/groups?${next.toString()}`);
+    }
+  }, [activeRoomId, slug]);
+
+  const handleSelectRoom = useCallback(
+    (roomId: string) => {
+      if (!roomId || roomId === activeRoomIdRef.current) return;
+      void loadRoomById(roomId);
+    },
+    [loadRoomById],
+  );
+
+  const handleRoomsBundle = useCallback(
+    (next: RoomsBundle, opts?: { openRoomId?: string; deletedRoomId?: string }) => {
+      const previousBundle = roomsRef.current;
+      const current = activeRoomIdRef.current;
+      const previous = previousBundle?.rooms.find((room) => room.id === current);
+      roomsRef.current = next;
+      setRooms(next);
+      if (opts?.openRoomId) {
+        if (opts.openRoomId !== activeRoomIdRef.current) {
+          void loadRoomById(opts.openRoomId);
+        }
+        return;
+      }
+      const stillOpen = next.rooms.some((room) => room.id === current);
+      if (!stillOpen) {
+        const target =
+          next.activeRoomId && next.rooms.some((room) => room.id === next.activeRoomId)
+            ? next.activeRoomId
+            : next.rooms.find((room) => room.isMain)?.id ?? next.rooms[0]?.id;
+        if (target && target !== current) {
+          if (opts?.deletedRoomId === current || previous) {
+            showToast(
+              opts?.deletedRoomId === current
+                ? `${previous ? roomLabel(previous) : "This room"} was deleted. Moved to Main.`
+                : `${previous ? roomLabel(previous) : "This room"} is no longer available. Moved to Main.`,
+            );
+          }
+          void loadRoomById(target);
+        }
+      }
+    },
+    [loadRoomById, showToast],
+  );
+
+  /* -------------------------------------------------------------------- */
   /* Realtime sync, reads, presence and typing                             */
   /* -------------------------------------------------------------------- */
 
@@ -586,18 +795,30 @@ export function GroupChat({
     readTimerRef.current = window.setTimeout(() => {
       readTimerRef.current = null;
       if (document.visibilityState !== "visible") return;
-      void markConversationRead(slug)
-        .then(() => {
-          const stamp = new Date().toISOString();
-          setReads((prev) => [
-            ...prev.filter((entry) => entry.userId !== me.id),
-            { userId: me.id, lastReadAt: stamp },
-          ]);
-          window.dispatchEvent(new Event("ds:messages-read"));
+      const roomId = activeRoomIdRef.current;
+      const done = () => {
+        const stamp = new Date().toISOString();
+        setReads((prev) => [
+          ...prev.filter((entry) => entry.userId !== me.id),
+          { userId: me.id, lastReadAt: stamp },
+        ]);
+        window.dispatchEvent(new Event("ds:messages-read"));
+      };
+      if (!roomId) {
+        void markConversationRead(slug).then(done).catch(() => {});
+        return;
+      }
+      void selectChatRoomAction({ parentType: "group", parentId: group.id, roomId })
+        .then((result) => {
+          if (result.ok) {
+            setRooms(result.bundle);
+            roomsRef.current = result.bundle;
+          }
+          done();
         })
         .catch(() => {});
-    }, 400);
-  }, [me.id, slug]);
+    }, 450);
+  }, [group.id, me.id, slug]);
 
   const applySync = useCallback(
     (result: SyncGroupChatResult) => {
@@ -672,7 +893,8 @@ export function GroupChat({
     try {
       const result = await syncGroupChatAction(
         slug,
-        latestIsoRef.current ?? EPOCH_ISO
+        latestIsoRef.current ?? EPOCH_ISO,
+        activeRoomIdRef.current || null
       );
       if (!result.ok) return;
       applySync(result);
@@ -732,6 +954,9 @@ export function GroupChat({
 
   const receive = useCallback(
     async (row: RealtimeMessageRow) => {
+      if (activeRoomIdRef.current && row.room_id && row.room_id !== activeRoomIdRef.current) {
+        return;
+      }
       let replyToPreview: ChatReplyPreview | null = null;
       if (row.reply_to_id) {
         const local = messagesRef.current.find(
@@ -826,6 +1051,9 @@ export function GroupChat({
   );
 
   const applyRowUpdate = useCallback((row: RealtimeMessageRow) => {
+    if (activeRoomIdRef.current && row.room_id && row.room_id !== activeRoomIdRef.current) {
+      return;
+    }
     setMessages((prev) =>
       prev.map((item) => {
         if (item.id === row.id) {
@@ -1094,10 +1322,15 @@ export function GroupChat({
       if (readTimerRef.current !== null) {
         window.clearTimeout(readTimerRef.current);
         readTimerRef.current = null;
-        void markConversationRead(slug).catch(() => {});
+        const roomId = activeRoomIdRef.current;
+        if (roomId) {
+          void selectChatRoomAction({ parentType: "group", parentId: group.id, roomId }).catch(() => {});
+        } else {
+          void markConversationRead(slug).catch(() => {});
+        }
       }
     };
-  }, [scheduleRead, slug]);
+  }, [group.id, scheduleRead, slug]);
 
   useEffect(() => {
     const onVisible = () => {
@@ -1219,10 +1452,14 @@ export function GroupChat({
     const previousTop = element?.scrollTop ?? 0;
 
     try {
-      const result = await loadOlderGroupMessagesAction(slug, {
-        createdAt: oldest.createdAt,
-        id: oldest.id,
-      });
+      const result = await loadOlderGroupMessagesAction(
+        slug,
+        {
+          createdAt: oldest.createdAt,
+          id: oldest.id,
+        },
+        activeRoomIdRef.current || null,
+      );
       if (!result.ok) {
         setOlderError(result.error);
         return;
@@ -1371,10 +1608,14 @@ export function GroupChat({
     return () => window.removeEventListener("keydown", onKey);
   }, [handleEscape]);
 
-  const canSend = text.trim().length > 0 && !sending;
+  const canSend = text.trim().length > 0 && !sending && !roomPaused;
 
   const handleSend = useCallback(async () => {
     if (sendingRef.current) return;
+    if (roomPaused) {
+      setComposerError("This room is paused. Resume it before sending.");
+      return;
+    }
     const body = text.trim();
     if (!body) return;
     if (body.length > CHAT_MAX_BODY) {
@@ -1458,6 +1699,7 @@ export function GroupChat({
     try {
       const result = await sendGroupMessage({
         slug,
+        roomId: activeRoomIdRef.current || null,
         body,
         replyToId: replyId,
       });
@@ -1484,6 +1726,7 @@ export function GroupChat({
     me.id,
     mergeCanonical,
     replyTo,
+    roomPaused,
     slug,
     stopTyping,
     text,
@@ -1492,6 +1735,10 @@ export function GroupChat({
   const handleReact = useCallback(
     async (message: GroupChatMessage, emoji: string) => {
       if (message.deletedAt) return;
+      if (activeRoom?.status === "paused") {
+        showToast("This room is paused. Reactions are off until it resumes.");
+        return;
+      }
       const current =
         messagesRef.current.find((item) => item.id === message.id) ?? message;
       const mine = current.reactions.some(
@@ -1549,7 +1796,7 @@ export function GroupChat({
         showToast("Could not update that reaction. Try again.");
       }
     },
-    [me.id, me.name, showToast]
+    [activeRoom?.status, me.id, me.name, showToast]
   );
 
   const handleDelete = useCallback(
@@ -1697,12 +1944,17 @@ export function GroupChat({
   const handlePickGiphy = useCallback(
     async (media: GiphyMedia) => {
       if (attachBusyRef.current) return;
+      if (roomPaused) {
+        setAttachError("This room is paused. Resume it before sending.");
+        return;
+      }
       attachBusyRef.current = true;
       setAttachError(null);
       setAttachBusyLabel("Sending…");
       try {
         const result = await sendGroupMessage({
           slug,
+          roomId: activeRoomIdRef.current || null,
           body: "",
           giphy: {
             id: media.id,
@@ -1727,12 +1979,16 @@ export function GroupChat({
         setAttachBusyLabel(null);
       }
     },
-    [mergeCanonical, slug, textareaRef],
+    [mergeCanonical, roomPaused, slug, textareaRef],
   );
 
   const handlePickFile = useCallback(
     async (kind: AttachFileKind, file: File) => {
       if (attachBusyRef.current) return;
+      if (roomPaused) {
+        setAttachError("This room is paused. Resume it before sending.");
+        return;
+      }
       setAttachError(null);
       const validation = validateAttachment(kind, file);
       if (!validation.ok) {
@@ -1800,6 +2056,7 @@ export function GroupChat({
 
         const result = await sendGroupMessage({
           slug,
+          roomId: activeRoomIdRef.current || null,
           body: "",
           attachment: {
             kind,
@@ -1839,7 +2096,7 @@ export function GroupChat({
         setAttachBusyLabel(null);
       }
     },
-    [conversationId, me.id, mergeCanonical, slug]
+    [conversationId, me.id, mergeCanonical, roomPaused, slug]
   );
 
   const handleEmoji = useCallback((emoji: string) => {
@@ -2160,6 +2417,56 @@ export function GroupChat({
     }
   }, [muted, showToast, slug]);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!searchOpen || section !== "chat") {
+      setSearchResults(null);
+      setSearching(false);
+      setSearchError(null);
+      return;
+    }
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSearchResults(null);
+      setSearching(false);
+      setSearchError(null);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    setSearchError(null);
+    const timer = window.setTimeout(() => {
+      void searchChatMessagesAction({
+        parentType: "group",
+        parentId: group.id,
+        query: trimmed,
+        roomId: activeRoomId || null,
+        allRooms: searchScope === "parent",
+      })
+        .then((result) => {
+          if (cancelled) return;
+          if (result.ok) setSearchResults(result.results);
+          else {
+            setSearchError(result.error);
+            setSearchResults([]);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setSearchError("Could not search messages.");
+          setSearchResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeRoomId, group.id, query, searchOpen, searchScope, section]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const handleHeaderAction = useCallback(
     (action: GroupMenuAction) => {
       setMenuOpen(false);
@@ -2214,24 +2521,47 @@ export function GroupChat({
   /* -------------------------------------------------------------------- */
 
   const toastBottom = section === "chat" ? 88 : 26;
+  const searchActive = section === "chat" && searchOpen && query.trim().length >= 2;
+  const emptyHeroVisible =
+    section === "chat" &&
+    !query.trim() &&
+    !searchActive &&
+    !roomLoading &&
+    roomIsEmpty &&
+    (!activeRoom || activeRoom.section !== "voice");
 
   return (
     <div
-      className={`gc-root relative flex min-h-0 w-full flex-col overflow-hidden bg-black text-[#f5f5f4] ${
+      className={`gc-root flex min-h-0 w-full min-w-0 overflow-hidden bg-black text-[#f5f5f4] ${
         embedded ? "h-full" : "h-dvh"
       }`}
     >
+      {rooms ? (
+        <RoomsPanel
+          bundle={rooms}
+          activeRoomId={activeRoomId}
+          onSelectRoom={handleSelectRoom}
+          onBundleChange={handleRoomsBundle}
+          onToast={showToast}
+        />
+      ) : null}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black md:my-3 md:mr-3 md:rounded-[22px] md:border md:border-[var(--line)]">
       <GroupChatHeader
         section={section}
         embedded={embedded}
         conversationId={conversationId}
         groupName={group.name}
+        roomLabel={roomUi && section === "chat" ? roomLabel(roomUi) : null}
+        roomPurpose={roomUi && section === "chat" ? roomUi.purpose : null}
         memberCount={members.length}
         onlineCount={onlineCount}
         searchOpen={searchOpen}
         query={query}
         onQueryChange={setQuery}
         onToggleSearch={handleToggleSearch}
+        searchScope={searchScope}
+        onSearchScopeChange={setSearchScope}
+        searchScopeVisible={section === "chat"}
         menuOpen={menuOpen}
         onToggleMenu={() => {
           setMenuOpen((open) => !open);
@@ -2248,7 +2578,40 @@ export function GroupChat({
         <GroupOngoingCallBanner conversationId={conversationId} />
       ) : null}
 
-      {section === "chat" && pinnedSignal ? (
+      {section === "chat" && roomUi?.status === "paused" ? (
+        <div
+          role="status"
+          data-testid="room-paused-banner"
+          className="flex shrink-0 items-center gap-2.5 border-b border-amber-300/15 bg-amber-300/[0.07] px-4 py-2.5 text-[12.5px] text-amber-100"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-200">
+            <Pause size={14} fill="currentColor" aria-hidden />
+          </span>
+          <p className="min-w-0 flex-1 leading-snug">
+            <span className="font-extrabold">{roomLabel(roomUi)} is paused</span>
+            {" · "}
+            {roomUi.pausedByName ? `${roomUi.pausedByName} paused this room.` : "An admin paused this room."}{" "}
+            It is read-only until resumed.
+          </p>
+        </div>
+      ) : null}
+
+      {section === "chat" && roomUi?.section === "voice" && !roomUi.isMain && !roomLoading ? (
+        <div className="hidden max-h-[52%] shrink-0 overflow-y-auto overscroll-contain pb-1 md:block">
+          <RoomVoiceStage
+            key={roomUi.id}
+            room={roomUi}
+            bundle={rooms as RoomsBundle}
+            onToast={showToast}
+            onInsertDraft={(draft) => {
+              setText(draft);
+              window.requestAnimationFrame(() => textareaRef.current?.focus());
+            }}
+          />
+        </div>
+      ) : null}
+
+      {section === "chat" && pinnedSignal && !roomLoading ? (
         <PinnedSignalBar
           signal={pinnedSignal}
           now={now}
@@ -2271,6 +2634,100 @@ export function GroupChat({
       >
         <div className="mx-auto w-full max-w-3xl">
           {section === "chat" ? (
+            roomLoading ? (
+              <div role="status" aria-live="polite" className="space-y-3 px-4 py-6" data-testid="room-loading">
+                <div className="mx-auto flex items-center justify-center gap-2 text-[12px] text-[#a3a3a3]">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border border-current border-t-transparent" aria-hidden />
+                  Opening room…
+                </div>
+                {[0, 1, 2].map((index) => (
+                  <div
+                    key={index}
+                    className={`flex items-start gap-2.5 ${index % 2 ? "flex-row-reverse" : ""}`}
+                  >
+                    <span className="dsr-oct h-9 w-9 shrink-0 animate-pulse bg-white/[0.07]" />
+                    <span className={`h-12 animate-pulse rounded-[18px] bg-white/[0.06] ${index === 1 ? "w-2/3" : "w-1/2"}`} />
+                  </div>
+                ))}
+              </div>
+            ) : searchActive ? (
+              <div className="px-4 py-3" data-testid="room-search-results">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7d8288]">
+                    {searchScope === "room" && activeRoom
+                      ? `In ${roomLabel(activeRoom)}`
+                      : "Across all rooms"}
+                  </p>
+                  {searching ? (
+                    <span className="text-[11px] text-[#7d8288]">Searching…</span>
+                  ) : searchResults ? (
+                    <span className="text-[11px] text-[#7d8288]">
+                      {searchResults.length} result{searchResults.length === 1 ? "" : "s"}
+                    </span>
+                  ) : null}
+                </div>
+                {searchError ? (
+                  <p role="alert" className="rounded-xl border border-red-400/25 bg-red-500/[0.08] px-3 py-2 text-[12px] text-red-200">
+                    {searchError}
+                  </p>
+                ) : searchResults && searchResults.length === 0 && !searching ? (
+                  <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-8 text-center text-[13px] text-[#9ca0a6]">
+                    No messages match “{query.trim()}” in {searchScope === "room" ? "this room" : "this group"}.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {(searchResults ?? []).map((result) => (
+                      <button
+                        key={result.id}
+                        type="button"
+                        onClick={() => {
+                          const targetRoom = rooms?.rooms.find((entry) => entry.id === result.roomId);
+                          if (targetRoom && result.roomId !== activeRoomId) {
+                            void loadRoomById(result.roomId);
+                          } else {
+                            setSearchOpen(false);
+                            setQuery("");
+                            window.requestAnimationFrame(() => jumpToMessage(result.id));
+                          }
+                        }}
+                        className="flex w-full items-start gap-3 rounded-[16px] border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-white/15 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+                      >
+                        <RoomsOct size={32} fill="#17171b" ring="rgba(255,255,255,0.16)">
+                          <span className="text-[15px]" aria-hidden>{result.roomEmoji}</span>
+                        </RoomsOct>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full border border-white/12 bg-white/[0.05] px-2 py-0.5 text-[10px] font-bold text-white">
+                              {result.roomEmoji} {result.roomName}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#c2c6cb]">
+                              {result.senderId === me.id ? "You" : result.senderName}
+                            </span>
+                            <span className="text-[10px] text-[#7d8288]">
+                              {new Date(result.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                            </span>
+                          </span>
+                          <span className="mt-1 block line-clamp-2 text-[12.5px] leading-snug text-[#e4e4e7]">
+                            {result.body.trim() || (result.hasAttachment ? "Attachment" : "Message")}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : emptyHeroVisible ? (
+              <RoomEmptyHero
+                room={roomUi}
+                parentName={group.name}
+                parentAvatarUrl={me.avatarUrl}
+                viewerId={me.id}
+                onInsertDraft={(draft) => {
+                  setText(draft);
+                  window.requestAnimationFrame(() => textareaRef.current?.focus());
+                }}
+              />
+            ) : (
             <>
               {olderLoading ? (
                 <div className="flex items-center justify-center gap-2 px-4 pt-3 text-[12px] text-[#a3a3a3]">
@@ -2326,8 +2783,10 @@ export function GroupChat({
                 lastOwnId={lastOwnId}
                 seenLabel={seenLabel}
                 onNotify={showToast}
+                onOpenRoom={(roomId) => void loadRoomById(roomId)}
               />
             </>
+            )
           ) : section === "suggy" ? (
             <SuggySection
               signals={signals}
@@ -2364,25 +2823,44 @@ export function GroupChat({
       </div>
 
       {section === "chat" ? (
-        <GroupComposer
-          groupName={group.name}
-          text={text}
-          onTextChange={handleTextChange}
-          textareaRef={textareaRef}
-          onSend={() => void handleSend()}
-          sending={sending}
-          canSend={canSend}
-          editing={!!editing}
-          onCancelEdit={cancelEdit}
-          replyingTo={replyingToPreview}
-          onCancelReply={cancelReply}
-          typingNames={typingNames}
-          error={composerError}
-          onOpenAttach={handleOpenAttach}
-          onOpenCreate={handleOpenCreate}
-          onEscape={handleEscape}
-          onStopTyping={stopTyping}
-        />
+        roomUi?.status === "paused" ? (
+          <footer className="relative z-10 shrink-0 border-t border-amber-300/15 bg-amber-300/[0.04] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+            <div
+              role="status"
+              data-testid="room-paused-composer"
+              className="flex items-center justify-center gap-2 rounded-full border border-amber-300/20 bg-[#14120d] px-4 py-3 text-center text-[12.5px] font-semibold text-amber-100/90"
+            >
+              <Pause size={14} fill="currentColor" aria-hidden />
+              {roomLabel(roomUi as ChatRoom)} is paused. The composer is disabled until an admin resumes it.
+            </div>
+          </footer>
+        ) : (
+          <GroupComposer
+            groupName={
+              roomUi
+                ? roomUi.isMain
+                  ? "Main"
+                  : roomLabel(roomUi)
+                : group.name
+            }
+            text={text}
+            onTextChange={handleTextChange}
+            textareaRef={textareaRef}
+            onSend={() => void handleSend()}
+            sending={sending}
+            canSend={canSend}
+            editing={!!editing}
+            onCancelEdit={cancelEdit}
+            replyingTo={replyingToPreview}
+            onCancelReply={cancelReply}
+            typingNames={typingNames}
+            error={composerError}
+            onOpenAttach={handleOpenAttach}
+            onOpenCreate={handleOpenCreate}
+            onEscape={handleEscape}
+            onStopTyping={stopTyping}
+          />
+        )
       ) : null}
 
       {toast ? (
@@ -2498,6 +2976,7 @@ export function GroupChat({
           onClose={() => setLightbox(null)}
         />
       ) : null}
+      </div>
     </div>
   );
 }

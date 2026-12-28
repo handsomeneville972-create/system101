@@ -13,17 +13,20 @@ import { SUGGY_RULES } from "@/lib/suggy";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import {
+  groupChatData,
   groupChatOlder,
   groupChatSync,
   groupChatShelf,
   loadGroupShelfChoices,
   type GroupChatCursor,
+  type GroupChatData,
   type GroupChatMessage,
   type GroupChatSignal,
   type GroupSignalStatus,
   type GroupShelfBook,
 } from "@/lib/data/group-chat";
 import type { ChatReplyPreview } from "@/lib/data/messages";
+import { getParentAccessByRoom, roomVisibleToAccess } from "@/lib/data/chat-rooms";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,6 +151,8 @@ export type GroupAttachmentInput = {
 
 export type SendGroupMessageInput = {
   slug: string;
+  /** Active chat room; Main is used when omitted. */
+  roomId?: string | null;
   body: string;
   replyToId?: string | null;
   attachment?: GroupAttachmentInput | null;
@@ -270,6 +275,25 @@ export async function sendGroupMessage(
   const access = accessResult.access;
   const sb = await supabaseServer();
 
+  let roomId: string | null = null;
+  if (input.roomId) {
+    if (!UUID_RE.test(input.roomId)) return { ok: false, error: "Room not found." };
+    const found = await getParentAccessByRoom(input.roomId, user.id);
+    if (
+      !found ||
+      found.room.parent_type !== "group" ||
+      found.room.parent_id !== access.groupId ||
+      !roomVisibleToAccess(found.room, found.access)
+    ) {
+      return { ok: false, error: "That room is not available." };
+    }
+    if (found.room.status === "paused") {
+      return { ok: false, error: "This room is paused. Resume it before sending." };
+    }
+    if (found.room.status !== "active") return { ok: false, error: "This room was deleted." };
+    roomId = found.room.id;
+  }
+
   let kind: GroupChatMessage["kind"] = "text";
   let meta: Record<string, unknown> = {};
   if (giphy) {
@@ -313,10 +337,15 @@ export async function sendGroupMessage(
     }
     const { data: target } = await sb
       .from("messages")
-      .select("id, conversation_id, sender_id, body, attachment_path, deleted_at")
+      .select("id, conversation_id, room_id, sender_id, body, attachment_path, deleted_at")
       .eq("id", input.replyToId)
       .maybeSingle();
-    if (!target || target.conversation_id !== access.conversationId || target.deleted_at) {
+    if (
+      !target ||
+      target.conversation_id !== access.conversationId ||
+      target.deleted_at ||
+      (roomId && target.room_id && target.room_id !== roomId)
+    ) {
       return { ok: false, error: "That message is not available to reply to." };
     }
     replyToId = target.id;
@@ -325,6 +354,7 @@ export async function sendGroupMessage(
 
   const baseRow: Record<string, unknown> = {
     conversation_id: access.conversationId,
+    ...(roomId ? { room_id: roomId } : {}),
     sender_id: user.id,
     body,
     reply_to_id: replyToId,
@@ -340,7 +370,7 @@ export async function sendGroupMessage(
   };
 
   const selectColumns =
-    "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, kind, meta";
+    "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, kind, meta";
 
   let insertResult = await sb
     .from("messages")
@@ -363,7 +393,7 @@ export async function sendGroupMessage(
       .from("messages")
       .insert(baseRow)
       .select(
-        "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by"
+        "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by"
       )
       .single();
     storedKind =
@@ -468,6 +498,7 @@ export async function sendGroupMessage(
       canDelete: true,
       kind: typedKind,
       meta: typedMeta,
+      roomId: (row.room_id as string | null) ?? roomId,
     },
   };
 }
@@ -486,18 +517,41 @@ export type SyncGroupChatResult = {
 
 export async function syncGroupChatAction(
   slug: string,
-  afterIso: string | null
+  afterIso: string | null,
+  roomId?: string | null,
 ): Promise<SyncGroupChatResult> {
   const user = await getUser();
   if (!user) {
     return { ok: false, messages: [], signals: [], pinnedSignalId: null, error: "Please sign in first." };
   }
   try {
-    const data = await groupChatSync(slug, afterIso);
+    const data = await groupChatSync(slug, afterIso, roomId);
     return { ok: true, ...data };
   } catch (cause) {
     console.error("syncGroupChatAction", cause);
     return { ok: false, messages: [], signals: [], pinnedSignalId: null, error: "Could not refresh this chat." };
+  }
+}
+
+export type LoadGroupRoomResult =
+  | { ok: true; data: Extract<GroupChatData, { status: "ok" }> }
+  | { ok: false; error: string };
+
+/** Load a room's complete chat slice (messages, pins, reads) for client room switches. */
+export async function loadGroupChatRoomAction(
+  slug: string,
+  roomId: string,
+): Promise<LoadGroupRoomResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in first." };
+  try {
+    const data = await groupChatData(slug, roomId);
+    if (data.status !== "ok") return { ok: false, error: "Chat not found." };
+    if (data.roomId !== roomId) return { ok: false, error: "Room not found." };
+    return { ok: true, data };
+  } catch (cause) {
+    console.error("loadGroupChatRoomAction", cause);
+    return { ok: false, error: "Could not open this room." };
   }
 }
 
@@ -507,12 +561,13 @@ export type OlderGroupMessagesResult =
 
 export async function loadOlderGroupMessagesAction(
   slug: string,
-  cursor: GroupChatCursor
+  cursor: GroupChatCursor,
+  roomId?: string | null,
 ): Promise<OlderGroupMessagesResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in first." };
   try {
-    const data = await groupChatOlder(slug, cursor);
+    const data = await groupChatOlder(slug, cursor, roomId);
     return { ok: true, ...data };
   } catch (cause) {
     console.error("loadOlderGroupMessagesAction", cause);

@@ -46,6 +46,9 @@ export function MessageComposer({
   onOpenGif,
   onToast,
   blockedName,
+  readOnlyNote,
+  draftInsert,
+  autoFocus = false,
   replyingTo,
   onCancelReply,
 }: {
@@ -55,6 +58,9 @@ export function MessageComposer({
   onOpenGif: () => void;
   onToast: (message: string) => void;
   blockedName?: string | null;
+  readOnlyNote?: string | null;
+  draftInsert?: { text: string; nonce: number } | null;
+  autoFocus?: boolean;
   replyingTo?: { name: string; text: string } | null;
   onCancelReply?: () => void;
 }) {
@@ -86,6 +92,25 @@ export function MessageComposer({
     const next = Math.min(Math.max(element.scrollHeight + 2, 44), 140);
     element.style.height = `${next}px`;
   }, [text]);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const frame = window.requestAnimationFrame(() => textareaRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [autoFocus]);
+
+  useEffect(() => {
+    if (!draftInsert) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setText(draftInsert.text);
+    window.requestAnimationFrame(() => {
+      const element = textareaRef.current;
+      if (!element) return;
+      element.focus();
+      const end = draftInsert.text.length;
+      element.setSelectionRange(end, end);
+    });
+  }, [draftInsert]);
 
   const clearAttachment = () => {
     setAttachment((current) => {
@@ -157,6 +182,20 @@ export function MessageComposer({
     }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
+
+  if (readOnlyNote) {
+    return (
+      <div className="shrink-0 border-t border-amber-300/15 bg-amber-300/[0.04] px-4 py-4 sm:px-5">
+        <p
+          role="status"
+          data-testid="room-paused-composer"
+          className="flex items-center justify-center gap-2 rounded-full border border-amber-300/20 bg-[#14120d] px-4 py-3 text-center text-[13px] font-semibold text-amber-100/90"
+        >
+          {readOnlyNote}
+        </p>
+      </div>
+    );
+  }
 
   if (blockedName) {
     return (

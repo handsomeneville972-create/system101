@@ -5,6 +5,7 @@ import { ArrowLeft, LockKeyhole, Users } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { leaveGroup } from "@/lib/actions/groups";
 import { groupChatData } from "@/lib/data/group-chat";
+import { groupChatSummaries } from "@/lib/data/direct-messages";
 import { myGroups } from "@/lib/data/groups";
 import { supabaseServer } from "@/lib/supabase-server";
 import { GroupChat } from "@/components/messages/group/GroupChat";
@@ -20,19 +21,20 @@ export const metadata: Metadata = {
 export default async function GroupChatIndexPage({
   searchParams,
 }: {
-  searchParams: Promise<{ group?: string }>;
+  searchParams: Promise<{ group?: string; room?: string; room_request?: string }>;
 }) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/groups");
 
-  const { group: requestedGroup } = await searchParams;
-  const [memberships, groupsResult] = await Promise.all([
+  const { group: requestedGroup, room: requestedRoom } = await searchParams;
+  const [memberships, groupsResult, summaries] = await Promise.all([
     myGroups(),
     (await supabaseServer())
       .from("groups")
       .select("id,slug,name,interest,active,group_members(count)")
       .order("active", { ascending: false })
       .order("name", { ascending: true }),
+    groupChatSummaries(),
   ]);
 
   const joined = new Map(
@@ -55,6 +57,11 @@ export default async function GroupChatIndexPage({
     active: group.active,
     memberCount: Number(group.group_members?.[0]?.count ?? 0),
     role: joined.get(group.id) ?? null,
+    lastRoomEmoji: summaries.get(group.slug)?.lastRoomEmoji ?? null,
+    lastRoomName: summaries.get(group.slug)?.lastRoomName ?? null,
+    lastBody: summaries.get(group.slug)?.lastBody ?? null,
+    lastSender: summaries.get(group.slug)?.lastSender ?? null,
+    totalUnread: summaries.get(group.slug)?.totalUnread ?? 0,
   }));
 
   const selected = requestedGroup
@@ -62,7 +69,9 @@ export default async function GroupChatIndexPage({
     : null;
   if (requestedGroup && !selected) notFound();
 
-  const room = selected ? await groupChatData(selected.slug) : null;
+  const room = selected
+    ? await groupChatData(selected.slug, requestedRoom ?? null)
+    : null;
 
   return (
     <div className="flex h-[calc(100dvh-4rem)] min-h-0 w-full min-w-0 overflow-hidden bg-black md:h-dvh">
@@ -106,28 +115,28 @@ export default async function GroupChatIndexPage({
             </div>
           </div>
         ) : room?.status === "ok" ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-black md:py-3 md:pr-3">
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-[var(--line)] bg-black md:rounded-[22px]">
-              <GroupChat
-                key={room.conversationId}
-                embedded
-                conversationId={room.conversationId}
-                slug={room.group.slug}
-                group={room.group}
-                isLeader={room.isLeader}
-                me={room.me}
-                members={room.members}
-                messages={room.messages}
-                hasMore={room.hasMore}
-                reads={room.reads}
-                pinned={room.pinned}
-                pinnedSignalId={room.pinnedSignalId}
-                signals={room.signals}
-                shelf={room.shelf}
-                muted={room.muted}
-                leaveAction={leaveGroup}
-              />
-            </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-black">
+            <GroupChat
+              key={room.conversationId}
+              embedded
+              conversationId={room.conversationId}
+              slug={room.group.slug}
+              group={room.group}
+              isLeader={room.isLeader}
+              me={room.me}
+              members={room.members}
+              messages={room.messages}
+              hasMore={room.hasMore}
+              reads={room.reads}
+              pinned={room.pinned}
+              pinnedSignalId={room.pinnedSignalId}
+              signals={room.signals}
+              shelf={room.shelf}
+              muted={room.muted}
+              initialRoomId={room.roomId}
+              initialRooms={room.rooms}
+              leaveAction={leaveGroup}
+            />
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-[#050505] px-6 text-center">

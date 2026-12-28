@@ -16,6 +16,7 @@ import type { DirectMessage, DirectPeer } from "@/lib/data/direct-messages";
 import {
   loadOlderDirectMessagesAction,
   markDirectConversationRead,
+  openDirectThreadAction,
   refreshDirectChat,
   sendDirectMessage,
   startDirectConversation,
@@ -23,6 +24,17 @@ import {
   type DirectAttachmentInput,
   type RefreshDirectChatResult,
 } from "@/lib/actions/direct-messages";
+import { selectChatRoomAction } from "@/lib/actions/chat-rooms";
+import {
+  roomComposerPlaceholder,
+  roomLabel,
+  type RoomsBundle,
+} from "@/lib/chat-rooms";
+import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
+import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
+import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
+import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
 import {
   editChatMessage,
   pinChatMessage,
@@ -92,6 +104,8 @@ type DirectChatProps = {
   initialPinned: PinnedMessage[];
   initialLastReadAt: string | null;
   peerLastReadAt: string | null;
+  initialRoomId?: string | null;
+  initialRooms?: RoomsBundle | null;
 };
 
 const TYPING_THROTTLE_MS = 1_800;
@@ -106,8 +120,11 @@ export function DirectChat({
   initialPinned,
   initialLastReadAt,
   peerLastReadAt,
+  initialRoomId = null,
+  initialRooms = null,
 }: DirectChatProps) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const {
     startCall,
     joinCall,
@@ -116,6 +133,15 @@ export function DirectChat({
     callForConversation,
   } = useCall();
   const [conversationId, setConversationId] = useState(initialConversationId);
+  const [rooms, setRooms] = useState<RoomsBundle | null>(initialRooms);
+  const [activeRoomId, setActiveRoomId] = useState<string>(
+    initialRoomId ?? initialRooms?.activeRoomId ?? "",
+  );
+  const [roomLoading, setRoomLoading] = useState(false);
+  const roomSwitchSeqRef = useRef(0);
+  const activeRoomIdRef = useRef(activeRoomId);
+  const roomsRef = useRef(rooms);
+  const openRoomByIdRef = useRef<((roomId: string) => Promise<void>) | null>(null);
   const [messages, setMessages] = useState<DirectMessage[]>(initialMessages);
   const [pending, setPending] = useState<PendingDirect[]>([]);
   const [pinned, setPinned] = useState<PinnedMessage[]>(initialPinned);
@@ -141,6 +167,11 @@ export function DirectChat({
   const [lightbox, setLightbox] = useState<ChatMessage | null>(null);
   const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
+
+  const activeRoom =
+    rooms?.rooms.find((room) => room.id === activeRoomId) ?? rooms?.rooms[0] ?? null;
+  const roomUi = isMobile ? null : activeRoom;
+  const roomPaused = roomUi?.status === "paused";
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -177,6 +208,14 @@ export function DirectChat({
   useEffect(() => {
     conversationRef.current = conversationId;
   }, [conversationId]);
+
+  useEffect(() => {
+    activeRoomIdRef.current = activeRoomId;
+  }, [activeRoomId]);
+
+  useEffect(() => {
+    roomsRef.current = rooms;
+  }, [rooms]);
 
   useEffect(() => {
     meRef.current = me;
@@ -274,7 +313,7 @@ export function DirectChat({
     readTimerRef.current = window.setTimeout(() => {
       readTimerRef.current = null;
       if (document.visibilityState !== "visible") return;
-      void markDirectConversationRead(id)
+      void markDirectConversationRead(id, activeRoomIdRef.current || null)
         .then(() => {
           window.dispatchEvent(new Event("ds:messages-read"));
         })
@@ -291,7 +330,7 @@ export function DirectChat({
       readTimerRef.current = null;
       const id = conversationRef.current;
       if (!id || document.visibilityState !== "visible") return;
-      void markDirectConversationRead(id)
+      void markDirectConversationRead(id, activeRoomIdRef.current || null)
         .then(() => {
           window.dispatchEvent(new Event("ds:messages-read"));
         })
@@ -346,7 +385,7 @@ export function DirectChat({
     }
     refreshingRef.current = true;
     try {
-      const result = await refreshDirectChat(id);
+      const result = await refreshDirectChat(id, activeRoomIdRef.current || null);
       if (!result.ok) return;
       if (busyMutationsRef.current > 0 || sendingRef.current) return;
       applySnapshot(result);
@@ -362,7 +401,11 @@ export function DirectChat({
     if (!id || syncingRef.current) return;
     syncingRef.current = true;
     try {
-      const incoming = await syncDirectMessages(id, latestIsoRef.current);
+      const incoming = await syncDirectMessages(
+        id,
+        latestIsoRef.current,
+        activeRoomIdRef.current || null,
+      );
       if (incoming.length > 0 && busyMutationsRef.current === 0) {
         const meId = meRef.current.id;
         const existingIds = new Set(messagesRef.current.map((item) => item.id));
@@ -386,6 +429,9 @@ export function DirectChat({
 
   const receive = useCallback(
     async (row: RealtimeDirectRow, mode: "insert" | "update" = "insert") => {
+      if (activeRoomIdRef.current && row.room_id && row.room_id !== activeRoomIdRef.current) {
+        return;
+      }
       const { id: meId, name: meName } = meRef.current;
       const peerNow = peerRef.current;
       const senderName = row.sender_id === meId ? meName : peerNow.name;
@@ -790,10 +836,14 @@ export function DirectChat({
     const previousTop = element?.scrollTop ?? 0;
 
     try {
-      const result = await loadOlderDirectMessagesAction(id, {
-        createdAt: oldest.createdAt,
-        id: oldest.id,
-      });
+      const result = await loadOlderDirectMessagesAction(
+        id,
+        {
+          createdAt: oldest.createdAt,
+          id: oldest.id,
+        },
+        activeRoomIdRef.current || null,
+      );
       if (!result.ok) {
         setOlderError(result.error);
         return;
@@ -903,6 +953,10 @@ export function DirectChat({
   const handlePickGiphy = useCallback(
     async (media: GiphyMedia) => {
       if (attachBusyRef.current) return;
+      if (roomPaused) {
+        setAttachError("This room is paused. Resume it before sending.");
+        return;
+      }
       attachBusyRef.current = true;
       setAttachBusyLabel("Sending…");
       setAttachError(null);
@@ -926,6 +980,7 @@ export function DirectChat({
         }
         const result = await sendDirectMessage({
           conversationId: activeId,
+          roomId: activeRoomIdRef.current || null,
           body: "",
           giphy: {
             id: media.id,
@@ -951,7 +1006,7 @@ export function DirectChat({
         setAttachBusyLabel(null);
       }
     },
-    [router, textareaRef],
+    [roomPaused, router, textareaRef],
   );
 
   const handlePickFile = useCallback(
@@ -1070,6 +1125,10 @@ export function DirectChat({
 
   const handleSend = useCallback(async () => {
     if (sendingRef.current) return;
+    if (roomPaused) {
+      setComposerError("This room is paused. Resume it before sending.");
+      return;
+    }
     const body = text.trim();
 
     if (editing) {
@@ -1232,6 +1291,7 @@ export function DirectChat({
 
       const result = await sendDirectMessage({
         conversationId: activeId,
+        roomId: activeRoomIdRef.current || null,
         body,
         replyToId: replyId,
         attachment: attachmentInput,
@@ -1265,7 +1325,7 @@ export function DirectChat({
       sendingRef.current = false;
       setSending(false);
     }
-  }, [attachment, editing, me.id, replyTo, revokeUrl, router, stopTyping, text]);
+  }, [attachment, editing, me.id, replyTo, revokeUrl, roomPaused, router, stopTyping, text]);
 
   /* ---------------------------------------------------------------------- */
   /* Message actions                                                        */
@@ -1274,6 +1334,10 @@ export function DirectChat({
   const handleReact = useCallback(
     async (raw: ChatMessage, emoji: string) => {
       if (raw.deletedAt) return;
+      if (roomUi?.status === "paused") {
+        showToast("This room is paused. Reactions are off until it resumes.");
+        return;
+      }
       const current = messagesRef.current.find((item) => item.id === raw.id);
       if (!current) return;
       const { id: meId, name: meName } = meRef.current;
@@ -1335,7 +1399,7 @@ export function DirectChat({
         busyMutationsRef.current = Math.max(0, busyMutationsRef.current - 1);
       }
     },
-    [showToast]
+    [roomUi?.status, showToast]
   );
 
   const handlePin = useCallback(
@@ -1479,6 +1543,139 @@ export function DirectChat({
   /* Derived values                                                         */
   /* ---------------------------------------------------------------------- */
 
+  const openRoomById = useCallback(
+    async (roomId: string) => {
+      const id = conversationRef.current;
+      if (!id || !roomId) return;
+      const seq = ++roomSwitchSeqRef.current;
+      activeRoomIdRef.current = roomId;
+      setActiveRoomId(roomId);
+      setRoomLoading(true);
+      setPending([]);
+      setText("");
+      setReplyTo(null);
+      setEditing(null);
+      setAttachment(null);
+      setComposerError(null);
+      setOlderError(null);
+      window.history.replaceState(
+        null,
+        "",
+        `/messages/dm/${encodeURIComponent(peerRef.current.username ?? peerRef.current.id)}?room=${encodeURIComponent(roomId)}`,
+      );
+      try {
+        const [opened, selected] = await Promise.all([
+          openDirectThreadAction(peerRef.current.id, roomId),
+          selectChatRoomAction({ parentType: "conversation", parentId: id, roomId }),
+        ]);
+        if (seq !== roomSwitchSeqRef.current) return;
+        setRoomLoading(false);
+        if (!opened.ok) {
+          showToast(opened.error);
+          if (selected.ok) {
+            setRooms(selected.bundle);
+            roomsRef.current = selected.bundle;
+            const fallback = selected.roomId || selected.bundle.rooms[0]?.id;
+            if (fallback && fallback !== roomId) {
+              activeRoomIdRef.current = fallback;
+              setActiveRoomId(fallback);
+              window.setTimeout(() => {
+                void openRoomByIdRef.current?.(fallback);
+              }, 0);
+            }
+          }
+          return;
+        }
+        const thread = opened.thread;
+        setMessages(thread.messages);
+        messagesRef.current = thread.messages;
+        setPinned(thread.pinned);
+        setHasMore(thread.hasMore);
+        hasMoreRef.current = thread.hasMore;
+        setPeerReadAt(thread.peerLastReadAt);
+        latestIsoRef.current = thread.messages.at(-1)?.createdAt ?? null;
+        totalRef.current = thread.messages.length;
+        olderLoadingRef.current = false;
+        setOlderLoading(false);
+        setOlderError(null);
+        setActiveActionsId(null);
+        setLightbox(null);
+        loadedOlderRef.current = false;
+        nearBottomRef.current = true;
+        if (selected.ok) {
+          setRooms(selected.bundle);
+          roomsRef.current = selected.bundle;
+        } else if (thread.rooms) {
+          setRooms(thread.rooms);
+          roomsRef.current = thread.rooms;
+        }
+        window.requestAnimationFrame(() => {
+          const node = scrollRef.current;
+          if (node) node.scrollTop = node.scrollHeight;
+          if (!isMobile) textareaRef.current?.focus();
+        });
+      } catch {
+        if (seq !== roomSwitchSeqRef.current) return;
+        setRoomLoading(false);
+        showToast("Could not open that room. Try again.");
+      }
+    },
+    [isMobile, showToast],
+  );
+
+  useEffect(() => {
+    openRoomByIdRef.current = openRoomById;
+  }, [openRoomById]);
+
+  const handleSelectRoom = useCallback(
+    (roomId: string) => {
+      if (!roomId || roomId === activeRoomIdRef.current) return;
+      void openRoomById(roomId);
+    },
+    [openRoomById],
+  );
+
+  const handleRoomsBundle = useCallback(
+    (next: RoomsBundle, opts?: { openRoomId?: string; deletedRoomId?: string }) => {
+      const previousBundle = roomsRef.current;
+      const current = activeRoomIdRef.current;
+      const previous = previousBundle?.rooms.find((room) => room.id === current);
+      roomsRef.current = next;
+      setRooms(next);
+      if (opts?.openRoomId) {
+        if (opts.openRoomId !== activeRoomIdRef.current) void openRoomById(opts.openRoomId);
+        return;
+      }
+      if (current && !next.rooms.some((room) => room.id === current)) {
+        const target =
+          next.activeRoomId && next.rooms.some((room) => room.id === next.activeRoomId)
+            ? next.activeRoomId
+            : next.rooms.find((room) => room.isMain)?.id ?? next.rooms[0]?.id;
+        if (target && target !== current) {
+          showToast(
+            opts?.deletedRoomId === current || previous
+              ? `${previous ? roomLabel(previous) : "This room"} is no longer available. Moved to Main.`
+              : "Moved to Main room.",
+          );
+          void openRoomById(target);
+        }
+      }
+    },
+    [openRoomById, showToast],
+  );
+
+  useEffect(() => {
+    if (!activeRoomId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("room") !== activeRoomId) {
+      window.history.replaceState(
+        null,
+        "",
+        `/messages/dm/${encodeURIComponent(peer.username ?? peer.id)}?room=${encodeURIComponent(activeRoomId)}`,
+      );
+    }
+  }, [activeRoomId, peer.username, peer.id]);
+
   const typingNames = useMemo(
     () =>
       Array.from(typingUsers.values())
@@ -1538,7 +1735,17 @@ export function DirectChat({
     incoming?.id !== ongoingCall.id;
 
   return (
-    <div className="flex h-dvh flex-col bg-[#0F0F0F] text-[#f4f4f5]">
+    <div className="gc-root flex h-dvh w-full min-w-0 overflow-hidden bg-[#0F0F0F] text-[#f4f4f5]">
+      {rooms && conversationId ? (
+        <RoomsPanel
+          bundle={rooms}
+          activeRoomId={activeRoomId || rooms.activeRoomId}
+          onSelectRoom={handleSelectRoom}
+          onBundleChange={handleRoomsBundle}
+          onToast={showToast}
+        />
+      ) : null}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#0F0F0F]">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-[#1E1E1E] bg-[#0F0F0F]/90 px-2 backdrop-blur sm:px-4">
         <Link
           href="/messages"
@@ -1552,9 +1759,14 @@ export function DirectChat({
           {profileHref ? (
             <Link
               href={profileHref}
-              className="block truncate text-sm font-semibold hover:underline"
+              className="flex min-w-0 items-baseline gap-1.5 text-sm font-semibold hover:underline"
             >
-              {peer.name}
+              <span className="shrink-0 truncate">{peer.name}</span>
+              {roomUi ? (
+                <span className="hidden min-w-0 truncate text-[12px] font-medium text-zinc-400 md:inline">
+                  / <span className="text-white">{roomLabel(roomUi)}</span>
+                </span>
+              ) : null}
             </Link>
           ) : (
             <p className="truncate text-sm font-semibold">{peer.name}</p>
@@ -1636,6 +1848,39 @@ export function DirectChat({
         </div>
       ) : null}
 
+      {roomUi?.status === "paused" ? (
+        <div
+          role="status"
+          data-testid="room-paused-banner"
+          className="flex shrink-0 items-center gap-2.5 border-b border-amber-300/15 bg-amber-300/[0.07] px-3 py-2.5 text-[12.5px] text-amber-100 sm:px-6"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-200">
+            <span aria-hidden>⏸</span>
+          </span>
+          <p className="min-w-0 flex-1 leading-snug">
+            <span className="font-extrabold">{roomLabel(roomUi)} is paused</span>
+            {" · "}
+            {roomUi.pausedByName ? `${roomUi.pausedByName} paused this room.` : "An admin paused this room."}{" "}
+            It is read-only until resumed.
+          </p>
+        </div>
+      ) : null}
+
+      {roomUi?.section === "voice" && !roomUi.isMain && rooms ? (
+        <div className="hidden max-h-[50%] shrink-0 overflow-y-auto overscroll-contain pb-1 md:block">
+          <RoomVoiceStage
+            key={roomUi.id}
+            room={roomUi}
+            bundle={rooms}
+            onToast={showToast}
+            onInsertDraft={(draft) => {
+              setText(draft);
+              window.requestAnimationFrame(() => textareaRef.current?.focus());
+            }}
+          />
+        </div>
+      ) : null}
+
       {pinnedOpen && (
         <PinnedPanel
           pinned={pinned}
@@ -1691,20 +1936,45 @@ export function DirectChat({
             </div>
           )}
 
-          {messages.length === 0 && pending.length === 0 && (
-            <div className="flex min-h-[45dvh] flex-col items-center justify-center px-6 text-center">
-              <Avatar name={peer.name} src={peer.avatarUrl} size={56} />
-              <p className="mt-4 text-sm font-medium text-zinc-200">
-                {peer.name}
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-zinc-500">
-                This is the start of your private conversation. Only the two of
-                you can read it.
-              </p>
-            </div>
+          {roomLoading ? (
+            <p role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Opening room…
+            </p>
+          ) : null}
+
+          {!roomLoading && messages.length === 0 && pending.length === 0 && (
+            roomUi ? (
+              roomUi.section === "voice" && !roomUi.isMain ? (
+                <p className="py-10 text-center text-xs text-zinc-500">
+                  Voice room above · text chat is open below.
+                </p>
+              ) : (
+                <RoomEmptyHero
+                  room={roomUi}
+                  parentName={peer.name}
+                  parentAvatarUrl={peer.avatarUrl}
+                  viewerId={me.id}
+                  onInsertDraft={(draft) => {
+                    setText(draft);
+                    window.requestAnimationFrame(() => textareaRef.current?.focus());
+                  }}
+                />
+              )
+            ) : (
+              <div className="flex min-h-[45dvh] flex-col items-center justify-center px-6 text-center">
+                <Avatar name={peer.name} src={peer.avatarUrl} size={56} />
+                <p className="mt-4 text-sm font-medium text-zinc-200">
+                  {peer.name}
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-zinc-500">
+                  This is the start of your private conversation. Only the two of
+                  you can read it.
+                </p>
+              </div>
+            )
           )}
 
-          {timeline.map((entry) => {
+          {!roomLoading && timeline.map((entry) => {
             if (entry.kind === "day") {
               return (
                 <div
@@ -1733,34 +2003,55 @@ export function DirectChat({
                 </div>
               );
             }
+            const systemMessages = entry.cluster.messages.filter(
+              (message) => message.kind === "system" && !message.deletedAt,
+            );
+            const regularMessages = entry.cluster.messages.filter(
+              (message) => message.kind !== "system" || message.deletedAt,
+            );
             return (
-              <MessageGroup
-                key={entry.key}
-                cluster={entry.cluster}
-                highlight=""
-                lastOwnId={lastOwnId}
-                seenLabel={seenLabel}
-                isLeader
-                viewerId={me.id}
-                peerId={peer.id}
-                onOpenImage={openLightbox}
-                onDeleted={handleDeleted}
-                onReply={startReply}
-                onEdit={startEdit}
-                onReact={handleReact}
-                onPin={handlePin}
-                onJumpTo={jumpToMessage}
-                activeActionsId={activeActionsId}
-                onActiveActionsChange={setActiveActionsId}
-                onNotify={showToast}
-                onForwarded={() => {
-                  window.setTimeout(() => void refreshNow(), 350);
-                }}
-              />
+              <div key={entry.key}>
+                {systemMessages.map((message) => (
+                  <RoomSystemLine
+                    key={message.id}
+                    body={message.body}
+                    meta={message.meta}
+                    viewerId={me.id}
+                    onOpenRoom={(roomId) => {
+                      if (roomId !== activeRoomIdRef.current) void openRoomById(roomId);
+                    }}
+                    className="my-2"
+                  />
+                ))}
+                {regularMessages.length > 0 ? (
+                  <MessageGroup
+                    cluster={{ ...entry.cluster, messages: regularMessages }}
+                    highlight=""
+                    lastOwnId={lastOwnId}
+                    seenLabel={seenLabel}
+                    isLeader
+                    viewerId={me.id}
+                    peerId={peer.id}
+                    onOpenImage={openLightbox}
+                    onDeleted={handleDeleted}
+                    onReply={startReply}
+                    onEdit={startEdit}
+                    onReact={handleReact}
+                    onPin={handlePin}
+                    onJumpTo={jumpToMessage}
+                    activeActionsId={activeActionsId}
+                    onActiveActionsChange={setActiveActionsId}
+                    onNotify={showToast}
+                    onForwarded={() => {
+                      window.setTimeout(() => void refreshNow(), 350);
+                    }}
+                  />
+                ) : null}
+              </div>
             );
           })}
 
-          {pending.map((item) => (
+          {!roomLoading && pending.map((item) => (
             <div key={item.id} className="mt-4 flex justify-end">
               <div className="flex max-w-[85%] flex-col items-end gap-1 sm:max-w-[75%]">
                 <div
@@ -1823,28 +2114,40 @@ export function DirectChat({
         </div>
       </div>
 
-      <DirectComposer
-        peerName={peer.name}
-        text={text}
-        onTextChange={handleTextChange}
-        textareaRef={textareaRef}
-        onSend={() => void handleSend()}
-        sending={sending}
-        canSend={canSend}
-        editing={!!editing}
-        onCancelEdit={cancelEdit}
-        replyingTo={replyingToPreview}
-        onCancelReply={cancelReply}
-        typingNames={typingNames}
-        error={composerError}
-        attachment={attachment}
-        onOpenAttach={openAttach}
-        onClearAttachment={clearAttachment}
-        onEscape={handleEscape}
-        onEditLast={editLast}
-        onStopTyping={stopTyping}
-        onPasteImage={handlePasteImage}
-      />
+      {roomUi?.status === "paused" ? (
+        <footer className="relative z-10 shrink-0 border-t border-amber-300/15 bg-amber-300/[0.04] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3">
+          <p
+            role="status"
+            data-testid="room-paused-composer"
+            className="mx-auto flex max-w-2xl items-center justify-center gap-2 rounded-full border border-amber-300/20 bg-[#14120d] px-4 py-3 text-center text-[12.5px] font-semibold text-amber-100/90"
+          >
+            {roomLabel(roomUi)} is paused. The composer is disabled until an admin resumes it.
+          </p>
+        </footer>
+      ) : (
+        <DirectComposer
+          peerName={roomUi ? roomComposerPlaceholder(roomUi).replace(/^Message /, "") : peer.name}
+          text={text}
+          onTextChange={handleTextChange}
+          textareaRef={textareaRef}
+          onSend={() => void handleSend()}
+          sending={sending}
+          canSend={canSend}
+          editing={!!editing}
+          onCancelEdit={cancelEdit}
+          replyingTo={replyingToPreview}
+          onCancelReply={cancelReply}
+          typingNames={typingNames}
+          error={composerError}
+          attachment={attachment}
+          onOpenAttach={openAttach}
+          onClearAttachment={clearAttachment}
+          onEscape={handleEscape}
+          onEditLast={editLast}
+          onStopTyping={stopTyping}
+          onPasteImage={handlePasteImage}
+        />
+      )}
 
       {attachOpen && (
         <AttachSheet
@@ -1872,6 +2175,7 @@ export function DirectChat({
       {lightbox && (
         <ImageLightbox message={lightbox} onClose={() => setLightbox(null)} />
       )}
+      </div>
     </div>
   );
 }

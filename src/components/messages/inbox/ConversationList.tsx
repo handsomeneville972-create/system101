@@ -60,7 +60,7 @@ export function ConversationList({
     <section
       aria-label="Previous conversations"
       className={cn(
-        "min-w-0 flex-col px-4 pb-3 pt-3 md:w-[380px] md:shrink-0 md:p-0",
+        "min-w-0 flex-col px-4 pb-3 pt-3 md:w-[320px] md:shrink-0 md:p-0 xl:w-[380px]",
         hiddenOnMobile ? "hidden md:flex" : "flex"
       )}
     >
@@ -219,6 +219,12 @@ export function ConversationList({
                         active ? "text-zinc-600" : "text-[var(--muted)]"
                       )}
                     >
+                      {entry.lastRoomEmoji || entry.lastRoomName ? (
+                        <span className={active ? "font-bold text-zinc-900" : "font-bold text-zinc-200"}>
+                          {entry.lastRoomEmoji ?? "💬"} {entry.lastRoomName ?? "Main"}
+                          <span className={active ? "mx-1 text-zinc-400" : "mx-1 text-zinc-600"}>·</span>
+                        </span>
+                      ) : null}
                       {entry.preview}
                     </span>
                   </span>

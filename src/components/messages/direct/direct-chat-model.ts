@@ -12,6 +12,7 @@ import type {
 export type RealtimeDirectRow = {
   id: string;
   conversation_id: string;
+  room_id?: string | null;
   sender_id: string;
   body: string;
   attachment_path: string | null;
@@ -29,7 +30,7 @@ export type RealtimeDirectRow = {
   meta?: unknown;
 };
 
-const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call"];
+const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call", "system"];
 
 function isDirectKind(value: unknown): value is DirectMessageKind {
   return typeof value === "string" && (DIRECT_KINDS as string[]).includes(value);
@@ -94,6 +95,7 @@ export function directMessageFromRow(
     canDelete: !deleted && mine,
     kind,
     meta: deleted ? {} : rowMeta(row.meta),
+    roomId: row.room_id ?? null,
   };
 }
 

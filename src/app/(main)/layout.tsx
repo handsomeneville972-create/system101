@@ -13,6 +13,7 @@ import {
   type RightRailSignal,
 } from "@/components/navigation/RightRail";
 import { SidebarProvider } from "@/components/shell/sidebar-context";
+import { WorkspaceFrame } from "@/components/shell/WorkspaceFrame";
 import { getProfile, getUser } from "@/lib/auth";
 import { listApps } from "@/lib/data/apps";
 import { ebookLibraryViewer, listEbooks } from "@/lib/data/ebooks";
@@ -129,7 +130,7 @@ export default async function MainLayout({
         }}
       >
       <div className="min-h-screen w-full overflow-x-clip bg-black text-zinc-50 md:pl-[248px]">
-        <div className="mx-auto flex min-h-screen w-full max-w-[1265px] justify-center">
+        <WorkspaceFrame>
           <DesktopSidebar
             userId={user.id}
             email={user.email}
@@ -160,7 +161,7 @@ export default async function MainLayout({
               people={people}
             />
           </RightRailSlot>
-        </div>
+        </WorkspaceFrame>
       </div>
       <MobileBottomNav
         userId={user.id}

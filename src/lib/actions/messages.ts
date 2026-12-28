@@ -23,6 +23,7 @@ const UUID_RE =
 
 function friendlyEditError(message: string | undefined): string {
   const text = message ?? "";
+  if (/room is paused/i.test(text)) return "This room is paused. Resume it before editing.";
   if (text.includes("own messages")) return "You can only edit your own messages.";
   if (text.includes("removed")) return "This message was removed.";
   if (text.includes("not found")) return "Message not found.";
@@ -41,6 +42,7 @@ function friendlyPinError(message: string | undefined): string {
 
 function friendlyReactionError(message: string | undefined): string {
   const text = message ?? "";
+  if (/room is paused/i.test(text)) return "This room is paused. Reactions are off until it resumes.";
   if (text.includes("not a member")) return "You’re not a member of this chat.";
   if (text.includes("not found") || text.includes("removed")) return "Message not found.";
   return "Could not update that reaction. Try again.";

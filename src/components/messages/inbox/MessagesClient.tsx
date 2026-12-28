@@ -22,9 +22,13 @@ import {
   sendDirectMessage,
   markDirectConversationRead,
   openDirectThreadAction,
+  refreshDirectChat,
   type DirectAttachmentInput,
 } from "@/lib/actions/direct-messages";
 import { deleteChatMessage, toggleChatReaction } from "@/lib/actions/messages";
+import { selectChatRoomAction } from "@/lib/actions/chat-rooms";
+import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
+import type { ChatRoom, RoomsBundle } from "@/lib/chat-rooms";
 import {
   applyDirectReaction,
   directAsDeleted,
@@ -89,7 +93,8 @@ function directToChatMsg(
     : message.kind === "image" ||
         message.kind === "gif" ||
         message.kind === "pdf" ||
-        message.kind === "call"
+        message.kind === "call" ||
+        message.kind === "system"
       ? message.kind
       : "text";
   const filename =
@@ -120,6 +125,7 @@ function directToChatMsg(
     editedAt: message.editedAt,
     pinnedAt: message.pinnedAt,
     replyToId: message.replyToId,
+    roomId: message.roomId ?? null,
     replyTo: message.replyTo
       ? `${message.replyTo.senderName}: ${replyPreviewText(
           {
@@ -203,6 +209,19 @@ export function MessagesClient({
   );
   const [realPending, setRealPending] = useState<Record<string, ChatMsg[]>>({});
   const [activeKey, setActiveKey] = useState<string | null>(initialKey);
+  const initialThread = initialKey ? initialRealThreads.find((thread) => thread.key === initialKey) : undefined;
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(
+    initialThread?.roomId ?? initialThread?.rooms?.activeRoomId ?? null,
+  );
+  const activeKeyRef = useRef(activeKey);
+  const activeRoomRef = useRef(activeRoomId);
+  useEffect(() => {
+    activeKeyRef.current = activeKey;
+  }, [activeKey]);
+  useEffect(() => {
+    activeRoomRef.current = activeRoomId;
+  }, [activeRoomId]);
+  const roomSwitchSeqRef = useRef(0);
   const [mobileThread, setMobileThread] = useState(Boolean(initialKey));
   const [query, setQuery] = useState("");
   const [mutedKeys, setMutedKeys] = useState<Set<string>>(() => new Set());
@@ -261,6 +280,12 @@ export function MessagesClient({
       const thread = realThreadsRef.current[key];
       const current = thread?.messages.find((message) => message.id === messageId);
       if (!thread || !current || current.deletedAt) return;
+      const activeRoomNow =
+        thread.rooms?.rooms.find((room) => room.id === activeRoomRef.current) ?? null;
+      if (key === activeKeyRef.current && activeRoomNow?.status === "paused") {
+        showToast("This room is paused. Reactions are off until it resumes.");
+        return;
+      }
       const mine = current.reactions.some(
         (group) =>
           group.emoji === emoji &&
@@ -317,29 +342,203 @@ export function MessagesClient({
   );
 
   const refreshInboxThread = useCallback(
-    async (key: string) => {
+    async (key: string, roomIdOverride?: string | null) => {
       const thread = realThreadsRef.current[key];
-      if (!thread) return;
+      if (!thread?.conversationId) return;
+      const roomId = roomIdOverride ?? thread.roomId ?? null;
       try {
-        const result = await openDirectThreadAction(thread.peer.id);
+        const result = await refreshDirectChat(thread.conversationId, roomId);
         if (!result.ok) return;
-        const updated = result.thread;
-        setRealThreads((previous) => ({
-          ...previous,
-          [key]: {
-            key,
-            conversationId: updated.conversationId,
-            peer: updated.peer,
-            me: { ...updated.me, avatarUrl: me.avatarUrl ?? null },
-            messages: updated.messages,
-          },
-        }));
+        setRealThreads((previous) => {
+          const existing = previous[key];
+          if (!existing) return previous;
+          return {
+            ...previous,
+            [key]: {
+              ...existing,
+              messages: result.messages,
+              pinned: result.pinned,
+              hasMore: result.hasMore,
+              roomId,
+            },
+          };
+        });
       } catch {
         // The next thread open or refresh will reconcile.
       }
     },
-    [me.avatarUrl]
+    [],
   );
+
+  const openRoomForKey = useCallback(
+    async (key: string, roomId: string) => {
+      const thread = realThreadsRef.current[key];
+      if (!thread?.conversationId || !roomId) return;
+      const seq = ++roomSwitchSeqRef.current;
+      activeRoomRef.current = roomId;
+      setActiveRoomId(roomId);
+      setRealPending((previous) => ({ ...previous, [key]: [] }));
+      setRealThreads((previous) => {
+        const existing = previous[key];
+        if (!existing || !existing.rooms) return previous;
+        return {
+          ...previous,
+          [key]: {
+            ...existing,
+            roomId,
+            rooms: { ...existing.rooms, activeRoomId: roomId },
+          },
+        };
+      });
+      const username = thread.peer.username;
+      if (username) {
+        window.history.replaceState(
+          null,
+          "",
+          `/messages?dm=${encodeURIComponent(username)}&room=${encodeURIComponent(roomId)}`,
+        );
+      }
+      try {
+        const [opened, selected] = await Promise.all([
+          openDirectThreadAction(thread.peer.id, roomId),
+          selectChatRoomAction({
+            parentType: "conversation",
+            parentId: thread.conversationId,
+            roomId,
+          }),
+        ]);
+        if (seq !== roomSwitchSeqRef.current || activeKeyRef.current !== key) return;
+        if (!opened.ok) {
+          showToast(opened.error);
+          return;
+        }
+        const updated = opened.thread;
+        const bundle = selected.ok ? selected.bundle : updated.rooms;
+        setRealThreads((previous) => {
+          const existing = previous[key];
+          if (!existing) return previous;
+          return {
+            ...previous,
+            [key]: {
+              ...existing,
+              conversationId: updated.conversationId,
+              peer: updated.peer,
+              me: { ...updated.me, avatarUrl: me.avatarUrl ?? null },
+              messages: updated.messages,
+              hasMore: updated.hasMore,
+              pinned: updated.pinned,
+              roomId: updated.roomId ?? roomId,
+              rooms: bundle ?? null,
+              lastRoomEmoji: bundle?.rooms.find((room) => room.id === roomId)?.emoji ?? existing.lastRoomEmoji,
+              lastRoomName: bundle?.rooms.find((room) => room.id === roomId)?.name ?? existing.lastRoomName,
+              lastRoomId: roomId,
+            },
+          };
+        });
+        if (bundle) {
+          activeRoomRef.current = bundle.activeRoomId || roomId;
+          setActiveRoomId(bundle.activeRoomId || roomId);
+        }
+      } catch {
+        if (seq === roomSwitchSeqRef.current) {
+          showToast("Could not open that room. Try again.");
+        }
+      }
+    },
+    [me.avatarUrl, showToast],
+  );
+
+  const handleRoomsBundle = useCallback(
+    (next: RoomsBundle, opts?: { openRoomId?: string; deletedRoomId?: string }) => {
+      const key = activeKeyRef.current;
+      if (!key) return;
+      const thread = realThreadsRef.current[key];
+      if (!thread) return;
+      const currentRoomId = activeRoomRef.current;
+      const previousRoom = thread.rooms?.rooms.find((room) => room.id === currentRoomId) ?? null;
+      setRealThreads((previous) =>
+        previous[key]
+          ? {
+              ...previous,
+              [key]: {
+                ...previous[key],
+                rooms: next,
+                lastRoomEmoji: previous[key].rooms?.rooms.find((room) => room.id === next.activeRoomId)?.emoji ?? previous[key].lastRoomEmoji,
+                lastRoomName: previous[key].rooms?.rooms.find((room) => room.id === next.activeRoomId)?.name ?? previous[key].lastRoomName,
+                lastRoomId: next.activeRoomId,
+                totalUnread: next.rooms.reduce((sum, room) => sum + room.unreadCount, 0),
+              },
+            }
+          : previous,
+      );
+      if (opts?.openRoomId) {
+        if (opts.openRoomId !== currentRoomId) {
+          void openRoomForKey(key, opts.openRoomId);
+        }
+        return;
+      }
+      const stillOpen = next.rooms.some((room) => room.id === currentRoomId);
+      if (!stillOpen) {
+        const target =
+          next.activeRoomId && next.rooms.some((room) => room.id === next.activeRoomId)
+            ? next.activeRoomId
+            : next.rooms.find((room) => room.isMain)?.id ?? next.rooms[0]?.id;
+        if (target && target !== currentRoomId) {
+          const label = previousRoom ? `${previousRoom.emoji} ${previousRoom.name}` : "This room";
+          showToast(
+            opts?.deletedRoomId === currentRoomId || previousRoom
+              ? `${label} is no longer available. Moved to Main.`
+              : "Moved to Main room.",
+          );
+          void openRoomForKey(key, target);
+        }
+      }
+    },
+    [openRoomForKey, showToast],
+  );
+
+  // Realtime message refresh for the active conversation + room.
+  const activeRealtimeConversationId = activeKey ? realThreads[activeKey]?.conversationId ?? null : null;
+  const activeRealtimeRoomId = activeRoomId;
+  useEffect(() => {
+    if (!activeRealtimeConversationId || !activeKey || !activeRealtimeRoomId) return;
+    const sb = supabaseBrowser();
+    let timer: number | null = null;
+    const channel = sb
+      .channel(`inbox:messages:${activeRealtimeConversationId}:${activeRealtimeRoomId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${activeRealtimeConversationId}`,
+        },
+        (payload) => {
+          const row = (payload.new ?? payload.old ?? {}) as {
+            room_id?: string | null;
+            sender_id?: string | null;
+            deleted_at?: string | null;
+          };
+          if (row.room_id && activeRoomRef.current && row.room_id !== activeRoomRef.current) return;
+          if (timer !== null) window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            const key = activeKeyRef.current;
+            const roomId = activeRoomRef.current;
+            if (!key) return;
+            void refreshInboxThread(key, roomId);
+            if (row.sender_id && row.sender_id !== me.id && !row.deleted_at) {
+              void markDirectConversationRead(activeRealtimeConversationId, roomId).catch(() => {});
+            }
+          }, 120);
+        },
+      )
+      .subscribe();
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      void sb.removeChannel(channel);
+    };
+  }, [activeRealtimeConversationId, activeRealtimeRoomId, activeKey, me.id, refreshInboxThread]);
 
   useEffect(() => {
     const sb = supabaseBrowser();
@@ -422,12 +621,49 @@ export function MessagesClient({
   const realViews: ConversationView[] = Object.entries(realThreads)
     .filter(([key]) => !archivedKeys.has(key))
     .map(([key, real]) => {
+      const threadRoomId =
+        key === activeKey ? activeRoomId : real.roomId ?? real.rooms?.activeRoomId ?? null;
       const persisted = real.messages.map((message) =>
         directToChatMsg(message, real.peer, real.me.id, me.avatarUrl)
       );
-      const messages = [...persisted, ...(realPending[key] ?? [])];
-      const last = lastThreadMessage(messages);
+      const pendingForRoom = (realPending[key] ?? []).filter(
+        (item) => (item.roomId ?? null) === (threadRoomId ?? null),
+      );
+      const messages = [...persisted, ...pendingForRoom];
+      const lastPersisted = lastThreadMessage(persisted);
+      const lastPending = pendingForRoom.length ? pendingForRoom[pendingForRoom.length - 1] : undefined;
       const username = real.peer.username ?? real.peer.id;
+      const roomList = real.rooms?.rooms ?? [];
+      const sortedRooms = [...roomList].sort((a, b) => {
+        const at = a.lastMessageAt ? Date.parse(a.lastMessageAt) : 0;
+        const bt = b.lastMessageAt ? Date.parse(b.lastMessageAt) : 0;
+        return bt - at;
+      });
+      const latestRoom = sortedRooms.find((room) => room.lastMessageAt) ?? null;
+      const latestAt: string | null = latestRoom?.lastMessageAt ?? null;
+      const activeRoomMeta = roomList.find((room) => room.id === threadRoomId) ?? null;
+      const activeLastAt = lastPersisted?.createdAt ? Date.parse(lastPersisted.createdAt) : 0;
+      const latestRoomAt = latestAt ? Date.parse(latestAt) : 0;
+      let lastRoomEmoji: string | null = activeRoomMeta?.emoji ?? real.lastRoomEmoji ?? null;
+      let lastRoomName: string | null = activeRoomMeta?.name ?? real.lastRoomName ?? null;
+      let lastRoomId: string | null = threadRoomId ?? real.lastRoomId ?? null;
+      let preview = lastPersisted ? messagePreview(lastPersisted) : "Start the conversation";
+      let time = lastPersisted?.time ?? "";
+      if (lastPending) {
+        preview = messagePreview(lastPending);
+        time = lastPending.time;
+      } else if (latestRoom && latestRoom.id !== threadRoomId && latestRoomAt > activeLastAt) {
+        lastRoomEmoji = latestRoom.emoji;
+        lastRoomName = latestRoom.name;
+        lastRoomId = latestRoom.id;
+        const body = latestRoom.lastMessageBody?.trim() || (latestRoom.lastMessageHasAttachment ? "Attachment" : "Message");
+        const own = latestRoom.lastMessageSenderId === real.me.id;
+        preview = `${own ? "You: " : ""}${body}`;
+        time = latestAt ? clockTime(latestAt) : "";
+      }
+      const unreadTotal = roomList.length
+        ? roomList.reduce((sum, room) => sum + (room.hidden ? 0 : room.unreadCount), 0)
+        : real.totalUnread ?? 0;
       return {
         key,
         kind: "real",
@@ -439,9 +675,9 @@ export function MessagesClient({
         note: "Direct message",
         presence: "hidden" as const,
         activeNow: false,
-        unread: 0,
-        preview: last ? messagePreview(last) : "Start the conversation",
-        time: last?.time ?? "",
+        unread: unreadTotal,
+        preview,
+        time,
         muted: mutedKeys.has(key),
         blocked: blockedKeys.has(key),
         realProfileHref: real.peer.username
@@ -450,11 +686,20 @@ export function MessagesClient({
         realPeerId: real.peer.id,
         conversationId: real.conversationId,
         messages,
+        lastRoomEmoji,
+        lastRoomName,
+        lastRoomId,
       } satisfies ConversationView;
     });
 
   const allViews = realViews;
   const activeView = allViews.find((view) => view.key === activeKey) ?? null;
+  const activeThreadPayload = activeKey ? realThreads[activeKey] ?? null : null;
+  const activeRoomsBundle = activeThreadPayload?.rooms ?? null;
+  const activeRoom: ChatRoom | null =
+    activeRoomsBundle?.rooms.find((room) => room.id === activeRoomId) ??
+    activeRoomsBundle?.rooms[0] ??
+    null;
   const trimmedQuery = query.trim().toLowerCase();
   const visibleViews = allViews.filter((view) => {
     if (!trimmedQuery) return true;
@@ -467,20 +712,68 @@ export function MessagesClient({
     activeView?.kind === "real" ? activeView.conversationId : null;
   useEffect(() => {
     if (!activeRealConversationId) return;
-    void markDirectConversationRead(activeRealConversationId).catch(() => {});
-  }, [activeRealConversationId]);
+    if (activeRoomId) {
+      void markDirectConversationRead(activeRealConversationId, activeRoomId).catch(() => {});
+    } else {
+      void markDirectConversationRead(activeRealConversationId).catch(() => {});
+    }
+  }, [activeRealConversationId, activeRoomId]);
+
+  /* Keep the deep-linkable conversation + room URL in sync. */
+  useEffect(() => {
+    const thread = activeKey ? realThreads[activeKey] : null;
+    if (!thread?.peer.username) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("dm") === thread.peer.username && (params.get("room") ?? null) === (activeRoomId ?? null)) {
+      return;
+    }
+    const next = new URLSearchParams({ dm: thread.peer.username });
+    if (activeRoomId) next.set("room", activeRoomId);
+    window.history.replaceState(null, "", `/messages?${next.toString()}`);
+  }, [activeKey, activeRoomId, realThreads]);
 
   const selectKey = (key: string) => {
+    const thread = realThreadsRef.current[key];
     setActiveKey(key);
+    activeKeyRef.current = key;
     setMobileThread(true);
     setRightOpen(false);
+    const roomId = thread?.roomId ?? thread?.rooms?.activeRoomId ?? null;
+    activeRoomRef.current = roomId;
+    setActiveRoomId(roomId);
+    if (thread?.peer.username) {
+      const params = new URLSearchParams({ dm: thread.peer.username });
+      if (roomId) params.set("room", roomId);
+      window.history.replaceState(null, "", `/messages?${params.toString()}`);
+    }
   };
 
   const markRead = async (key: string) => {
     const conversationId = realThreads[key]?.conversationId ?? null;
     if (conversationId) {
       try {
-        await markDirectConversationRead(conversationId);
+        const rooms = realThreads[key]?.rooms?.rooms ?? [];
+        if (rooms.length > 0) {
+          const results = await Promise.all(
+            rooms.map((room) =>
+              selectChatRoomAction({
+                parentType: "conversation",
+                parentId: conversationId,
+                roomId: room.id,
+              }),
+            ),
+          );
+          const lastOk = [...results].reverse().find((result) => result.ok);
+          if (lastOk && lastOk.ok) {
+            setRealThreads((previous) =>
+              previous[key]
+                ? { ...previous, [key]: { ...previous[key], rooms: lastOk.bundle, totalUnread: 0 } }
+                : previous,
+            );
+          }
+        } else {
+          await markDirectConversationRead(conversationId);
+        }
       } catch {
         showToast("Could not mark this as read.");
         return;
@@ -488,8 +781,8 @@ export function MessagesClient({
     }
     setRealThreads((previous) =>
       previous[key]
-        ? { ...previous, [key]: { ...previous[key] } }
-        : previous
+        ? { ...previous, [key]: { ...previous[key], totalUnread: 0 } }
+        : previous,
     );
     showToast("Marked as read");
   };
@@ -529,8 +822,12 @@ export function MessagesClient({
     setArchivedKeys((previous) => new Set(previous).add(key));
     if (activeKey === key) {
       setActiveKey(null);
+      activeKeyRef.current = null;
+      setActiveRoomId(null);
+      activeRoomRef.current = null;
       setMobileThread(false);
       setRightOpen(false);
+      window.history.replaceState(null, "", "/messages");
     }
     if (view) showToast(`${view.name} archived`);
   };
@@ -550,6 +847,14 @@ export function MessagesClient({
   ): Promise<ComposerResult> => {
     const data = realThreads[key];
     if (!data) return { ok: false, error: "Conversation not found." };
+    const roomIdForSend =
+      key === activeKeyRef.current
+        ? activeRoomRef.current
+        : data.roomId ?? data.rooms?.activeRoomId ?? null;
+    const roomForSend = data.rooms?.rooms.find((room) => room.id === roomIdForSend) ?? null;
+    if (roomForSend?.status === "paused") {
+      return { ok: false, error: "This room is paused. Resume it before sending." };
+    }
     let conversationId = data.conversationId;
     if (!conversationId) {
       try {
@@ -587,6 +892,7 @@ export function MessagesClient({
         : payload.attachment?.mime ?? null,
       filename: payload.attachment?.filename ?? null,
       pending: true,
+      roomId: roomIdForSend,
       replyTo: replyTarget ? replyPreviewText(replyTarget) : undefined,
     };
     setRealPending((previous) => ({
@@ -607,6 +913,7 @@ export function MessagesClient({
       }
       const result = await sendDirectMessage({
         conversationId: activeConversationId,
+        roomId: roomIdForSend,
         body: payload.text.trim(),
         replyToId: payload.replyToId ?? null,
         giphy: payload.giphy
@@ -668,6 +975,9 @@ export function MessagesClient({
     if (activeView.kind !== "real") {
       return { ok: false, error: "This conversation is not available." };
     }
+    if (activeRoom?.status === "paused") {
+      return { ok: false, error: "This room is paused. Resume it before sending." };
+    }
     return sendReal(activeView.key, payload);
   };
 
@@ -683,6 +993,10 @@ export function MessagesClient({
       }
       const thread = result.thread;
       const key = realKeyOf(thread.peer);
+      const initialRoom =
+        thread.rooms?.rooms.find((room) => room.id === thread.roomId) ??
+        thread.rooms?.rooms.find((room) => room.id === thread.rooms?.activeRoomId) ??
+        null;
       setRealThreads((previous) => ({
         ...previous,
         [key]: {
@@ -691,11 +1005,29 @@ export function MessagesClient({
           peer: thread.peer,
           me: { ...thread.me, avatarUrl: me.avatarUrl ?? null },
           messages: thread.messages,
+          hasMore: thread.hasMore,
+          pinned: thread.pinned,
+          roomId: thread.roomId,
+          rooms: thread.rooms,
+          lastRoomEmoji: initialRoom?.emoji ?? null,
+          lastRoomName: initialRoom?.name ?? null,
+          lastRoomId: thread.roomId,
         },
       }));
-      selectKey(key);
+      setActiveKey(key);
+      activeKeyRef.current = key;
+      setMobileThread(true);
+      setRightOpen(false);
+      const roomId = thread.roomId ?? thread.rooms?.activeRoomId ?? null;
+      activeRoomRef.current = roomId;
+      setActiveRoomId(roomId);
+      if (thread.peer.username) {
+        const params = new URLSearchParams({ dm: thread.peer.username });
+        if (roomId) params.set("room", roomId);
+        window.history.replaceState(null, "", `/messages?${params.toString()}`);
+      }
       if (thread.conversationId) {
-        void markDirectConversationRead(thread.conversationId).catch(() => {});
+        void markDirectConversationRead(thread.conversationId, roomId).catch(() => {});
       }
     } catch {
       showToast("Could not open this conversation. Try again.");
@@ -766,7 +1098,7 @@ export function MessagesClient({
     >
       <div
         className={cn(
-          "mx-auto flex min-h-0 min-w-0 w-full flex-1 gap-0 md:gap-6 md:p-5",
+          "mx-auto flex min-h-0 min-w-0 w-full flex-1 gap-0 md:gap-3 md:p-3 xl:gap-6 xl:p-5",
           collapsed ? "max-w-[1580px]" : "max-w-[1460px]"
         )}
       >
@@ -789,6 +1121,18 @@ export function MessagesClient({
           onNewConversationPick={(peer) => void handleNewConversationPick(peer)}
         />
 
+        {activeView && activeRealConversationId && activeRoomsBundle ? (
+          <RoomsPanel
+            bundle={activeRoomsBundle}
+            activeRoomId={activeRoomId ?? activeRoomsBundle.activeRoomId}
+            onSelectRoom={(roomId) => {
+              if (activeView) void openRoomForKey(activeView.key, roomId);
+            }}
+            onBundleChange={handleRoomsBundle}
+            onToast={showToast}
+          />
+        ) : null}
+
         {activeView ? (
           <ChatPanel
             key={activeView.key}
@@ -798,7 +1142,11 @@ export function MessagesClient({
             onBack={() => {
               setMobileThread(false);
               setActiveKey(null);
+              activeKeyRef.current = null;
+              setActiveRoomId(null);
+              activeRoomRef.current = null;
               setRightOpen(false);
+              window.history.replaceState(null, "", "/messages");
             }}
             onToggleDetails={() => setRightOpen((open) => !open)}
             onOpenProfile={() => openProfile(activeView)}
@@ -817,7 +1165,20 @@ export function MessagesClient({
               if (activeView) void handleInboxReact(activeView.key, messageId, emoji);
             }}
             onForwarded={() => {
-              if (activeView?.kind === "real") void refreshInboxThread(activeView.key);
+              if (activeView?.kind === "real") {
+                void refreshInboxThread(activeView.key, activeRoomId);
+              }
+            }}
+            activeRoom={activeRoom}
+            roomsBundle={activeRoomsBundle}
+            onOpenRoom={(roomId) => {
+              if (!activeKey) return;
+              if (roomId === activeRoomId) return;
+              if (!activeRoomsBundle?.rooms.some((room) => room.id === roomId)) {
+                showToast("That room is no longer available.");
+                return;
+              }
+              void openRoomForKey(activeKey, roomId);
             }}
           />
         ) : (

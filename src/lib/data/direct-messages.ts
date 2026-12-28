@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { isExternalChatMedia } from "@/lib/chat-media";
 import { signedAvatar } from "@/lib/data/profiles";
 import { signedChatPaths } from "@/lib/data/group-chat";
+import { loadRoomsBundle } from "@/lib/data/chat-rooms";
+import type { RoomsBundle } from "@/lib/chat-rooms";
 import type {
   ChatMessage,
   ChatReaction,
@@ -30,6 +32,10 @@ export type InboxThread = {
   lastSender: string | null;
   lastAt: string | null;
   unreadCount: number;
+  lastRoomId: string | null;
+  lastRoomEmoji: string | null;
+  lastRoomName: string | null;
+  totalUnread: number;
 };
 
 export type DirectPeer = {
@@ -39,12 +45,13 @@ export type DirectPeer = {
   avatarUrl: string | null;
 };
 
-export type DirectMessageKind = "text" | "image" | "gif" | "pdf" | "call";
+export type DirectMessageKind = "text" | "image" | "gif" | "pdf" | "call" | "system";
 
 export type DirectMessage = ChatMessage & {
   kind: DirectMessageKind;
   meta: Record<string, unknown>;
   attachmentBytes: number | null;
+  roomId?: string | null;
 };
 
 export type DirectChatCursor = { createdAt: string; id: string };
@@ -60,6 +67,8 @@ export type DirectThread =
       pinned: PinnedMessage[];
       lastReadAt: string | null;
       peerLastReadAt: string | null;
+      roomId: string | null;
+      rooms: RoomsBundle | null;
     }
   | { status: "not_found" }
   | { status: "self" };
@@ -80,11 +89,16 @@ type InboxRow = {
   last_sender: string | null;
   last_at: string | null;
   unread_count: number | null;
+  last_room_id?: string | null;
+  last_room_emoji?: string | null;
+  last_room_name?: string | null;
+  total_unread?: number | null;
 };
 
 type DirectMessageRow = {
   id: string;
   conversation_id: string;
+  room_id?: string | null;
   sender_id: string;
   body: string;
   attachment_path: string | null;
@@ -124,6 +138,7 @@ type DirectPinnedRow = {
   attachment_path: string | null;
   deleted_at: string | null;
   created_at: string;
+  room_id?: string | null;
 };
 
 type DirectParticipant = {
@@ -138,7 +153,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const DIRECT_MESSAGE_COLUMNS_BASE =
-  "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by";
+  "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by";
 
 const DIRECT_MESSAGE_COLUMNS_EXTENDED = `${DIRECT_MESSAGE_COLUMNS_BASE}, kind, meta`;
 
@@ -146,9 +161,9 @@ const REPLY_COLUMNS =
   "id, sender_id, body, attachment_path, attachment_mime, deleted_at";
 
 const PINNED_COLUMNS =
-  "id, sender_id, body, attachment_path, deleted_at, created_at";
+  "id, sender_id, body, attachment_path, deleted_at, created_at, room_id";
 
-const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call"];
+const DIRECT_KINDS: DirectMessageKind[] = ["text", "image", "gif", "pdf", "call", "system"];
 
 /** True when the direct-message migration has not been applied yet. */
 export function isMissingDirectMessagesError(error: {
@@ -340,6 +355,7 @@ async function hydrate(
       canDelete: !deleted && row.sender_id === meId,
       kind,
       meta: deleted ? {} : metaOf(row.meta),
+      roomId: row.room_id ?? null,
     };
   });
 }
@@ -352,7 +368,8 @@ type RawMode =
 async function loadRawMessages(
   sb: Awaited<ReturnType<typeof supabaseServer>>,
   conversationId: string,
-  mode: RawMode
+  mode: RawMode,
+  roomId?: string | null
 ): Promise<{ rows: DirectMessageRow[]; hasMore: boolean }> {
   const run = async (schema: "extended" | "base") => {
     const columns =
@@ -363,6 +380,7 @@ async function loadRawMessages(
       .from("messages")
       .select(columns)
       .eq("conversation_id", conversationId);
+    if (roomId) query = query.eq("room_id", roomId);
 
     if (mode.kind === "after") {
       if (mode.afterIso) query = query.gte("created_at", mode.afterIso);
@@ -415,12 +433,15 @@ async function loadRawMessages(
 async function loadPinned(
   sb: Awaited<ReturnType<typeof supabaseServer>>,
   conversationId: string,
-  participants: Map<string, DirectParticipant>
+  participants: Map<string, DirectParticipant>,
+  roomId?: string | null
 ): Promise<PinnedMessage[]> {
-  const { data, error } = await sb
+  let query = sb
     .from("messages")
     .select(PINNED_COLUMNS)
-    .eq("conversation_id", conversationId)
+    .eq("conversation_id", conversationId);
+  if (roomId) query = query.eq("room_id", roomId);
+  const { data, error } = await query
     .not("pinned_at", "is", null)
     .order("pinned_at", { ascending: false })
     .limit(50);
@@ -548,7 +569,11 @@ export async function inboxThreads(): Promise<{
       lastHasImage: !!row.last_has_image,
       lastSender: row.last_sender,
       lastAt: row.last_at,
-      unreadCount: row.unread_count ?? 0,
+      unreadCount: row.total_unread ?? row.unread_count ?? 0,
+      lastRoomId: row.last_room_id ?? null,
+      lastRoomEmoji: row.last_room_emoji ?? null,
+      lastRoomName: row.last_room_name ?? null,
+      totalUnread: row.total_unread ?? row.unread_count ?? 0,
     };
   });
 
@@ -560,6 +585,47 @@ export async function inboxThreads(): Promise<{
   });
 
   return { threads, directMessagesReady: true };
+}
+
+export type GroupChatSummary = {
+  conversationId: string;
+  slug: string | null;
+  lastBody: string | null;
+  lastSender: string | null;
+  lastAt: string | null;
+  lastRoomEmoji: string | null;
+  lastRoomName: string | null;
+  totalUnread: number;
+};
+
+/** Group rows from the unified inbox RPC, with latest room preview + unread. */
+export async function groupChatSummaries(): Promise<Map<string, GroupChatSummary>> {
+  const map = new Map<string, GroupChatSummary>();
+  const user = await getUser();
+  if (!user) return map;
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("my_conversations");
+  if (error) {
+    if (!isMissingDirectMessagesError(error)) {
+      console.error("groupChatSummaries", error.message);
+    }
+    return map;
+  }
+  for (const row of (data ?? []) as InboxRow[]) {
+    if (row.kind !== "group") continue;
+    const slug = (row.group_slug ?? row.group_name ?? "") as string;
+    map.set(slug, {
+      conversationId: row.conversation_id,
+      slug: row.group_slug,
+      lastBody: row.last_body,
+      lastSender: row.last_sender,
+      lastAt: row.last_at,
+      lastRoomEmoji: row.last_room_emoji ?? null,
+      lastRoomName: row.last_room_name ?? null,
+      totalUnread: row.total_unread ?? row.unread_count ?? 0,
+    });
+  }
+  return map;
 }
 
 async function conversationForPair(
@@ -584,7 +650,10 @@ async function conversationForPair(
   return (data?.id as string | undefined) ?? null;
 }
 
-export async function directThreadByUsername(handle: string): Promise<DirectThread> {
+export async function directThreadByUsername(
+  handle: string,
+  requestedRoomId?: string | null,
+): Promise<DirectThread> {
   const user = await getUser();
   const username = handleOf(handle);
   if (!user || !username) return { status: "not_found" };
@@ -625,6 +694,8 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
       pinned: [],
       lastReadAt: null,
       peerLastReadAt: null,
+      roomId: null,
+      rooms: null,
     };
   }
 
@@ -634,16 +705,22 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
     [peer.id, { id: peer.id, name: peer.name, avatarUrl: peerAvatarUrl }],
   ]);
 
+  const loadedRooms = await loadRoomsBundle("conversation", conversationId, user.id, requestedRoomId);
+  const rooms = loadedRooms?.bundle ?? null;
+  const roomId = loadedRooms?.activeRoomRow?.id ?? null;
+
   const [raw, readResult, pinned] = await Promise.all([
-    loadRawMessages(sb, conversationId, {
-      kind: "recent",
-      limit: DIRECT_MESSAGE_PAGE_SIZE,
-    }),
+    loadRawMessages(
+      sb,
+      conversationId,
+      { kind: "recent", limit: DIRECT_MESSAGE_PAGE_SIZE },
+      roomId,
+    ),
     sb
       .from("conversation_reads")
       .select("user_id, last_read_at")
       .eq("conversation_id", conversationId),
-    loadPinned(sb, conversationId, participants),
+    loadPinned(sb, conversationId, participants, roomId),
   ]);
 
   if (readResult.error) console.error("directThread reads", readResult.error.message);
@@ -660,13 +737,16 @@ export async function directThreadByUsername(handle: string): Promise<DirectThre
     pinned,
     lastReadAt: reads.find((read) => read.user_id === user.id)?.last_read_at ?? null,
     peerLastReadAt: reads.find((read) => read.user_id === peer.id)?.last_read_at ?? null,
+    roomId,
+    rooms,
   };
 }
 
 /** Messages newer than the client cursor, for reconnect and polling gap-fill. */
 export async function directMessagesAfter(
   conversationId: string,
-  afterIso: string | null
+  afterIso: string | null,
+  roomId?: string | null,
 ): Promise<DirectMessage[]> {
   const user = await getUser();
   if (!user || !conversationId || !UUID_RE.test(conversationId)) return [];
@@ -676,18 +756,20 @@ export async function directMessagesAfter(
   if (!participants) return [];
 
   const after = afterIso && !Number.isNaN(Date.parse(afterIso)) ? afterIso : null;
-  const raw = await loadRawMessages(sb, conversationId, {
-    kind: "after",
-    afterIso: after,
-    limit: 150,
-  });
+  const raw = await loadRawMessages(
+    sb,
+    conversationId,
+    { kind: "after", afterIso: after, limit: 150 },
+    roomId,
+  );
   return hydrate(sb, raw.rows, participants, user.id);
 }
 
 /** One page of messages older than the cursor, newest-first request reversed. */
 export async function directMessagesOlder(
   conversationId: string,
-  cursor: DirectChatCursor
+  cursor: DirectChatCursor,
+  roomId?: string | null,
 ): Promise<{ messages: DirectMessage[]; hasMore: boolean }> {
   const user = await getUser();
   if (!user || !conversationId || !UUID_RE.test(conversationId)) {
@@ -707,14 +789,19 @@ export async function directMessagesOlder(
   const participants = await loadDirectRoster(sb, conversationId, user.id);
   if (!participants) return { messages: [], hasMore: false };
 
-  const raw = await loadRawMessages(sb, conversationId, {
-    kind: "older",
-    cursor: {
-      createdAt: new Date(cursor.createdAt).toISOString(),
-      id: cursor.id,
+  const raw = await loadRawMessages(
+    sb,
+    conversationId,
+    {
+      kind: "older",
+      cursor: {
+        createdAt: new Date(cursor.createdAt).toISOString(),
+        id: cursor.id,
+      },
+      limit: DIRECT_MESSAGE_PAGE_SIZE,
     },
-    limit: DIRECT_MESSAGE_PAGE_SIZE,
-  });
+    roomId,
+  );
   return {
     messages: await hydrate(sb, raw.rows, participants, user.id),
     hasMore: raw.hasMore,
@@ -730,7 +817,8 @@ export type DirectChatSnapshot = {
 
 /** Recent page + pinned list for reconnect and focus reconciliation. */
 export async function directChatSnapshot(
-  conversationId: string
+  conversationId: string,
+  roomId?: string | null,
 ): Promise<DirectChatSnapshot | null> {
   const user = await getUser();
   if (!user || !conversationId || !UUID_RE.test(conversationId)) return null;
@@ -743,15 +831,17 @@ export async function directChatSnapshot(
     (participant) => participant.id !== user.id
   );
   const [raw, readResult, pinned] = await Promise.all([
-    loadRawMessages(sb, conversationId, {
-      kind: "recent",
-      limit: DIRECT_MESSAGE_PAGE_SIZE,
-    }),
+    loadRawMessages(
+      sb,
+      conversationId,
+      { kind: "recent", limit: DIRECT_MESSAGE_PAGE_SIZE },
+      roomId,
+    ),
     sb
       .from("conversation_reads")
       .select("user_id, last_read_at")
       .eq("conversation_id", conversationId),
-    loadPinned(sb, conversationId, participants),
+    loadPinned(sb, conversationId, participants, roomId),
   ]);
   if (readResult.error) {
     console.error("directChatSnapshot reads", readResult.error.message);

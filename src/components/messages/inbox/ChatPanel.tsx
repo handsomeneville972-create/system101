@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   Flag,
   MoreHorizontal,
+  Pause,
   PanelRightClose,
   PanelRightOpen,
   Phone,
@@ -30,6 +31,16 @@ import {
   type ComposerResult,
 } from "./MessageComposer";
 import type { ConversationView } from "./types";
+import {
+  roomComposerPlaceholder,
+  roomLabel,
+  type ChatRoom,
+  type RoomsBundle,
+} from "@/lib/chat-rooms";
+import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
+import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
+import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
+import { useIsMobile } from "@/components/calls/use-is-mobile";
 
 function useClock(): number | null {
   const [now, setNow] = useState<number | null>(null);
@@ -94,6 +105,9 @@ export function ChatPanel({
   onDeleteMessage,
   onReactMessage,
   onForwarded,
+  activeRoom = null,
+  roomsBundle = null,
+  onOpenRoom,
 }: {
   view: ConversationView;
   mobileActive: boolean;
@@ -112,8 +126,19 @@ export function ChatPanel({
   onDeleteMessage: (messageId: string) => void | Promise<void>;
   onReactMessage: (messageId: string, emoji: string) => void;
   onForwarded?: () => void;
+  activeRoom?: ChatRoom | null;
+  roomsBundle?: RoomsBundle | null;
+  onOpenRoom?: (roomId: string) => void;
 }) {
   const now = useClock();
+  const isMobile = useIsMobile();
+  const roomUi = isMobile ? null : activeRoom;
+  const bundleUi = isMobile ? null : roomsBundle;
+  const [draftInsert, setDraftInsert] = useState<{ text: string; nonce: number } | null>(null);
+  const roomPaused = roomUi?.status === "paused";
+  const insertRoomDraft = (text: string) => {
+    setDraftInsert((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1 }));
+  };
   const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   const [replyTarget, setReplyTarget] = useState<ChatMsg | null>(null);
   const {
@@ -153,6 +178,7 @@ export function ChatPanel({
       : null;
 
   const sendWithReply = async (payload: ComposerPayload): Promise<ComposerResult> => {
+    if (roomPaused) return { ok: false, error: "This room is paused. Resume it before sending." };
     const result = await onSend({
       ...payload,
       replyToId: activeReplyTarget?.id ?? null,
@@ -192,12 +218,18 @@ export function ChatPanel({
         </button>
         <OctAvatar src={view.avatar} name={view.name} size={38} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold leading-tight tracking-tight">
-            {view.name}
+          <h2 className="flex min-w-0 items-baseline gap-1.5 text-[17px] font-bold leading-tight tracking-tight">
+            <span className="shrink-0 truncate">{view.name}</span>
+            {roomUi ? (
+              <span className="hidden min-w-0 truncate text-[14px] font-semibold text-[var(--muted)] md:inline">
+                / <span className="text-white">{roomLabel(roomUi)}</span>
+              </span>
+            ) : null}
           </h2>
           <p className="truncate text-[12px] text-[var(--silver)]">
             {status ? `${status} · ` : ""}
             {view.handle}
+            {roomUi?.purpose ? <span className="hidden md:inline"> · {roomUi.purpose}</span> : null}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -319,46 +351,114 @@ export function ChatPanel({
         </div>
       ) : null}
 
+      {roomUi?.status === "paused" ? (
+        <div
+          role="status"
+          data-testid="room-paused-banner"
+          className="flex shrink-0 items-center gap-2.5 border-b border-amber-300/15 bg-amber-300/[0.07] px-4 py-2.5 text-[12.5px] text-amber-100 sm:px-5"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-200">
+            <Pause size={14} fill="currentColor" aria-hidden />
+          </span>
+          <p className="min-w-0 flex-1 leading-snug">
+            <span className="font-extrabold">{roomLabel(roomUi)} is paused</span>
+            {" · "}
+            {roomUi.pausedByName ? `${roomUi.pausedByName} paused this room.` : "An admin paused this room."}{" "}
+            It is read-only until resumed.
+          </p>
+        </div>
+      ) : null}
+
+      {roomUi?.section === "voice" && !roomUi.isMain && bundleUi ? (
+        <div className="hidden max-h-[50%] shrink-0 overflow-y-auto overscroll-contain pb-1 md:block">
+          <RoomVoiceStage
+            key={roomUi.id}
+            room={roomUi}
+            bundle={bundleUi}
+            onToast={onToast}
+            onInsertDraft={insertRoomDraft}
+          />
+        </div>
+      ) : null}
+
       <div
         ref={scrollRef}
         className="chat-scroll flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-5 overflow-y-auto overflow-x-clip p-4 sm:p-6"
         aria-label={`Messages with ${view.name}`}
       >
-        {view.messages.map((message) => (
-          <MessageBubble
-            key={message.id}
-            msg={message}
-            viewerId={viewerId}
-            peerId={view.realPeerId}
-            activeActionsId={activeActionsId}
-            onActiveActionsChange={setActiveActionsId}
-            onReply={(target) => {
-              setActiveActionsId(null);
-              setReplyTarget(target);
-            }}
-            onDelete={async (target) => {
-              await onDeleteMessage(target.id);
-            }}
-            onReact={(target, emoji) => onReactMessage(target.id, emoji)}
-            onForwarded={onForwarded}
-            onNotify={onToast}
-          />
-        ))}
         {view.messages.length === 0 ? (
-          <p className="py-10 text-center text-[14px] text-[var(--silver)]">
-            No messages yet. Say the first signal.
-          </p>
-        ) : null}
+          roomUi ? (
+            roomUi.section === "voice" && !roomUi.isMain ? (
+              <p className="py-8 text-center text-[13px] text-[var(--silver)]">
+                Voice room above · text chat is open below.
+              </p>
+            ) : (
+              <RoomEmptyHero
+                room={roomUi}
+                parentName={view.name}
+                parentAvatarUrl={view.avatar}
+                viewerId={viewerId}
+                onInsertDraft={insertRoomDraft}
+              />
+            )
+          ) : (
+            <p className="py-10 text-center text-[14px] text-[var(--silver)]">
+              No messages yet. Say the first signal.
+            </p>
+          )
+        ) : (
+          view.messages.map((message) =>
+            message.kind === "system" ? (
+              <RoomSystemLine
+                key={message.id}
+                body={message.text}
+                meta={message.meta}
+                viewerId={viewerId}
+                onOpenRoom={onOpenRoom}
+              />
+            ) : (
+              <MessageBubble
+                key={message.id}
+                msg={message}
+                viewerId={viewerId}
+                peerId={view.realPeerId}
+                activeActionsId={activeActionsId}
+                onActiveActionsChange={setActiveActionsId}
+                onReply={(target) => {
+                  setActiveActionsId(null);
+                  setReplyTarget(target);
+                }}
+                onDelete={async (target) => {
+                  await onDeleteMessage(target.id);
+                }}
+                onReact={(target, emoji) => onReactMessage(target.id, emoji)}
+                onForwarded={onForwarded}
+                onNotify={onToast}
+              />
+            ),
+          )
+        )}
       </div>
 
       <MessageComposer
-        key={view.key}
-        placeholder={`Message ${view.name}`}
+        key={`${view.key}:${roomUi?.id ?? "main"}`}
+        placeholder={
+          roomUi
+            ? roomComposerPlaceholder(roomUi)
+            : `Message ${view.name}`
+        }
         onSend={sendWithReply}
         onCreateSuggy={onCreateSuggy}
         onOpenGif={onOpenGif}
         onToast={onToast}
-        blockedName={view.blocked ? view.name : null}
+        blockedName={!roomPaused && view.blocked ? view.name : null}
+        readOnlyNote={
+          roomPaused && roomUi
+            ? `${roomLabel(roomUi)} is paused. The composer is disabled until an admin resumes it.`
+            : null
+        }
+        autoFocus={Boolean(roomUi) && !isMobile}
+        draftInsert={draftInsert}
         replyingTo={
           activeReplyTarget
             ? {

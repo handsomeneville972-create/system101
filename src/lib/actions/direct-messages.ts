@@ -25,6 +25,7 @@ import {
   type DirectMessage,
 } from "@/lib/data/direct-messages";
 import type { ChatReplyPreview } from "@/lib/data/messages";
+import { getParentAccessByRoom, roomVisibleToAccess } from "@/lib/data/chat-rooms";
 
 export type StartDirectResult =
   | { ok: true; conversationId: string; username: string | null }
@@ -42,6 +43,8 @@ export type DirectAttachmentInput = {
 
 export type SendDirectMessageInput = {
   conversationId: string;
+  /** Active chat room; Main is used when omitted. */
+  roomId?: string | null;
   body: string;
   replyToId?: string | null;
   attachment?: DirectAttachmentInput | null;
@@ -76,6 +79,9 @@ function friendly(error: { code?: string; message?: string } | null): string {
   if (text.includes("too quickly")) {
     return "You’re sending messages too quickly. Try again in a moment.";
   }
+  if (/room is paused/i.test(text)) return "This room is paused. Resume it before sending.";
+  if (/room was deleted/i.test(text)) return "This room was deleted.";
+  if (/room is not available|room not found/i.test(text)) return "That room is not available.";
   if (text.includes("messages_body_len")) {
     return `Messages are limited to ${CHAT_MAX_BODY.toLocaleString()} characters.`;
   }
@@ -258,14 +264,15 @@ export type OpenDirectThreadResult =
  * picker and return its persisted thread for the inline chat panel.
  */
 export async function openDirectThreadAction(
-  peerId: string
+  peerId: string,
+  roomId?: string | null,
 ): Promise<OpenDirectThreadResult> {
   const started = await startDirectConversation(peerId);
   if (!started.ok) return started;
   if (!started.username) {
     return { ok: false, error: "This member has no username yet." };
   }
-  const thread = await directThreadByUsername(started.username);
+  const thread = await directThreadByUsername(started.username, roomId ?? null);
   if (thread.status === "not_found") {
     return { ok: false, error: "Member not found." };
   }
@@ -325,7 +332,26 @@ export async function sendDirectMessage(
     .eq("id", input.conversationId)
     .eq("kind", "direct")
     .maybeSingle();
-  if (!conversation) return { ok: false, error: "You’re not part of this conversation." };
+  if (!conversation) return { ok: false, error: "You are not part of this conversation." };
+
+  let roomId: string | null = null;
+  if (input.roomId) {
+    if (!UUID_RE.test(input.roomId)) return { ok: false, error: "Room not found." };
+    const found = await getParentAccessByRoom(input.roomId, user.id);
+    if (
+      !found ||
+      found.room.parent_type !== "conversation" ||
+      found.room.parent_id !== input.conversationId ||
+      !roomVisibleToAccess(found.room, found.access)
+    ) {
+      return { ok: false, error: "That room is not available." };
+    }
+    if (found.room.status === "paused") {
+      return { ok: false, error: "This room is paused. Resume it before sending." };
+    }
+    if (found.room.status !== "active") return { ok: false, error: "This room was deleted." };
+    roomId = found.room.id;
+  }
 
   let replyToId: string | null = null;
   let replyTarget: {
@@ -364,6 +390,7 @@ export async function sendDirectMessage(
     : (checked?.meta ?? {});
   const baseRow: Record<string, unknown> = {
     conversation_id: input.conversationId,
+    ...(roomId ? { room_id: roomId } : {}),
     sender_id: user.id,
     body,
     reply_to_id: replyToId,
@@ -383,9 +410,9 @@ export async function sendDirectMessage(
   };
 
   const extendedColumns =
-    "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, kind, meta";
+    "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, kind, meta";
   const baseColumns =
-    "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by";
+    "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by";
 
   let insertResult = await sb
     .from("messages")
@@ -511,28 +538,38 @@ export async function sendDirectMessage(
       canDelete: true,
       kind: typedKind,
       meta: typedMeta,
+      roomId: (row.room_id as string | null) ?? roomId,
     },
   };
 }
 
-export async function markDirectConversationRead(conversationId: string): Promise<void> {
+export async function markDirectConversationRead(
+  conversationId: string,
+  roomId?: string | null,
+): Promise<void> {
   const user = await getUser();
   if (!user || !conversationId || !UUID_RE.test(conversationId)) return;
   const sb = await supabaseServer();
-  await sb.rpc("mark_conversation_read", { p_conversation: conversationId });
+  if (roomId && UUID_RE.test(roomId)) {
+    await sb.rpc("mark_chat_room_read", { p_room: roomId });
+  } else {
+    await sb.rpc("mark_conversation_read", { p_conversation: conversationId });
+  }
 }
 
 export async function syncDirectMessages(
   conversationId: string,
-  afterIso: string | null
+  afterIso: string | null,
+  roomId?: string | null,
 ): Promise<DirectMessage[]> {
   if (!conversationId || !UUID_RE.test(conversationId)) return [];
-  return directMessagesAfter(conversationId, afterIso);
+  return directMessagesAfter(conversationId, afterIso, roomId);
 }
 
 /** Recent page, pins and peer read cursor for reconnect reconciliation. */
 export async function refreshDirectChat(
-  conversationId: string
+  conversationId: string,
+  roomId?: string | null,
 ): Promise<RefreshDirectChatResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in first." };
@@ -540,7 +577,7 @@ export async function refreshDirectChat(
     return { ok: false, error: "Conversation not found." };
   }
   try {
-    const snapshot = await directChatSnapshot(conversationId);
+    const snapshot = await directChatSnapshot(conversationId, roomId);
     if (!snapshot) return { ok: false, error: "You’re not part of this conversation." };
     return { ok: true, ...snapshot };
   } catch (cause) {
@@ -551,12 +588,13 @@ export async function refreshDirectChat(
 
 export async function loadOlderDirectMessagesAction(
   conversationId: string,
-  cursor: DirectChatCursor
+  cursor: DirectChatCursor,
+  roomId?: string | null,
 ): Promise<LoadOlderDirectMessagesResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in first." };
   try {
-    const data = await directMessagesOlder(conversationId, cursor);
+    const data = await directMessagesOlder(conversationId, cursor, roomId);
     return { ok: true, ...data };
   } catch (cause) {
     console.error("loadOlderDirectMessagesAction", cause);

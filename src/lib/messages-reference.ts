@@ -18,7 +18,7 @@ export type MessagePerson = {
   presence: MessagePresence;
 };
 
-export type ChatMessageKind = "text" | "image" | "gif" | "pdf" | "call";
+export type ChatMessageKind = "text" | "image" | "gif" | "pdf" | "call" | "system";
 
 export type ChatMsg = {
   id: string;
@@ -49,6 +49,7 @@ export type ChatMsg = {
   editedAt?: string | null;
   pinnedAt?: string | null;
   replyToId?: string | null;
+  roomId?: string | null;
 };
 
 function startOfDay(timestamp: number): number {
@@ -92,8 +93,9 @@ export function presenceText(
 /** Single-line preview text for a conversation row. */
 export function messagePreview(message: ChatMsg | undefined): string {
   if (!message) return "";
-  const prefix = message.own ? "You: " : "";
   const body = message.text.trim();
+  if (message.kind === "system") return body || "Chat updated";
+  const prefix = message.own ? "You: " : "";
   if (body) return `${prefix}${body}`;
   if (message.kind === "gif") return `${prefix}GIF`;
   if (message.kind === "image") return `${prefix}Photo`;

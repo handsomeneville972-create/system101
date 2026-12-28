@@ -42,12 +42,17 @@ export function GroupChatHeader({
   section,
   conversationId,
   groupName,
+  roomLabel = null,
+  roomPurpose = null,
   memberCount,
   onlineCount,
   searchOpen,
   query,
   onQueryChange,
   onToggleSearch,
+  searchScope = "room",
+  onSearchScopeChange,
+  searchScopeVisible = false,
   menuOpen,
   onToggleMenu,
   onCloseMenu,
@@ -60,12 +65,17 @@ export function GroupChatHeader({
   embedded?: boolean;
   conversationId: string;
   groupName: string;
+  roomLabel?: string | null;
+  roomPurpose?: string | null;
   memberCount: number;
   onlineCount: number;
   searchOpen: boolean;
   query: string;
   onQueryChange: (value: string) => void;
   onToggleSearch: () => void;
+  searchScope?: "room" | "parent";
+  onSearchScopeChange?: (scope: "room" | "parent") => void;
+  searchScopeVisible?: boolean;
   menuOpen: boolean;
   onToggleMenu: () => void;
   onCloseMenu: () => void;
@@ -123,8 +133,13 @@ export function GroupChatHeader({
         </Link>
         <GroupAvatar size={44} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[18px] font-bold leading-tight text-white">
-            {groupName}
+          <h1 className="flex min-w-0 items-baseline gap-1.5 text-[18px] font-bold leading-tight text-white">
+            <span className="shrink-0 truncate">{groupName}</span>
+            {roomLabel ? (
+              <span className="min-w-0 truncate text-[15px] font-semibold text-[#a3a3a3]">
+                / <span className="text-white">{roomLabel}</span>
+              </span>
+            ) : null}
           </h1>
           <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#a3a3a3]">
             <span className="shrink-0">
@@ -144,6 +159,8 @@ export function GroupChatHeader({
             )}
             {section !== "chat" ? (
               <span className="truncate">· {GROUP_SECTION_LABEL[section]}</span>
+            ) : roomPurpose ? (
+              <span className="truncate">· {roomPurpose}</span>
             ) : null}
           </p>
         </div>
@@ -187,30 +204,65 @@ export function GroupChatHeader({
       </div>
 
       {searchOpen ? (
-        <div className="gc-fade-in relative mt-2.5 flex items-center gap-2.5 rounded-full border border-[rgba(235,235,235,0.38)] bg-[#171717] px-4 py-2">
-          <Search size={17} className="shrink-0 text-[#a3a3a3]" aria-hidden />
-          <input
-            ref={searchRef}
-            value={query}
-            type="search"
-            enterKeyHint="search"
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={`Search ${GROUP_SECTION_LABEL[section]}`}
-            aria-label={`Search ${GROUP_SECTION_LABEL[section]}`}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-white"
-          />
-          {query ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                onQueryChange("");
-                searchRef.current?.focus();
-              }}
-              className="shrink-0 text-[#a3a3a3] active:scale-95"
-            >
-              <X size={17} aria-hidden />
-            </button>
+        <div className="gc-fade-in relative mt-2.5">
+          <div className="flex items-center gap-2.5 rounded-full border border-[rgba(235,235,235,0.38)] bg-[#171717] px-4 py-2">
+            <Search size={17} className="shrink-0 text-[#a3a3a3]" aria-hidden />
+            <input
+              ref={searchRef}
+              value={query}
+              type="search"
+              enterKeyHint="search"
+              onChange={(event) => onQueryChange(event.target.value)}
+              placeholder={
+                section === "chat" && searchScope === "room" && roomLabel
+                  ? `Search ${roomLabel}`
+                  : `Search ${GROUP_SECTION_LABEL[section]}`
+              }
+              aria-label={`Search ${GROUP_SECTION_LABEL[section]}`}
+              className="min-w-0 flex-1 bg-transparent text-[15px] text-white"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  onQueryChange("");
+                  searchRef.current?.focus();
+                }}
+                className="shrink-0 text-[#a3a3a3] active:scale-95"
+              >
+                <X size={17} aria-hidden />
+              </button>
+            ) : null}
+          </div>
+          {searchScopeVisible && onSearchScopeChange ? (
+            <div className="mt-2 flex items-center gap-2 px-1">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7d8288]">
+                Scope
+              </span>
+              <div className="inline-flex rounded-full border border-white/10 bg-[#141416] p-0.5">
+                {(["room", "parent"] as const).map((scope) => (
+                  <button
+                    key={scope}
+                    type="button"
+                    aria-pressed={searchScope === scope}
+                    onClick={() => onSearchScopeChange(scope)}
+                    className={`h-7 rounded-full px-2.5 text-[11px] font-bold transition ${
+                      searchScope === scope
+                        ? "bg-white text-black"
+                        : "text-[#a3a3a3] hover:text-white"
+                    }`}
+                  >
+                    {scope === "room" ? "This room" : "Whole group"}
+                  </button>
+                ))}
+              </div>
+              {roomLabel ? (
+                <span className="ml-auto truncate text-[11px] text-[#7d8288]">
+                  {searchScope === "room" ? roomLabel : "All rooms"}
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}

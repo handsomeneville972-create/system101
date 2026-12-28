@@ -13,6 +13,8 @@ import type {
   PinnedMessage,
 } from "@/lib/data/messages";
 import { SUGGY_RULES } from "@/lib/suggy";
+import { loadRoomsBundle } from "@/lib/data/chat-rooms";
+import type { RoomsBundle } from "@/lib/chat-rooms";
 
 export const GROUP_CHAT_PAGE_SIZE = 100;
 
@@ -31,6 +33,7 @@ export type GroupChatMessage = ChatMessage & {
   kind: GroupMessageKind;
   meta: Record<string, unknown>;
   attachmentBytes: number | null;
+  roomId?: string | null;
 };
 
 export type GroupSignalStatus = "voting" | "published" | "rejected";
@@ -109,6 +112,8 @@ export type GroupChatData =
       signals: GroupChatSignal[];
       shelf: GroupShelfBook[];
       muted: boolean;
+      roomId: string | null;
+      rooms: RoomsBundle | null;
     }
   | { status: "not_member"; group: GroupChatGroup }
   | { status: "not_found" };
@@ -147,6 +152,7 @@ type MemberRow = {
 type MessageRow = {
   id: string;
   conversation_id: string;
+  room_id?: string | null;
   sender_id: string;
   body: string;
   attachment_path: string | null;
@@ -241,7 +247,7 @@ const GROUP_COLUMNS =
   "id, slug, name, active, interest, rules, leader_id";
 
 const MESSAGE_COLUMNS_BASE =
-  "id, conversation_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, profiles!messages_sender_id_fkey(display_name, avatar_url)";
+  "id, conversation_id, room_id, sender_id, body, attachment_path, attachment_mime, attachment_bytes, attachment_width, attachment_height, deleted_at, created_at, reply_to_id, edited_at, pinned_at, pinned_by, profiles!messages_sender_id_fkey(display_name, avatar_url)";
 
 const MESSAGE_COLUMNS_EXTENDED = `${MESSAGE_COLUMNS_BASE}, kind, meta`;
 
@@ -249,7 +255,7 @@ const REPLY_COLUMNS =
   "id, sender_id, body, attachment_path, deleted_at, profiles!messages_sender_id_fkey(display_name)";
 
 const PINNED_COLUMNS =
-  "id, sender_id, body, attachment_path, deleted_at, created_at";
+  "id, sender_id, body, attachment_path, deleted_at, created_at, room_id";
 
 const SIGNAL_COLUMNS_BASE =
   "id, group_id, title, description, hashtags, status, votes_yes, votes_no, decide_by, created_at";
@@ -833,6 +839,7 @@ async function hydrateMessages(
       canDelete: !deleted && kind !== "call" && (row.sender_id === meId || isLeader),
       kind,
       meta,
+      roomId: row.room_id ?? null,
     };
   });
 }
@@ -843,7 +850,8 @@ async function loadRawMessages(
   mode:
     | { kind: "recent"; limit: number }
     | { kind: "after"; afterIso: string }
-    | { kind: "older"; cursor: GroupChatCursor; limit: number }
+    | { kind: "older"; cursor: GroupChatCursor; limit: number },
+  roomId?: string | null
 ): Promise<{ rows: MessageRow[]; hasMore: boolean; schema: MessageSchema }> {
   let schema: MessageSchema = "extended";
   let rows: MessageRow[] = [];
@@ -853,6 +861,7 @@ async function loadRawMessages(
     schema = modeSchema;
     const columns = modeSchema === "extended" ? MESSAGE_COLUMNS_EXTENDED : MESSAGE_COLUMNS_BASE;
     let query = sb.from("messages").select(columns).eq("conversation_id", conversationId);
+    if (roomId) query = query.eq("room_id", roomId);
     if (mode.kind === "after") {
       query = query.gte("created_at", mode.afterIso);
       const result = await query
@@ -928,12 +937,15 @@ async function loadRoomShell(slug: string) {
 async function loadPinned(
   sb: Awaited<ReturnType<typeof supabaseServer>>,
   conversationId: string,
-  members: GroupChatMember[]
+  members: GroupChatMember[],
+  roomId?: string | null
 ): Promise<PinnedMessage[]> {
-  const { data, error } = await sb
+  let query = sb
     .from("messages")
     .select(`${PINNED_COLUMNS}, pinned_at`)
-    .eq("conversation_id", conversationId)
+    .eq("conversation_id", conversationId);
+  if (roomId) query = query.eq("room_id", roomId);
+  const { data, error } = await query
     .not("pinned_at", "is", null)
     .order("pinned_at", { ascending: false })
     .limit(50);
@@ -955,12 +967,15 @@ async function loadPinned(
 
 async function loadPinnedSignalId(
   sb: Awaited<ReturnType<typeof supabaseServer>>,
-  conversationId: string
+  conversationId: string,
+  roomId?: string | null
 ): Promise<string | null> {
-  const { data, error } = await sb
+  let query = sb
     .from("messages")
     .select("id, kind, meta, pinned_at")
-    .eq("conversation_id", conversationId)
+    .eq("conversation_id", conversationId);
+  if (roomId) query = query.eq("room_id", roomId);
+  const { data, error } = await query
     .not("pinned_at", "is", null)
     .order("pinned_at", { ascending: false })
     .limit(24);
@@ -982,7 +997,10 @@ async function loadPinnedSignalId(
   return null;
 }
 
-export async function groupChatData(slug: string): Promise<GroupChatData> {
+export async function groupChatData(
+  slug: string,
+  requestedRoomId?: string | null,
+): Promise<GroupChatData> {
   const { user, group, groupRow, conversationId, sb } = await loadRoomShell(slug);
   if (!group || !groupRow) return { status: "not_found" };
   if (!user) return { status: "not_member", group };
@@ -996,12 +1014,17 @@ export async function groupChatData(slug: string): Promise<GroupChatData> {
   if (!membership || !conversationId) return { status: "not_member", group };
 
   const isLeader = group.leaderId === user.id;
+  const loadedRooms = await loadRoomsBundle("group", group.id, user.id, requestedRoomId);
+  const rooms = loadedRooms?.bundle ?? null;
+  const roomId = loadedRooms?.activeRoomRow?.id ?? null;
   const [networkedIds, messageResult, readResult] = await Promise.all([
     loadNetworkedIds(sb, user.id),
-    loadRawMessages(sb, conversationId, {
-      kind: "recent",
-      limit: GROUP_CHAT_PAGE_SIZE,
-    }),
+    loadRawMessages(
+      sb,
+      conversationId,
+      { kind: "recent", limit: GROUP_CHAT_PAGE_SIZE },
+      roomId,
+    ),
     sb
       .from("conversation_reads")
       .select("user_id, last_read_at")
@@ -1061,8 +1084,8 @@ export async function groupChatData(slug: string): Promise<GroupChatData> {
   const meMember = members.find((member) => member.id === user.id);
   const [messages, pinned, pinnedSignalId] = await Promise.all([
     hydrateMessages(sb, messageResult.rows, members, user.id, isLeader),
-    loadPinned(sb, conversationId, members),
-    loadPinnedSignalId(sb, conversationId),
+    loadPinned(sb, conversationId, members, roomId),
+    loadPinnedSignalId(sb, conversationId, roomId),
   ]);
 
   return {
@@ -1085,12 +1108,15 @@ export async function groupChatData(slug: string): Promise<GroupChatData> {
     signals,
     shelf,
     muted,
+    roomId,
+    rooms,
   };
 }
 
 export async function groupChatSync(
   slug: string,
-  afterIso: string | null
+  afterIso: string | null,
+  roomId?: string | null,
 ): Promise<{
   messages: GroupChatMessage[];
   signals: GroupChatSignal[];
@@ -1124,7 +1150,7 @@ export async function groupChatSync(
 
   const [signals, pinnedSignalId] = await Promise.all([
     loadSignals(sb, group.id, user.id, group.leaderId, memberNames),
-    loadPinnedSignalId(sb, conversationId),
+    loadPinnedSignalId(sb, conversationId, roomId),
   ]);
   const members = Array.from(memberNames.entries()).map(([id, info]) => ({
     id,
@@ -1144,14 +1170,15 @@ export async function groupChatSync(
   });
 
   if (!afterIso) return { messages: [], signals, pinnedSignalId };
-  const raw = await loadRawMessages(sb, conversationId, { kind: "after", afterIso });
+  const raw = await loadRawMessages(sb, conversationId, { kind: "after", afterIso }, roomId);
   const messages = await hydrateMessages(sb, raw.rows, members, user.id, isLeader);
   return { messages, signals, pinnedSignalId };
 }
 
 export async function groupChatOlder(
   slug: string,
-  cursor: GroupChatCursor
+  cursor: GroupChatCursor,
+  roomId?: string | null,
 ): Promise<{ messages: GroupChatMessage[]; hasMore: boolean }> {
   const { user, group, conversationId, sb } = await loadRoomShell(slug);
   if (!user || !group || !conversationId) return { messages: [], hasMore: false };
@@ -1187,11 +1214,12 @@ export async function groupChatOlder(
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const raw = await loadRawMessages(sb, conversationId, {
-    kind: "older",
-    cursor,
-    limit: GROUP_CHAT_PAGE_SIZE,
-  });
+  const raw = await loadRawMessages(
+    sb,
+    conversationId,
+    { kind: "older", cursor, limit: GROUP_CHAT_PAGE_SIZE },
+    roomId,
+  );
   const messages = await hydrateMessages(sb, raw.rows, members, user.id, isLeader);
   return { messages, hasMore: raw.hasMore };
 }

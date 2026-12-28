@@ -1,4 +1,5 @@
 import type { ChatMsg, MessagePresence } from "@/lib/messages-reference";
+import type { RoomsBundle } from "@/lib/chat-rooms";
 
 export type ConversationView = {
   /** Stable UI key: `ref:<id>` or `real:<username|peerId>`. */
@@ -24,6 +25,10 @@ export type ConversationView = {
   realPeerId: string | null;
   conversationId: string | null;
   messages: ChatMsg[];
+  /** Latest room emoji + name shown before the list preview. */
+  lastRoomEmoji?: string | null;
+  lastRoomName?: string | null;
+  lastRoomId?: string | null;
 };
 
 export type RealThreadPayload = {
@@ -37,4 +42,12 @@ export type RealThreadPayload = {
   };
   me: { id: string; name: string; avatarUrl?: string | null };
   messages: import("@/lib/data/direct-messages").DirectMessage[];
+  hasMore?: boolean;
+  pinned?: import("@/lib/data/messages").PinnedMessage[];
+  roomId?: string | null;
+  rooms?: RoomsBundle | null;
+  lastRoomEmoji?: string | null;
+  lastRoomName?: string | null;
+  lastRoomId?: string | null;
+  totalUnread?: number;
 };
