@@ -11,8 +11,8 @@ async function getYear() {
 
 const EXPLORE = [
   { href: "/how-it-works", label: "How it works" },
-  { href: "/findem", label: "Community" },
-  { href: "/ebooku", label: "Library" },
+  { href: "/findem", label: "Guilds" },
+  { href: "/ebooku", label: "Shelf" },
   { href: "/decourse", label: "Courses" },
   { href: "/apps", label: "Apps" },
 ] as const;

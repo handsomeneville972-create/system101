@@ -120,7 +120,7 @@ export function CreateSuggySheet({
               id="gc-create-title"
               className="text-[26px] font-bold leading-tight text-white"
             >
-              Create Suggy
+              Create Signal
             </h2>
             <p className="mt-1 text-[13.5px] leading-snug text-[#a3a3a3]">
               Post a signal for your group to vote on.
@@ -128,7 +128,7 @@ export function CreateSuggySheet({
           </div>
           <button
             type="button"
-            aria-label="Close create Suggy"
+            aria-label="Close create signal"
             disabled={busy}
             onClick={onClose}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[rgba(235,235,235,0.38)] text-white active:scale-95 disabled:opacity-50"
@@ -261,7 +261,7 @@ export function CreateSuggySheet({
           <p className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-[#a3a3a3]">
             <Info size={17} className="mt-0.5 shrink-0" aria-hidden />
             <span>
-              It appears in Suggy only if it passes{" "}
+              It appears in Signals only if it passes{" "}
               <span className="font-bold text-white">
                 {SUGGY_RULES.passThresholdPct} percent
               </span>
@@ -289,7 +289,7 @@ export function CreateSuggySheet({
                 </OctFrame>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#a3a3a3]">
-                    Suggy · {groupName}
+                    Signals · {groupName}
                   </p>
                   <p className="mt-1.5 text-[16px] font-bold leading-snug text-white [overflow-wrap:anywhere]">
                     {trimmedTitle || "Your signal title"}

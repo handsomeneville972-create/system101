@@ -33,7 +33,7 @@ const SECTION_ITEMS: {
   icon: React.ReactNode;
 }[] = [
   { id: "chat", label: "Chat", icon: <MessageCircle size={18} /> },
-  { id: "suggy", label: "Suggy", icon: <SpiderWeb size={19} /> },
+  { id: "suggy", label: "Signals", icon: <SpiderWeb size={19} /> },
   { id: "members", label: "Members", icon: <Users size={18} /> },
   { id: "shelf", label: "Shelf", icon: <BookOpen size={18} /> },
 ];

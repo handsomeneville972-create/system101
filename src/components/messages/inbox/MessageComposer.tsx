@@ -335,8 +335,8 @@ export function MessageComposer({
 
         <button
           type="button"
-          aria-label="Create Suggy"
-          title="Create Suggy from this conversation"
+          aria-label="Create Signal"
+          title="Create Signal from this conversation"
           onClick={() => onCreateSuggy(text.trim())}
           className="spin-hover inline-flex shrink-0 items-center justify-center rounded-full text-zinc-200 transition hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >

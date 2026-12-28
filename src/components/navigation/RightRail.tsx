@@ -202,7 +202,7 @@ export function RightRail({
                         {signal.title}
                       </span>
                       <span className="block text-[12px] text-zinc-500">
-                        Suggy{signal.group ? ` · ${signal.group}` : ""} ·{" "}
+                        Signals{signal.group ? ` · ${signal.group}` : ""} ·{" "}
                         {signal.votes} vote{signal.votes === 1 ? "" : "s"}
                       </span>
                     </span>

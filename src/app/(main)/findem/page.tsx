@@ -7,9 +7,9 @@ import { pageMetadata } from "@/lib/seo";
 export const instant = false;
 
 export const metadata: Metadata = pageMetadata({
-  title: "Find'em groups",
+  title: "Guilds",
   description:
-    "Browse twelve member-run interests and find a small room of builders to join. Founders and admins review requests; signals settle at 80% in 48 hours.",
+    "Find your people, build together. Browse twelve member-run interests and find a small room of builders to join. Founders and admins review requests; signals settle at 80% in 48 hours.",
   path: "/findem",
 });
 

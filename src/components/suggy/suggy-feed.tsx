@@ -534,7 +534,7 @@ export function SuggyFeed({
       try {
         await navigator.share({
           title: signal.title,
-          text: `${signal.title} — passed by ${signal.group.name} on Suggy`,
+          text: `${signal.title} — passed by ${signal.group.name} on Signals`,
           url,
         });
         return;
@@ -754,7 +754,7 @@ export function SuggyFeed({
           <header className="sg-head">
             <div className="sg-appbar">
               <ViewerAvatar viewer={viewer} size={36} />
-              <h1 className="sg-brand">Suggy</h1>
+              <h1 className="sg-brand">Signals</h1>
               <button
                 type="button"
                 className={`sg-search-toggle${searchOpen ? " is-on" : ""}`}
@@ -766,7 +766,7 @@ export function SuggyFeed({
                 <Search size={20} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-            <p className="sg-sub">Passed group signals only. 80% up to enter.</p>
+            <p className="sg-sub">Ideas that deserve to travel further.</p>
 
             {searchOpen ? (
               <div id="sg-search" className="sg-search">

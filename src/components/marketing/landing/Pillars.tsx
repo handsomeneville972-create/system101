@@ -18,8 +18,8 @@ function feeLabel() {
 const WORK = [
   {
     href: "/ebooku",
-    eyebrow: "Ebooku",
-    body: "Free or paid books. Authors keep 90% of every sale.",
+    eyebrow: "Shelf",
+    body: "Knowledge worth keeping. Free or paid books; authors keep 90% of every sale.",
     icon: BookOpen,
   },
   {

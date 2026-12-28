@@ -83,7 +83,7 @@ export function ShelfBookSheet({
               Add a book
             </h2>
             <p className="mt-1 text-[13.5px] leading-snug text-[#a3a3a3]">
-              Published Ebooku books you can shelve for this group.
+              Published Shelf books you can shelve for this group.
             </p>
           </div>
           <button

@@ -20,15 +20,15 @@ export const LEGAL_CONTENT: Record<
   terms: {
     title: "Terms",
     body: [
-      "De'System is a network for sharing signals: posts, Suggy ideas pushed to a group for voting, books on Ebooku, and apps uploaded by community members.",
-      "You are responsible for what you post. Signals pass to the Suggy showcase when at least 80% of the votes in their group are for them. Do not post spam, impersonate other members, or share content you do not have the right to share.",
+      "De'System is a network for sharing ideas: posts, Signals pushed to a group for voting, books on Shelf, and apps uploaded by community members.",
+      "You are responsible for what you post. A signal passes to the Signals showcase when at least 80% of the votes in its group are for it. Do not post spam, impersonate other members, or share content you do not have the right to share.",
       "Groups set their own norms. De'System may remove content or accounts that break these terms, and may update these terms as the network grows. Continued use after an update means you accept the new terms.",
     ],
   },
   privacy: {
     title: "Privacy",
     body: [
-      "Your profile, posts, and passed signals are visible according to the visibility choices in Settings. You control who can message you, who can add you to groups, and whether you appear in Find'em and Suggested to network.",
+      "Your profile, posts, and passed signals are visible according to the visibility choices in Settings. You control who can message you, who can add you to groups, and whether you appear in Guilds and Suggested to network.",
       "Settings such as activity status (the green web), read receipts, and typing indicators can be turned off at any time in Settings under Privacy and Safety and Messages.",
       "We do not sell your personal information. Data you save in De'System — posts, messages, apps, and settings — is stored so the network can show it back to you and the people you share it with.",
     ],
@@ -36,15 +36,15 @@ export const LEGAL_CONTENT: Record<
   about: {
     title: "About",
     body: [
-      "De'System is one web of connected projects: Home, Profile, Find'em, Suggy, Group Chat, Messages, Ebooku, and Apps.",
+      "De'System is one web of connected projects: Home, Profile, Guilds, Signals, Group Chat, Messages, Shelf, and Apps.",
       "The idea is simple — small signals, checked in the open by a trusted network, ship stronger than big launches nobody can inspect.",
     ],
   },
   help: {
     title: "Help",
     body: [
-      "Create a Suggy from the Home composer or the Suggy page, push it to one group, and it is pinned in that Group Chat for voting. At an 80% pass rate it joins the Suggy showcase.",
-      "Find groups by interest in Find'em, message people from Online members or your Network sheet, and upload community apps from Apps or your profile.",
+      "Create a Signal from the Home composer or the Signals page, push it to one group, and it is pinned in that Group Chat for voting. At an 80% pass rate it joins the Signals showcase.",
+      "Find groups by interest in Guilds, message people from Online members or your Network sheet, and upload community apps from Apps or your profile.",
       "Everything about your account — privacy, notifications, display, and more — lives in Settings at the bottom of the sidebar.",
     ],
   },
@@ -52,7 +52,7 @@ export const LEGAL_CONTENT: Record<
     title: "Copyright",
     body: [
       "© 2026 De'System. The De'System name, percent mark, and octagon web design belong to De'System.",
-      "Books on Ebooku and apps in the Apps shelf belong to their authors and uploaders. Report content you believe infringes your rights from the menu on any post or signal.",
+      "Books on Shelf and apps in the Apps directory belong to their authors and uploaders. Report content you believe infringes your rights from the menu on any post or signal.",
     ],
   },
 };

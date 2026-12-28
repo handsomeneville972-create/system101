@@ -122,7 +122,7 @@ function entryMatches(entry: TimelineEntry, query: string): boolean {
         entry.data.author,
         entry.data.format,
         entry.data.sharedBy,
-        "ebooku shelf",
+        "shelf",
       ]);
     case "invite":
       return textMatches(query, [entry.data.groupName, entry.data.sharedBy]);
@@ -250,14 +250,15 @@ export function MessageTimeline({
       const author =
         shelfBook?.author ||
         (typeof meta.author === "string" ? meta.author : "") ||
-        "Ebooku author";
+        "Shelf author";
       const coverUrl =
         shelfBook?.coverUrl ??
         (typeof meta.coverUrl === "string" ? meta.coverUrl : null);
-      const format =
+      const storedFormat =
         (typeof meta.format === "string" ? meta.format : "") ||
         shelfBook?.format ||
-        "Ebooku";
+        "Shelf";
+      const format = storedFormat === "Ebooku" ? "Shelf" : storedFormat;
       const pages =
         typeof meta.pages === "number" && Number.isFinite(meta.pages)
           ? meta.pages

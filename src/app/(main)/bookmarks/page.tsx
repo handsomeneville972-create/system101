@@ -22,7 +22,7 @@ type BookmarkType = "all" | "apps" | "suggy" | "posts" | "books";
 const TABS: { id: BookmarkType; label: string }[] = [
   { id: "all", label: "All" },
   { id: "apps", label: "Apps" },
-  { id: "suggy", label: "Suggy" },
+  { id: "suggy", label: "Signals" },
   { id: "posts", label: "Posts" },
   { id: "books", label: "Books" },
 ];
@@ -86,14 +86,14 @@ export default async function BookmarksPage({
             <BookmarkCheck className="mx-auto h-7 w-7 text-neutral-500" aria-hidden />
             <h2 className="mt-3 text-lg font-bold">Nothing saved yet</h2>
             <p className="mt-1 text-sm text-neutral-500">
-              Use the bookmark button on apps, Suggy signals, posts and books to keep them here.
+              Use the bookmark button on apps, Signals, posts and books to keep them here.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Link href="/apps" className="rounded-full bg-white px-4 py-2 text-[13px] font-bold text-black hover:bg-neutral-200">
                 Browse apps
               </Link>
               <Link href="/suggy" className="rounded-full bg-neutral-900 px-4 py-2 text-[13px] font-bold text-zinc-100 hover:bg-neutral-800">
-                Browse Suggy
+                Browse Signals
               </Link>
             </div>
           </section>
@@ -132,9 +132,9 @@ export default async function BookmarksPage({
         ) : null}
 
         {show("suggy") && data.suggys.length > 0 ? (
-          <section aria-label="Saved Suggy signals">
+          <section aria-label="Saved Signals">
             <h2 className="flex items-center gap-2 px-1 text-[15px] font-bold tracking-tight">
-              <Lightbulb size={16} aria-hidden /> Suggy
+              <Lightbulb size={16} aria-hidden /> Signals
               <span className="text-[12px] font-semibold text-neutral-500">{data.suggys.length}</span>
             </h2>
             <ul className="mt-2 flex flex-col gap-2">
@@ -151,7 +151,7 @@ export default async function BookmarksPage({
                       </p>
                     ) : null}
                     <p className="mt-2 text-[11px] text-neutral-500">
-                      {signal.groupName || "Suggy"} · {formatDate(signal.createdAt)}
+                      {signal.groupName || "Signals"} · {formatDate(signal.createdAt)}
                     </p>
                   </Link>
                 </li>

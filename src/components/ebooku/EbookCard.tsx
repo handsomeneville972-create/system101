@@ -98,7 +98,7 @@ export function EbookCard({
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-600">
-            {ebook.format ?? "Ebooku"}
+            {ebook.format ?? "Shelf"}
           </span>
           <Link
             href={`/ebooku/${ebook.id}`}

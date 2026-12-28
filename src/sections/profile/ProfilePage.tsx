@@ -411,7 +411,7 @@ export function ProfilePage({
                   href="/ebooku"
                   className="mt-4 inline-flex rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-zinc-950"
                 >
-                  Open Ebooku
+                  Open Shelf
                 </Link>
               </section>
             ) : (
@@ -432,7 +432,7 @@ export function ProfilePage({
                     ) : (
                       <div className="flex h-36 flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2a2a30] to-[#0c0c0e] p-3">
                         <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
-                          Ebooku
+                          Shelf
                         </span>
                         <span className="text-[16px] font-bold leading-tight">
                           {book.title}

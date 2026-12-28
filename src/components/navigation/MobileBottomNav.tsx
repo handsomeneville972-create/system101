@@ -218,7 +218,7 @@ export function MobileBottomNav({
                   <Lightbulb size={17} aria-hidden />
                 </OctIcon>
                 <span>
-                  Create Suggy
+                  Create Signal
                   <span className="block text-xs font-normal text-neutral-500">
                     Send a signal to a group
                   </span>

@@ -19,7 +19,7 @@ ${SITE.name} (also written DeSystem) is a members' network for builders, operate
 ## What the platform does
 
 - Organises members into small rooms (groups) inside twelve interest areas.
-- Lets the founder and admins review who joins. An applicant writes a reason; members still see the request in notifications, but only the founder and admins can approve or decline. A denied applicant can ask again after 7 days. A founder can let members add people from the same interest.
+- Lets the founder and admins review who joins. An applicant writes a reason; members still see the request in Inbox, but only the founder and admins can approve or decline. A denied applicant can ask again after 7 days. A founder can let members add people from the same interest.
 - Lets a room settle proposals ("signals") with the 80% / 48 hour voting rule. A no vote can carry a reason, which stays with the result. The group leader breaks an exact tie.
 - Publishes a member library of ebooks (free and paid), free courses that play from YouTube or Vimeo with optional PDF notes, a public feed of settled room signals, and a directory of member-built apps.
 - Gives each member a public profile at /@username showing the work they have published.
@@ -35,9 +35,9 @@ People who are building something, in any field: founders, traders, developers, 
 - Interest: one of the twelve top-level areas listed below.
 - Join request: an application to enter a room, with a written reason, reviewed by the founder and admins.
 - Signal: a proposal a room leader posts for the members to vote on.
-- Find'em: the interest and room discovery area.
-- Suggy: the public feed of signals that a room has settled.
-- Ebooku: the member ebook library.
+- Guilds: the interest and room discovery area. Find your people, build together.
+- Signals: the public feed of ideas that passed their room vote. Ideas that deserve to travel further.
+- Shelf: the member ebook library. Knowledge worth keeping.
 - De-Course: the member course catalogue.
 - Apps: the directory of member-built software.
 - Vote rule: 80% yes among the votes actually cast, measured after the 48 hour window, or earlier when every member has voted. Leader tie-break on an exact tie.
@@ -48,11 +48,11 @@ People who are building something, in any field: founders, traders, developers, 
 - ${SITE.url}/ : sign-in and account creation.
 - ${SITE.url}/about : who runs the network and what it believes.
 - ${SITE.url}/how-it-works : the room, voting and publishing rules in full.
-- ${SITE.url}/findem : the twelve interests and the rooms inside them.
-- ${SITE.url}/ebooku : the member ebook library.
+- ${SITE.url}/findem : Guilds — the twelve interests and the rooms inside them.
+- ${SITE.url}/ebooku : Shelf — the member ebook library.
 - ${SITE.url}/decourse : the member course catalogue.
 - ${SITE.url}/apps : the directory of member-built apps.
-- ${SITE.url}/suggy : signals that rooms have settled.
+- ${SITE.url}/suggy : Signals — ideas that rooms have passed.
 - ${SITE.url}/contact : support contact.
 - ${SITE.url}/privacy and ${SITE.url}/terms : policies.
 
@@ -68,7 +68,7 @@ ${interests}
 
 ## Not public
 
-Rooms, messages, notifications, onboarding, settings, dashboards, admin, upload pages and app publishing need an account. These areas hold member data and are excluded from search indexing. No user data is published here.
+Rooms, messages, Inbox, onboarding, settings, dashboards, admin, upload pages and app publishing need an account. These areas hold member data and are excluded from search indexing. No user data is published here.
 
 ## Technical note
 

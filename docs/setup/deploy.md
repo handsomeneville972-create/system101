@@ -87,9 +87,9 @@ Rules:
 - Ebook checkout creates a pending `payments` row with a server-generated reference before Paystack init. `charge.success` trusts only that row/reference/amount/currency (not metadata ids); duplicates are idempotent, `charge.failed` marks failed, refund events mark `refunded`.
 - Paid ebook checkout needs `PAYSTACK_SECRET_KEY` + USD enabled; until then the Buy button returns a checkout error.
 
-## 5. Notifications
+## 5. Inbox and notifications
 
-`public.notifications` is the in-app inbox and activity feed. RLS is owner-only read/update; clients cannot insert or delete. Triggers create rows for join requests/outcomes, new members, signals opening/settling, leadership transfer, ebook purchases, reviews and app publishing. `push_notification` skips self-notifications and dedupes by `(recipient_id, dedupe_key)`.
+`public.notifications` powers the in-app Inbox at `/notifications` and activity feed. RLS is owner-only read/update; clients cannot insert or delete. Triggers create rows for join requests/outcomes, new members, signals opening/settling, leadership transfer, ebook purchases, reviews and app publishing. `push_notification` skips self-notifications and dedupes by `(recipient_id, dedupe_key)`.
 
 - Read rows are purged after 180 days by `purge_my_notifications()` on inbox load.
 - Timed-out join requests/signals settle lazily on Home/Inbox load; no cron.
@@ -101,15 +101,15 @@ Rules:
 1. `/auth/sign-up` → email arrives → link lands on `/auth/callback` → `/onboarding` → `/home` shows your name.
 2. Create a group at `/groups/new`; copy invite link; second account accepts it → group becomes `active`.
 3. Join request → members vote yes → applicant becomes a member (80% + 48h + leader tie-break).
-4. Leader posts a signal; members vote → appears on `/suggy`.
-5. `/ebooku/upload` → signed uploads land in the private buckets → book appears on `/ebooku`; free download works; paid book shows Buy (checkout only once Paystack keys/USD are live).
+4. Leader posts a signal; members vote → appears on Signals at `/suggy`.
+5. `/ebooku/upload` → signed uploads land in the private buckets → book appears on Shelf at `/ebooku`; free download works; paid book shows Buy (checkout only once Paystack keys/USD are live).
 6. `/@<username>` shows a public profile (`/u/<id>` redirects); settings avatar upload/save/remove works; member names on a group page open profiles.
 7. Leader can edit group name/rules, remove a member, and transfer leadership; non-leaders can leave. A denied applicant sees the reason + retry date and cannot re-request for 7 days.
 8. `/decourse/upload` → YouTube/Vimeo link + optional PDF notes → course appears on `/decourse`; the detail page embeds the player and the notes download redirects to a signed URL. Free course uploads work now; the $5 paid tier is not built.
 9. Trust flows: direct self-join is denied; join request appears only while pending and can be canceled; one vote of two stays pending; members can leave and the group shrinks; invites are single-use and the group activates only after 2 distinct members join; leader cannot consume an own invite; returning magic-link sign-in goes straight to `/home`; a paid buyer can still download a removed book.
 10. `/apps/publish` → icon + optional screenshots + optional developer bio → draft listing → `/apps/publish/checkout/<id>` → Paystack $4.99 → webhook flips the listing to `published` → appears on `/apps`; `/apps/<id>` shows bio, screenshots and external Visit link. Direct DB writes cannot publish a listing (trigger forces `draft`).
 11. App analytics: a published listing records a view on the detail page and a click through `/apps/<id>/click`; `/dashboard/apps` shows the owner views/clicks/CTR, breakdowns and CSV export. Duplicate events inside 5 minutes, owner clicks and bots are excluded; `/u/<id>` shows published apps plus an owner-only 30-day summary.
-12. Notifications: activity in a two-member group creates inbox rows for the other member; `/notifications` All/Unread filters, mark-all-read and row links work; home “Needs you” counts pending join requests and unvoted signals; the sidebar badge updates. Read rows older than 180 days are purged on inbox load.
+12. Inbox: activity in a two-member group creates Inbox rows for the other member; `/notifications` All/Unread filters, mark-all-read and row links work; home “Needs you” counts pending join requests and unvoted signals; the sidebar badge updates. Read rows older than 180 days are purged on Inbox load.
 13. Calling (LiveKit Cloud): `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are set in Vercel; redeploy; `/api/calls/token` rejects non-members/unjoined users and returns a short-lived room token only to joined conversation members; LiveKit Cloud webhook is configured to `https://system101.network/api/calls/webhook`; test real one-to-one and group voice/video calls including mute/camera controls, join/leave, reconnection and mobile/cross-device browsers.
 
 ## 7. Troubleshooting

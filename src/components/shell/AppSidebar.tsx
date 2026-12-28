@@ -512,7 +512,7 @@ export function AppSidebar({
                 <li>
                   <SidebarLinkRow
                     href="/findem"
-                    label="Find'em"
+                    label="Guilds"
                     active={matchesPath(pathname, "/findem")}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
@@ -523,7 +523,7 @@ export function AppSidebar({
                 <li>
                   <SidebarLinkRow
                     href="/suggy"
-                    label="Suggy"
+                    label="Signals"
                     active={matchesPath(pathname, "/suggy")}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
@@ -558,7 +558,7 @@ export function AppSidebar({
                 <li>
                   <SidebarLinkRow
                     href="/notifications"
-                    label="Notifications"
+                    label="Inbox"
                     active={matchesPath(pathname, "/notifications")}
                     collapsed={collapsed}
                     showTooltip={showTooltip}
@@ -570,7 +570,7 @@ export function AppSidebar({
                 <li>
                   <SidebarLinkRow
                     href="/ebooku"
-                    label="Ebooku"
+                    label="Shelf"
                     active={matchesPath(pathname, "/ebooku")}
                     collapsed={collapsed}
                     showTooltip={showTooltip}

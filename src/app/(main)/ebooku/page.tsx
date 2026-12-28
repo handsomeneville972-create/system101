@@ -29,8 +29,8 @@ import { SITE } from "@/lib/site";
 export const instant = false;
 
 export const metadata: Metadata = pageMetadata({
-  title: "Ebooku library",
-  description: `Read free and paid ebooks written by ${SITE.name} members. Paid books start at $2.99, authors keep 90%, and readers can leave a review.`,
+  title: "Shelf",
+  description: `Knowledge worth keeping. Read free and paid ebooks written by ${SITE.name} members. Paid books start at $2.99, authors keep 90%, and readers can leave a review.`,
   path: "/ebooku",
 });
 
@@ -270,7 +270,7 @@ async function LibraryContent({
     <div className="mx-auto w-full max-w-2xl px-3 pb-8 pt-3 sm:px-4">
       {/* Compact library hero */}
       <section
-        aria-label="Ebooku"
+        aria-label="Shelf"
         className="relative overflow-hidden rounded-[22px] border border-[var(--line)] bg-gradient-to-br from-[#18181d] via-[#0c0c0e] to-black p-4 sm:p-5"
       >
         <Honeycomb
@@ -285,10 +285,10 @@ async function LibraryContent({
                 Member library
               </p>
               <h1 className="mt-1 text-[26px] font-extrabold leading-none tracking-tight text-white sm:text-[30px]">
-                Ebooku
+                Shelf
               </h1>
               <p className="mt-1.5 max-w-[360px] text-[13px] leading-snug text-zinc-400">
-                Books from members. Read free or buy — authors keep 90% of every sale.
+                Knowledge worth keeping. Free or paid books from members — authors keep 90% of every sale.
               </p>
             </div>
             <Link
@@ -312,7 +312,7 @@ async function LibraryContent({
               type="search"
               name="q"
               defaultValue={activeQ}
-              aria-label="Search Ebooku"
+              aria-label="Search Shelf"
               placeholder="Search books, authors, tags"
               className="h-11 w-full rounded-full border border-white/10 bg-black/60 pl-11 pr-20 text-[14px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-white/30"
             />
@@ -378,7 +378,7 @@ async function LibraryContent({
         <>
           {newest.length > 0 ? (
             <EbookShelf
-              title="New on Ebooku"
+              title="New on Shelf"
               subtitle="Latest member books"
               actionHref={hrefFor({ view: "new" })}
             >

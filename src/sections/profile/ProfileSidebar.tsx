@@ -57,8 +57,8 @@ function buildNav(ownAvatar?: string | null, ownName = "Member"): NavEntry[] {
       );
     },
   },
-  { view: "findem", label: "Find'em", icon: (size) => <Compass size={size} /> },
-  { view: "suggy", label: "Suggy", icon: (size) => <BulbIcon size={size} /> },
+  { view: "findem", label: "Guilds", icon: (size) => <Compass size={size} /> },
+  { view: "suggy", label: "Signals", icon: (size) => <BulbIcon size={size} /> },
   {
     view: "group",
     label: "Group Chat",
@@ -80,10 +80,10 @@ function buildNav(ownAvatar?: string | null, ownName = "Member"): NavEntry[] {
   },
   {
     view: "notifications",
-    label: "Notifications",
+    label: "Inbox",
     icon: (size) => <Bell size={size} />,
   },
-  { view: "ebooku", label: "Ebooku", icon: (size) => <BookOpen size={size} /> },
+  { view: "ebooku", label: "Shelf", icon: (size) => <BookOpen size={size} /> },
   { view: "apps", label: "Apps", icon: (size) => <LayoutGrid size={size} /> },
   ];
 }

@@ -42,14 +42,14 @@ A person creates one account, picks an interest, and either asks to join an exis
 ### Accounts and sign-in
 Email and password, a one-time email sign-in link, or Google sign-in. New accounts finish a short onboarding step, then land on the home area. Password recovery is available from the sign-in card.
 
-### Find'em — rooms
-A public list of the twelve interests and the rooms inside each one. A signed-in member opens a room and sends a join request with a written reason of at least 50 characters. The founder and admins review requests; members receive the request in notifications without approval controls. A denial includes feedback and a 7 day cooldown before the person can ask again. A founder can let members add people from the same interest. A new room becomes active only after two distinct members have joined. A room has a founder who can edit the room, assign admins, remove a member and transfer leadership. If a founder deletes their account, the most active remaining member becomes leader and the group is notified; that member can pass leadership on but cannot opt out. Members can leave.
+### Guilds — rooms
+Find your people, build together. A public list of the twelve interests and the rooms inside each one. A signed-in member opens a room and sends a join request with a written reason of at least 50 characters. The founder and admins review requests; members receive the request in Inbox without approval controls. A denial includes feedback and a 7 day cooldown before the person can ask again. A founder can let members add people from the same interest. A new room becomes active only after two distinct members have joined. A room has a founder who can edit the room, assign admins, remove a member and transfer leadership. If a founder deletes their account, the most active remaining member becomes leader and the group is notified; that member can pass leadership on but cannot opt out. Members can leave.
 
-### Suggy — signals
-A room leader posts a signal (title, description, hashtags). Members vote over 48 hours; a signal passes at 80% of cast votes. A down vote needs a reason. Passed signals appear in the public feed with the room name and a join call to action. The public feed accepts global up and down votes from signed-in members.
+### Signals — ideas
+Ideas that deserve to travel further. A room leader posts a signal (title, description, hashtags). Members vote over 48 hours; a signal passes at 80% of cast votes. A down vote needs a reason. Passed signals appear in the public feed with the room name and a join call to action. The public feed accepts global up and down votes from signed-in members.
 
-### Ebooku — ebooks
-Members upload ebooks. Free books download at once. Paid books are priced in US dollars with a $2.99 minimum, the author sets the price, and the platform keeps 10% of each sale. Purchases run through Paystack; the payment webhook is verified by signature and duplicates are ignored. Private files are served through time-limited signed links. Readers can leave one review per book, and a purchase-verified badge marks buyers.
+### Shelf — ebooks
+Knowledge worth keeping. Members upload ebooks. Free books download at once. Paid books are priced in US dollars with a $2.99 minimum, the author sets the price, and the platform keeps 10% of each sale. Purchases run through Paystack; the payment webhook is verified by signature and duplicates are ignored. Private files are served through time-limited signed links. Readers can leave one review per book, and a purchase-verified badge marks buyers.
 
 ### De-Course — courses
 Members publish free courses by pasting a YouTube or Vimeo link, including unlisted links, and may attach one PDF of notes (up to 20MB). The server re-validates the provider and video id, and rebuilds the embed URL itself. The notes file sits in a private bucket and is served through a 5 minute signed link. Courses are free to watch; uploading needs an account. A paid course tier is not built.
@@ -57,8 +57,8 @@ Members publish free courses by pasting a YouTube or Vimeo link, including unlis
 ### Apps — directory
 Members list software they built: icon, screenshots, description, category, platforms, pricing, links and a developer bio. Listings start as a draft and become public only after the one-time listing fee is paid through Paystack. Each public listing page records views and outbound clicks; owners see aggregate counts, click-through rate and a CSV export in their dashboard. Duplicate events inside 5 minutes, owner clicks and bots are excluded. Analytics are first-party and cookie-free.
 
-### Profiles and notifications
-Each member has a public profile at /@username showing the work they published. Old /u/<id> links redirect to the current handle; a changed username keeps its old handle working as a redirect. An in-app notification inbox records join requests and their outcomes, new members, signals opening and settling, leadership changes, purchases, reviews and published apps. Notifications are private to the recipient. There is no product email, no push and no digest at present.
+### Profiles and Inbox
+Each member has a public profile at /@username showing the work they published. Old /u/<id> links redirect to the current handle; a changed username keeps its old handle working as a redirect. An in-app Inbox records join requests and their outcomes, new members, signals opening and settling, leadership changes, purchases, reviews and published apps. Inbox items are private to the recipient. There is no product email, no push and no digest at present.
 
 ### Payments and payouts
 Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD with a $2.00 processing minimum and a $2.99 price floor. Authors keep 90%. Sellers request a payout from their dashboard once the balance clears the payout minimum (10.00 USD). The platform split and the listing fee are configuration values, not promises.
@@ -69,9 +69,9 @@ Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD 
 - Interest: one of the twelve areas above.
 - Join request: an application to enter a room, with a written reason, decided by member vote.
 - Signal: a proposal posted by a room leader and voted on by the room.
-- Suggy: the public feed of settled signals.
-- Find'em: room and interest discovery.
-- Ebooku: the ebook library.
+- Signals: the public feed of settled ideas.
+- Guilds: room and interest discovery.
+- Shelf: the ebook library.
 - De-Course: the course catalogue.
 - Signed link: a time-limited URL for a private file.
 - 80% rule: a proposal passes with 80% yes among votes cast, checked after 48 hours, or early when all members have voted.
@@ -81,14 +81,14 @@ Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD 
 - / — sign-in and account creation, with a link to create an account.
 - /about — the network, its principles and how it is run.
 - /how-it-works — the exact steps and rules.
-- /findem and /findem/<interest> — interests and rooms.
-- /ebooku, /decourse, /apps, /suggy — public catalogues and feeds.
+- /findem and /findem/<interest> — Guilds: interests and rooms.
+- /ebooku, /decourse, /apps, /suggy — Shelf, De-Course, Apps and Signals catalogues and feeds.
 - /@username — a member's public profile, for example /@ada_lovelace. Old /u/<id> links redirect here.
 - /contact, /privacy, /terms — support and policies.
 
 ## Private areas
 
-Signed-in only and excluded from indexing: home, messages, notifications, onboarding, settings, payouts, dashboards, admin review, upload and publish pages, and authentication callbacks. Authentication routes are noindex. Member data is never published on the public pages beyond what a member chooses to list or share.
+Signed-in only and excluded from indexing: home, messages, Inbox, onboarding, settings, payouts, dashboards, admin review, upload and publish pages, and authentication callbacks. Authentication routes are noindex. Member data is never published on the public pages beyond what a member chooses to list or share.
 
 ## Documentation
 

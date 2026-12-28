@@ -88,7 +88,7 @@ export function SignalCard({
           <SpiderWeb size={18} className="text-white" />
         </OctFrame>
         <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#a3a3a3]">
-          Suggy signal
+          Signal
         </span>
         <span className="ml-auto shrink-0 text-[12px] text-[#a3a3a3]">
           by {signal.own ? "You" : signal.authorName}
@@ -152,7 +152,7 @@ export function SignalCard({
                 href={`/suggy?signal=${encodeURIComponent(signal.id)}`}
                 className="font-bold text-white underline decoration-[rgba(235,235,235,0.38)] underline-offset-4"
               >
-                View in Suggy
+                View in Signals
               </Link>
             </span>
             <span className="ml-auto">{total} votes</span>

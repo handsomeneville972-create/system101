@@ -39,7 +39,7 @@ function objectNameFor(item: InboxItem): string | null {
   }
   if (item.kind.startsWith("suggy_")) {
     const match =
-      /^(.+?) (?:is now on Suggy|is open for a vote|did not reach 80%)\.$/.exec(body);
+      /^(.+?) (?:is now on (?:Signals|Suggy)|is open for a vote|did not reach 80%)\.$/.exec(body);
     if (match?.[1]) return match[1];
   }
   return item.group?.name ?? null;
@@ -124,7 +124,7 @@ export function InboxCard({
               </button>
               {menuOpen ? (
                 <AnchoredMenu
-                  label={`Notification actions for ${title}`}
+                  label={`Inbox actions for ${title}`}
                   className="right-0 top-[calc(100%+4px)] w-56"
                   onClose={() => setMenuOpen(false)}
                 >
@@ -133,7 +133,7 @@ export function InboxCard({
                     onKeyDown={(event) => event.stopPropagation()}
                   >
                     <MessagesMenuItem
-                      label="Open notification"
+                      label="Open item"
                       icon={<ExternalLink size={16} aria-hidden />}
                       onClick={() => {
                         setMenuOpen(false);

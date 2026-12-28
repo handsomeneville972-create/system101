@@ -140,11 +140,11 @@ export function FindemBrowser({ interests }: { interests: Record<string, Interes
             path="/findem"
             items={[
               { name: "Home", href: "/" },
-              { name: "Find'em", href: "/findem" },
+              { name: "Guilds", href: "/findem" },
             ]}
           />
-          <h1 className="fm-title">Find&apos;em</h1>
-          <p className="fm-sub">Pick your interest. Enter or create.</p>
+          <h1 className="fm-title">Guilds</h1>
+          <p className="fm-sub">Find your people, build together.</p>
         </div>
         <button type="button" className="fm-cta fm-create" onClick={() => setOpen(true)}>
           Create

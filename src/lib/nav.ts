@@ -24,9 +24,9 @@ export type TextLink = {
 export const NAV_LINKS: NavItem[] = [
   { href: "/home", label: "Home", icon: House },
   { href: "/network", label: "Network", icon: Network },
-  { href: "/findem", label: "Find'em", icon: UsersRound },
-  { href: "/ebooku", label: "Ebooku", icon: BookOpen },
-  { href: "/suggy", label: "Suggy", icon: Lightbulb },
+  { href: "/findem", label: "Guilds", icon: UsersRound },
+  { href: "/ebooku", label: "Shelf", icon: BookOpen },
+  { href: "/suggy", label: "Signals", icon: Lightbulb },
   { href: "/decourse", label: "De-Course", icon: GraduationCap },
   { href: "/apps", label: "Apps", icon: LayoutGrid },
 ];

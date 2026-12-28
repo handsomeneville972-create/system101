@@ -21,7 +21,7 @@ type MapNode = {
 const NODES: MapNode[] = [
   { label: "Rooms", meta: "Voted entry", icon: UsersRound },
   { label: "Signals", meta: "80% · 48h", icon: Lightbulb },
-  { label: "Library", meta: "Ebooku", icon: BookOpen },
+  { label: "Shelf", meta: "Member books", icon: BookOpen },
   { label: "Apps", meta: "Directory", icon: LayoutGrid },
   { label: "Courses", meta: "De-Course", icon: GraduationCap },
   { label: "Profiles", meta: "The work", icon: UserRound },

@@ -117,7 +117,7 @@ export function EbookuCard({
       <div className="mb-3 flex items-center gap-2">
         <BookOpen size={16} className="text-[#a3a3a3]" />
         <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#a3a3a3]">
-          Ebooku
+          Shelf
         </span>
         <span className="ml-auto truncate pl-3 text-[12px] text-[#a3a3a3]">
           Shared by {data.sharedBy}

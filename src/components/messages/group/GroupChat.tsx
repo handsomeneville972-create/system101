@@ -1958,7 +1958,7 @@ export function GroupChat({
           )
         );
         if (result.passed && previous.status !== "published") {
-          showToast("Signal passed and entered Suggy");
+          showToast("Signal passed and entered Signals");
           void syncAfterMutation();
         } else if (result.signal.status === "rejected") {
           showToast("Voting ended without passing");
@@ -2004,7 +2004,7 @@ export function GroupChat({
         ratingCount: existing?.ratingCount ?? fallback.ratingCount ?? 0,
         priceCents: existing?.priceCents ?? fallback.priceCents ?? 0,
         currency: existing?.currency ?? fallback.currency ?? "USD",
-        format: fallback.format || existing?.format || "Ebooku",
+        format: fallback.format || existing?.format || "Shelf",
         tags: existing?.tags ?? fallback.tags ?? [],
         addedBy: existing?.addedBy ?? fallback.addedBy ?? me.id,
         addedByName: existing?.addedByName ?? fallback.addedByName ?? me.name,
@@ -2050,7 +2050,7 @@ export function GroupChat({
         title: data.title,
         author: data.author,
         coverUrl: data.coverUrl,
-        format: data.format || "Ebooku",
+        format: data.format || "Shelf",
       });
     },
     [toggleShelf]

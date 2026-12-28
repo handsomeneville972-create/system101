@@ -122,7 +122,7 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
         ]),
         { id: "blockedAccounts", label: "Blocked accounts", type: "blocked" },
         { id: "mutedAccounts", label: "Muted accounts", type: "muted" },
-        t("discoverableFindem", "Discoverable in Find'em"),
+        t("discoverableFindem", "Discoverable in Guilds"),
         t(
           "activityStatus",
           "Activity status",
@@ -182,7 +182,7 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
       ],
     },
     {
-      name: "Suggy",
+      name: "Signals",
       controls: [
         sel(
           "suggyDefaultGroup",
@@ -193,7 +193,7 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
         {
           id: "passThreshold",
           label: "Pass threshold",
-          desc: "Locked by the network — every Suggy passes at the same bar",
+          desc: "Locked by the network — every signal passes at the same bar",
           type: "locked",
         },
         seg("voteVisibility", "Vote visibility", [
@@ -201,13 +201,13 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
           "Public",
           "Only me",
         ]),
-        t("commentsOnMySuggy", "Comments on my Suggy"),
+        t("commentsOnMySuggy", "Comments on my ideas"),
       ],
     },
     {
       name: "Home Feed",
       controls: [
-        t("shelfSuggy", "Suggy showcase shelf"),
+        t("shelfSuggy", "Signals showcase"),
         t("shelfApps", "Apps showcase shelf"),
         t("shelfBooks", "Books showcase shelf"),
         t("shelfGroups", "Groups showcase shelf"),
@@ -216,7 +216,7 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
       ],
     },
     {
-      name: "Find'em",
+      name: "Guilds",
       controls: [
         { id: "interests", label: "My interests", type: "chips" },
         t("activeFirstSorting", "Active first sorting by default"),
@@ -224,14 +224,14 @@ export function buildSettingCategories(myAppsCount: number): SettingCategory[] {
       ],
     },
     {
-      name: "Ebooku",
+      name: "Shelf",
       controls: [
         t("authorStorefront", "Author storefront"),
         row(
           "payoutMethod",
           "Payout method",
           "payout",
-          "Where Ebooku sales are paid out"
+          "Where Shelf sales are paid out"
         ),
         sel("currency", "Currency", ["KSh", "USD", "EUR", "GBP"]),
         t("reviewNotifications", "Review notifications"),

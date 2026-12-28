@@ -260,7 +260,7 @@ export function InboxBrowser({
             <button
               type="button"
               className={`ib-icon-btn${searchOpen ? " is-on" : ""}`}
-              aria-label={searchOpen ? "Close search" : "Search notifications"}
+              aria-label={searchOpen ? "Close search" : "Search inbox"}
               aria-expanded={searchOpen}
               onClick={toggleSearch}
             >
@@ -278,7 +278,7 @@ export function InboxBrowser({
           </div>
         </div>
 
-        <h1 className="ib-page-title">Notifications</h1>
+        <h1 className="ib-page-title">Inbox</h1>
         <p className="ib-status" aria-live="polite">
           {statusLine}
         </p>
@@ -294,8 +294,8 @@ export function InboxBrowser({
               className="ib-search-input"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search notifications"
-              aria-label="Search notifications"
+              placeholder="Search inbox"
+              aria-label="Search inbox"
               autoComplete="off"
             />
             {query.length > 0 && (
@@ -314,7 +314,7 @@ export function InboxBrowser({
           </div>
         )}
 
-        <div className="ib-segments" role="tablist" aria-label="Filter notifications">
+        <div className="ib-segments" role="tablist" aria-label="Filter inbox">
           {(
             [
               { value: "all", label: "All", count: null },
@@ -370,7 +370,7 @@ export function InboxBrowser({
                   <Search className="h-6 w-6" strokeWidth={2.2} />
                 </span>
                 <h2 className="ib-empty-title">
-                  No notifications match &lsquo;{trimmed}&rsquo;
+                  No inbox items match &lsquo;{trimmed}&rsquo;
                 </h2>
                 <p className="ib-empty-copy">Try a different word, or clear the search.</p>
                 <button
@@ -390,7 +390,7 @@ export function InboxBrowser({
                   <Check className="h-7 w-7" strokeWidth={2.6} />
                 </span>
                 <h2 className="ib-empty-title">All caught up</h2>
-                <p className="ib-empty-copy">No unread notifications</p>
+                <p className="ib-empty-copy">No unread items</p>
                 <button
                   type="button"
                   className="ib-empty-btn"
@@ -408,11 +408,11 @@ export function InboxBrowser({
               </>
             ) : type !== "all" ? (
               <p className="ib-empty-quiet">
-                No {TYPE_LABEL[type]} notifications
+                No {TYPE_LABEL[type]} items
               </p>
             ) : (
               <>
-                <h2 className="ib-empty-title">No notifications yet</h2>
+                <h2 className="ib-empty-title">Your inbox is empty</h2>
                 <p className="ib-empty-copy">
                   Activity from your groups will show here.
                 </p>

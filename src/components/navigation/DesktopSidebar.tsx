@@ -214,7 +214,7 @@ export function DesktopSidebar({
                 </OctIcon>
                 <span className="min-w-0">
                   <span className="block text-[15px] font-bold leading-tight text-zinc-100">
-                    Create Suggy
+                    Create Signal
                   </span>
                   <span className="block text-[12px] leading-snug text-[var(--muted)]">
                     Pushed to a selected group for voting

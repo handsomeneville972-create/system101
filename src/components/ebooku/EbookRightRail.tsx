@@ -24,7 +24,7 @@ export function EbookRightRail({
 
   return (
     <aside
-      aria-label="Ebooku search and library"
+      aria-label="Shelf search and library"
       className="hidden lg:block w-[350px] shrink-0 pl-7 py-3"
     >
       <div className="sticky top-0 flex flex-col gap-4">
@@ -166,7 +166,7 @@ export function EbookRightRail({
         ) : null}
 
         <p className="px-3 text-xs leading-relaxed text-neutral-600">
-          Ebooku · Member books. Authors keep 90% of every sale.
+          Shelf · Knowledge worth keeping. Authors keep 90% of every sale.
         </p>
       </div>
     </aside>

@@ -74,7 +74,7 @@ export function SuggySection({
         onClick={onOpenCreate}
         className="flex items-center justify-center gap-2.5 rounded-full bg-white px-5 py-3.5 text-[15px] font-bold text-black active:scale-[0.98]"
       >
-        <SpiderWeb size={19} aria-hidden /> Create Suggy
+        <SpiderWeb size={19} aria-hidden /> Create Signal
       </button>
 
       <section aria-labelledby="gc-suggy-in-vote">
@@ -303,7 +303,7 @@ export function ShelfSection({
 
   return (
     <div className="flex flex-col gap-3.5 px-4 py-5">
-      <p className="px-0.5 text-[14px] text-[#a3a3a3]">The group Ebooku shelf</p>
+      <p className="px-0.5 text-[14px] text-[#a3a3a3]">Books on this group&apos;s Shelf</p>
       {visible.map((book) => {
         const busy = shelfBusyId === book.id;
         return (

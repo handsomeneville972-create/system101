@@ -18,7 +18,7 @@ export default function UploadEbook() {
         href="/ebooku"
         className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-400 transition hover:text-white"
       >
-        <ArrowLeft size={14} aria-hidden /> Ebooku
+        <ArrowLeft size={14} aria-hidden /> Shelf
       </Link>
       <section className="relative mt-3 overflow-hidden rounded-[22px] border border-[var(--line)] bg-gradient-to-br from-[#18181d] via-[#0c0c0e] to-black p-4 sm:p-5">
         <Honeycomb

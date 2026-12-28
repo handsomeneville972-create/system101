@@ -48,10 +48,10 @@ export const CATEGORIES = [
   "Notifications",
   "Messages",
   "Group Chat",
-  "Suggy",
+  "Signals",
   "Home Feed",
-  "Find'em",
-  "Ebooku",
+  "Guilds",
+  "Shelf",
   "Apps",
   "Media and Uploads",
   "Display",
@@ -74,10 +74,10 @@ export const PROFILE_CATEGORIES = [
 export const DEFAULT_NOTIFICATION_TOPICS: [string, string][] = [
   ["Messages", "notifMessages"],
   ["Group Chat mentions", "notifGroupMentions"],
-  ["Suggy passed", "notifSuggyPassed"],
-  ["Suggy voting ending", "notifSuggyEnding"],
+  ["Signal passed", "notifSuggyPassed"],
+  ["Signal voting ending", "notifSuggyEnding"],
   ["New network connections", "notifNetwork"],
-  ["Ebooku sales and reviews", "notifEbooku"],
+  ["Shelf sales and reviews", "notifEbooku"],
   ["Apps updates", "notifApps"],
 ];
 

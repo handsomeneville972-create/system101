@@ -160,8 +160,8 @@ export function GroupComposer({
           />
           <button
             type="button"
-            aria-label="Create Suggy"
-            title="Create Suggy"
+            aria-label="Create Signal"
+            title="Create Signal"
             disabled={sending}
             onClick={onOpenCreate}
             className="gc-spin-hover flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white active:bg-[#2a2a2a] disabled:opacity-50"

@@ -1878,7 +1878,7 @@ begin
       new.group_id, 'suggy', new.id, v_href,
       case when new.status = 'published' then 'Signal passed' else 'Signal rejected' end,
       case when new.status = 'published'
-        then new.title || ' is now on Suggy.'
+        then new.title || ' is now on Signals.'
         else new.title || ' did not reach 80%.'
       end,
       'suggy:' || new.id || ':' || new.status

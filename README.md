@@ -2,8 +2,8 @@
 
 Find your people. Build. Grow. De\`System is a members' network of small,
 member-run rooms for builders, with a member home feed, realtime messages,
-passed-signal showcase (Suggy), an app directory, an ebook library and free
-courses. A project of C. Levi Company.
+Signals (passed ideas that deserve to travel further), an app directory,
+Shelf (knowledge worth keeping) and free courses. A project of C. Levi Company.
 
 - Production: https://system101.network
 - Setup & deployment: [docs/setup/deploy.md](docs/setup/deploy.md)
@@ -41,19 +41,19 @@ courses. A project of C. Levi Company.
 | Area | Route | Data / actions |
 | --- | --- | --- |
 | Auth / landing | `/`, `/auth/sign-in`, `/auth/sign-up`, `/auth/reset-password` | Supabase Auth (`src/components/auth`); server-managed saved accounts (`ds_accounts` httpOnly AES cookie, max 5) power the sidebar Account menu: Switch account / Sign out when another saved account exists, otherwise Sign out / Add account |
-| Home | `/home` | Real-data Home feed (`src/sections/home/*`, route `src/app/(main)/home/page.tsx`): viewer identity, live `home_posts` with 1-4 photo uploads (shared `MediaUploader` -> `post-media`), like/reply/save/delete/load-more, one-image carousel, blue auto-linked URLs; no composer card in the feed ? Create Post opens from the sidebar Upload button as a modal, and Create Suggy goes to `/suggy` |
+| Home | `/home` | Real-data Home feed (`src/sections/home/*`, route `src/app/(main)/home/page.tsx`): viewer identity, live `home_posts` with 1-4 photo uploads (shared `MediaUploader` -> `post-media`), like/reply/save/delete/load-more, one-image carousel, blue auto-linked URLs; no composer card in the feed ? Create Post opens from the sidebar Upload button as a modal, and Create Signal goes to `/suggy` |
 | Network | `/network` | `connections`, profiles; optimistic `NetworkButton`, direct-message `MessageButton` |
 | Messages | `/messages`, `/messages/dm/[username]` | Real direct-message inbox only ? group chats never appear here (`inboxThreads` filters `kind=direct`); real `conversations`, `messages`, `conversation_reads`, signed viewer/peer avatars, GIF picker, unread clearing on visit; `/messages/[slug]` legacy group-chat URLs redirect to `/groups?group=<slug>`; chat headers expose real voice/video call buttons, overlays and call-history timeline cards |
 | Group Chat | `/groups`, `/groups/[slug]` | `/groups` is the reference split workspace: 340px real group list with search/Create group on the left and the selected group's realtime `GroupChat` (embedded, not full-screen) in the right panel with border/honeycomb; no selection shows the Select group to chat placeholder; mobile hides the list while chatting and shows a back link; `/groups/[slug]` remains the group info page; group headers expose voice/video calls, join banner, invitations, moderation, screen sharing and call history |
 | Calling | global (`CallProvider`) + `/api/calls/token`, `/api/calls/webhook` | LiveKit Cloud managed WebRTC (no self-hosted server/VPS/Docker/Redis/Caddy): Supabase Auth + conversation membership checks, `calls`, `call_participants`, `call_webhook_events`, `call` timeline kind; server-signed short-lived room tokens (LiveKit API secret stays server-side via `LIVEKIT_URL`/`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET`), signed idempotent webhooks, audio-first join, simulcast/dynacast/adaptive stream, selective video subscriptions, active speaker, PiP, screen share, quality/permission/reconnecting states, group continuation after initiator leaves. Guide and LiveKit Cloud deployment checklist in `docs/features/group-calling.md` |
-| Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Suggy signals (`suggy_saves`), Home posts (`home_post_saves`) and Ebooku books (`ebook_saves`) with All/Apps/Suggy/Posts/Books tabs; real bookmark buttons on app cards, Suggy, Home/Profile posts and Ebooku detail |
-| Suggy | `/suggy` | published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Suggy |
-| Find'em / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | `groups`, `group_members`, `join_requests`, `group_invites`; founder (`leader`) + `admin` approve/decline join requests (members only see notifications), founder manages admin roles/group settings including `members_can_add_members`, assign leader; deleting a founder hands led groups to the most active member by message/vote/suggy/shelf activity and announces it (empty groups are deleted) |
+| Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Signals (`suggy_saves`), Home posts (`home_post_saves`) and Shelf books (`ebook_saves`) with All/Apps/Signals/Posts/Books tabs; real bookmark buttons on app cards, Signals, Home/Profile posts and Shelf detail |
+| Signals | `/suggy` | Ideas that deserve to travel further: published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Signal |
+| Guilds / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | Find your people, build together: `groups`, `group_members`, `join_requests`, `group_invites`; founder (`leader`) + `admin` approve/decline join requests (members only see them in Inbox), founder manages admin roles/group settings including `members_can_add_members`, assign leader; deleting a founder hands led groups to the most active member by message/vote/signal/shelf activity and announces it (empty groups are deleted) |
 | Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish`, `/dashboard/apps` | Signed-in `AppShell`; `apps`, `app_likes`, `app_saves`, `app_events`, `app_ad_campaigns`, `app_ad_events`, `payments`. Discover/Alternatives/Categories/Collections/My Apps/Submit App/Advertise, compact cards, real 30-min GitHub status cache (`github_cache`), $4.99 Paystack listing fee (paid listings go live as `live_under_review` with Under review badge until admin approval at `/admin/apps`), KES Paystack sponsored campaigns (Silver/Gold/Platinum monthly or yearly) with real impression/click stats |
-| Ebooku | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | Amazon/Welib-inspired member library inside the 3-column shell: compact honeycomb hero with search + upload, scrollable All/Free/Paid/Top rated/New + real tag filter rail, horizontal real-data shelves (New, Top rated, Free reads, Member shelf), compact cover cards with format/price/rating/tags/save, contextual `EbookRightRail` (search, Your library saved/owned/uploads, Categories from tags, Top rated, upload CTA), detail page buy/download box + save/share + about + reviews + More like this; real `ebooks`, `reviews`, `payments`, `ebook_saves`; upload flow unchanged (PDF/EPUB, cover, $2.99 floor, 90% split) |
+| Shelf | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | Knowledge worth keeping: Amazon/Welib-inspired member library inside the 3-column shell: compact honeycomb hero with search + upload, scrollable All/Free/Paid/Top rated/New + real tag filter rail, horizontal real-data shelves (New, Top rated, Free reads, Member shelf), compact cover cards with format/price/rating/tags/save, contextual `EbookRightRail` (search, Your library saved/owned/uploads, Categories from tags, Top rated, upload CTA), detail page buy/download box + save/share + about + reviews + More like this; real `ebooks`, `reviews`, `payments`, `ebook_saves`; upload flow unchanged (PDF/EPUB, cover, $2.99 floor, 90% split) |
 | De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
 | Profile | `/profile`, `/@username` (legacy `/u/*` 308) | Real signed-in profile rebuilt in the rich standalone layout: fixed profile sidebar + honeycomb, banner/avatar upload+remove (`avatars` bucket; banner path in auth `user_metadata.banner_url`), persisted Edit Profile (display name, username via `set_username`, category, bio), real posts/apps/books/groups, and right rail (Your web, Suggested to network, People, Account); public `/@username` renders real avatar/banner/posts/content; no seed fixtures |
-| Notifications | `/notifications` | `notifications`, join-request/review actions |
+| Inbox | `/notifications` | `notifications`, join-request/review actions |
 | Dashboard | `/dashboard`, `/dashboard/apps`, `/dashboard/earnings` | analytics + payouts |
 | Settings | `/settings`, `/settings/payouts` | `/settings` uses real name/username/email/avatar/banner and persisted Edit Profile/avatar/banner actions across 18 categories; device-only preferences keep localStorage persistence and the reference fallback toast; `/settings/payouts` keeps the real payout details form. No mock account data |
 
@@ -65,10 +65,10 @@ non-collapsing De'System reference navigation shell
 `MobileBottomNav.tsx`): a centered `max-w-[1265px]` flex container with a
 sticky 275px sidebar (`hidden md:flex`) using the De'System logo + wordmark,
 octagon icon tiles, honeycomb bottom backdrop, reference nav order (Home,
-Profile, Find'em, Suggy, Group Chat, Messages, Notifications, Ebooku, Apps),
-active white pill, bottom Upload button opening the Create Post / Create Suggy
+Profile, Guilds, Signals, Group Chat, Messages, Inbox, Shelf, Apps),
+active white pill, bottom Upload button opening the Create Post / Create Signal
 menu, Settings, Sign out and legal links. No collapse toggle or icon-only rail
-exists. The center feed column is `w-full max-w-[600px] min-h-screen` and
+exists. The center feed column is `w-full max-w-[680px] min-h-screen` and
 scrolls naturally with the window; the `hidden lg:block` 350px sticky right
 rail keeps the search bar at the top-right followed by real-data Your web cards
 (Network, Suggested to network with working Network buttons, Trending in the

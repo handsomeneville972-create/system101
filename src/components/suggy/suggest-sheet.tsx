@@ -197,7 +197,7 @@ export function SuggestSheet({
 
             <p className="sg-note">
               <span className="sg-note-mark" aria-hidden="true" />
-              Your signal goes to the group for voting. It appears in Suggy only
+              Your signal goes to the group for voting. It appears in Signals only
               if it passes 80%.
             </p>
 

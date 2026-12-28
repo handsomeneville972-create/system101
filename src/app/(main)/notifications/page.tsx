@@ -12,7 +12,7 @@ import { InboxBrowser } from "@/components/inbox/inbox-browser";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Notifications",
+  title: "Inbox",
 };
 
 export default async function NotificationsPage() {

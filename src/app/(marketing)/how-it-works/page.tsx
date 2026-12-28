@@ -20,12 +20,12 @@ const STEPS = [
   {
     number: "02",
     heading: "Pick an interest",
-    body: "Find'em lists twelve interests: business, trading, tech, content, design, music, fitness, books, gaming, marketing, mindset and faith. Each one holds the rooms that members have created inside it.",
+    body: "Guilds lists twelve interests: business, trading, tech, content, design, music, fitness, books, gaming, marketing, mindset and faith. Each one holds the rooms that members have created inside it.",
   },
   {
     number: "03",
     heading: "Ask to join a room",
-    body: "A room is a group, not a feed. You send a join request with a reason. The founder and admins review requests and decide; members see the request in notifications. A founder can also let members add people from the same interest.",
+    body: "A room is a group, not a feed. You send a join request with a reason. The founder and admins review requests and decide; members see the request in Inbox. A founder can also let members add people from the same interest.",
   },
   {
     number: "04",
@@ -35,7 +35,7 @@ const STEPS = [
   {
     number: "05",
     heading: "Publish your work",
-    body: "Members can publish an ebook, upload a course, or list an app. Ebooku holds free and paid books. De-Course holds free courses played from YouTube or Vimeo, with optional notes attached. The Apps directory lists member-built software with the story behind it.",
+    body: "Members can publish an ebook, upload a course, or list an app. Shelf holds free and paid books — knowledge worth keeping. De-Course holds free courses played from YouTube or Vimeo, with optional notes attached. The Apps directory lists member-built software with the story behind it.",
   },
   {
     number: "06",
@@ -119,7 +119,7 @@ export default function HowItWorksPage() {
           <p className="mt-2 text-sm leading-6 text-zinc-400">
             The landing pages, the interest list, the ebook library, the course
             catalogue and the app directory are public. Rooms, messages,
-            notifications, dashboards and account settings require an account.
+            Inbox, dashboards and account settings require an account.
             Private files are served through time-limited signed links.
           </p>
         </section>

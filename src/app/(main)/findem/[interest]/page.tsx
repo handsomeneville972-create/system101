@@ -58,7 +58,7 @@ export default async function InterestPage({
     <div className="fm-page">
       <Link href="/findem" className="fm-back">
         <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-        Find&apos;em
+        Guilds
       </Link>
 
       <header className="fm-hero">

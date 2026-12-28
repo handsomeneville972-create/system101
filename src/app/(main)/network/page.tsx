@@ -99,7 +99,7 @@ export default async function NetworkPage() {
             People to network with
           </h2>
           <Link href="/findem" className="text-xs text-zinc-400 hover:text-white">
-            Find&apos;em
+            Guilds
           </Link>
         </div>
 

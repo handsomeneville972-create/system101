@@ -26,17 +26,17 @@ export type PrimaryNavItem = {
 export const PRIMARY_NAV: PrimaryNavItem[] = [
   { href: "/home", label: "Home", icon: House },
   { href: "/profile", label: "Profile", icon: UserRound, avatar: true },
-  { href: "/findem", label: "Find'em", icon: Compass },
-  { href: "/suggy", label: "Suggy", icon: Lightbulb },
+  { href: "/findem", label: "Guilds", icon: Compass },
+  { href: "/suggy", label: "Signals", icon: Lightbulb },
   { href: "/groups", label: "Group Chat", icon: UsersRound, badge: "group" },
   { href: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
   {
     href: "/notifications",
-    label: "Notifications",
+    label: "Inbox",
     icon: Bell,
     badge: "notifications",
   },
-  { href: "/ebooku", label: "Ebooku", icon: BookOpen },
+  { href: "/ebooku", label: "Shelf", icon: BookOpen },
   { href: "/apps", label: "Apps", icon: LayoutGrid },
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
 ];
@@ -55,8 +55,8 @@ export const MOBILE_NAV: PrimaryNavItem[] = [
 export const SHEET_LINKS = [
   { href: "/apps", label: "Apps", icon: LayoutGrid },
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
-  { href: "/ebooku", label: "Ebooku", icon: BookOpen },
-  { href: "/suggy", label: "Suggy", icon: Lightbulb },
+  { href: "/ebooku", label: "Shelf", icon: BookOpen },
+  { href: "/suggy", label: "Signals", icon: Lightbulb },
   { href: "/groups", label: "Group Chat", icon: UsersRound },
 ];
 

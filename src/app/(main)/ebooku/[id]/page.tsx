@@ -78,7 +78,7 @@ export default async function EbookPage({
         href="/ebooku"
         className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-400 transition hover:text-white"
       >
-        <ArrowLeft size={14} aria-hidden /> Ebooku
+        <ArrowLeft size={14} aria-hidden /> Shelf
       </Link>
 
       {returned && !ebook.owned && (

@@ -9,8 +9,8 @@ import { SITE } from "@/lib/site";
 export const instant = false;
 
 export const metadata: Metadata = pageMetadata({
-  title: "Suggy signals",
-  description: `See the signals ${SITE.name} groups have passed at 80%: what members suggested, how the group voted, and the ideas that made it through.`,
+  title: "Signals",
+  description: `Ideas that deserve to travel further. See the signals ${SITE.name} groups have passed at 80%: what members suggested, how the group voted, and the ideas that made it through.`,
   path: "/suggy",
 });
 
