@@ -72,13 +72,19 @@ exists. The center feed column is `w-full max-w-[680px] min-h-screen` and
 scrolls naturally with the window; the `hidden lg:block` 350px sticky right
 rail keeps the search bar at the top-right followed by real-data Your web cards
 (Network, Suggested to network with working Network buttons, Trending in the
-web). Below `md` the sidebar is hidden and a fixed bottom navigation bar with a
-More/Upload sheet is shown. `/messages` widens its center column on desktop and
-hides the right rail. `/home` uses the shared layout with the real-data feed
-(`src/sections/home/*`); its composer has photo attach + Post only, with the
-Create menu moved to the sidebar Upload button. `/profile`, `/@username`, and
-`/settings` keep their rich reference surfaces with permanently expanded
-sidebars (no collapse control).
+web). Below `md` desktop is untouched and the mobile-only experience
+(`src/components/mobile/*`, `src/app/mobile.css`) takes over: a small top bar
+with octagonal avatar drawer, centered percent mark, expanding search pill
+(`Search posts and signals`) and `Posts | Signals | Shelf | Apps` rail; an
+OLED posts feed with octagonal honeycomb icon frames, test posts/video, post
+preview + paginated comments, TikTok-style share sheet, three-dot actions and
+fullscreen media viewer; and an icon-only, scroll-minimizing bottom dock
+(`Home`, `Create`, `Inbox`, `Messages`) with an elastic sliding pill and a
+five-option Create bloom. Signals, Shelf, Apps and Guilds render clean empty
+states; `/home` desktop keeps the real-data `HomePage` feed untouched.
+`/messages` widens its center column on desktop and hides the right rail.
+`/profile`, `/@username`, and `/settings` keep their rich reference surfaces
+with permanently expanded sidebars (no collapse control).
 
 ## Database & migrations
 

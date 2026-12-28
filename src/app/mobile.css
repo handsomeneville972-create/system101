@@ -1,0 +1,245 @@
+/* Mobile-only De'System experience (sub-md breakpoint).
+   Everything here is scoped to .dsm-* so desktop styles never change. */
+
+.dsm-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  background: #000;
+  color: #e7e9ea;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
+}
+
+.dsm-dock-fixed {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Inside the home shell the dock sits below the drawer, preview and sheets. */
+.dsm-root .dsm-dock-fixed {
+  z-index: 30;
+}
+
+.dsm-dock-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.7);
+  border: 0;
+  cursor: default;
+}
+
+.dsm-dock-bloom {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(62px + env(safe-area-inset-bottom));
+  z-index: 61;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.dsm-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: rgba(0, 0, 0, 0.6);
+  border: 0;
+  cursor: default;
+}
+
+@media (min-width: 768px) {
+  .dsm-root,
+  .dsm-dock-fixed,
+  .dsm-dock-scrim,
+  .dsm-dock-bloom {
+    display: none !important;
+  }
+}
+
+.dsm-octagon {
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+}
+
+.dsm-octo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1'%3E%3Cpath d='M13.8 5 L26.2 5 L35 13.8 L35 26.2 L26.2 35 L13.8 35 L5 26.2 L5 13.8 Z'/%3E%3Cpath d='M49.8 41 L62.2 41 L71 49.8 L71 62.2 L62.2 71 L49.8 71 L41 62.2 L41 49.8 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+.dsm-honeycomb {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%23e8b33d' stroke-opacity='0.55' stroke-width='1'%3E%3Cpath d='M14 2 L26 9 V23 L14 30 L2 23 V9 Z'/%3E%3Cpath d='M14 30 L26 37 V49 M2 37 L14 44 L26 37 M2 49 V37'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 28px 49px;
+}
+
+.dsm-honeycomb-fade-t {
+  -webkit-mask-image: linear-gradient(to top, black, transparent);
+  mask-image: linear-gradient(to top, black, transparent);
+}
+
+/* Octagonal honeycomb icon frame: 1px #2f3336 edge, dark charcoal
+   honeycomb fill, centred glyph. No glow, halo or drop shadow. */
+.dsm-frame {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  background: #2f3336;
+  box-shadow: none;
+  filter: none;
+}
+
+.dsm-frame-inner {
+  position: absolute;
+  inset: 1px;
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  background-color: #15171b;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.075' stroke-width='1'%3E%3Cpath d='M14 2 L26 9 V23 L14 30 L2 23 V9 Z'/%3E%3Cpath d='M14 30 L26 37 V49 M2 37 L14 44 L26 37 M2 49 V37'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 16px 28px;
+  background-position: center;
+}
+
+.dsm-frame-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dsm-frame-glass {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.dsm-frame-glass .dsm-frame-inner {
+  background-color: rgba(10, 10, 11, 0.68);
+}
+
+.dsm-frame-honey {
+  background: #e8b33d;
+}
+
+.dsm-frame-honey .dsm-frame-inner {
+  background-color: #e8b33d;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%23000000' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M14 2 L26 9 V23 L14 30 L2 23 V9 Z'/%3E%3Cpath d='M14 30 L26 37 V49 M2 37 L14 44 L26 37 M2 49 V37'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@keyframes dsm-sheet-up {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+
+.dsm-sheet-up {
+  animation: dsm-sheet-up 340ms cubic-bezier(0.32, 1.18, 0.4, 1) both;
+}
+
+@keyframes dsm-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dsm-backdrop-in {
+  animation: dsm-backdrop-in 220ms ease-out both;
+}
+
+@keyframes dsm-share-from-right {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes dsm-share-from-left {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.dsm-share-from-right {
+  animation: dsm-share-from-right 220ms ease-out both;
+}
+
+.dsm-share-from-left {
+  animation: dsm-share-from-left 220ms ease-out both;
+}
+
+@keyframes dsm-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dsm-toast-in {
+  animation: dsm-toast-in 200ms ease-out;
+}
+
+@keyframes dsm-bloom-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.85); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dsm-bloom-in {
+  animation: dsm-bloom-in 240ms cubic-bezier(0.32, 1.35, 0.4, 1) both;
+}
+
+@keyframes dsm-skel-shimmer {
+  to { transform: translateX(100%); }
+}
+
+.dsm-skel {
+  position: relative;
+  overflow: hidden;
+  background: #16181c;
+}
+
+.dsm-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.09) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: dsm-skel-shimmer 1.4s ease-in-out infinite;
+}
+
+.dsm-skel-d1::after { animation-delay: 0.15s; }
+.dsm-skel-d2::after { animation-delay: 0.3s; }
+
+.dsm-skel-bar {
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+
+.dsm-skel-media {
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+}
+
+.dsm-video-slider {
+  touch-action: none;
+}
+
+/* Visual track stays slim; the touch target is 40px tall. */
+.dsm-video-slider::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -10px;
+  bottom: -10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsm-root *,
+  .dsm-dock-fixed *,
+  .dsm-dock-fixed *::before,
+  .dsm-dock-fixed *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .dsm-skel::after {
+    animation: none;
+  }
+}

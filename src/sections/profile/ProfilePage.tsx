@@ -51,6 +51,8 @@ export type ProfilePageProps = {
   apps: AppListItem[];
   books: EbookListItem[];
   groups: ProfileGroup[];
+  networkingCount?: number;
+  myNetworkCount?: number;
 };
 
 export function ProfilePage({
@@ -59,6 +61,8 @@ export function ProfilePage({
   apps,
   books,
   groups,
+  networkingCount = 0,
+  myNetworkCount = 0,
 }: ProfilePageProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"posts" | "apps" | "books">("posts");
@@ -235,7 +239,7 @@ export function ProfilePage({
             ) : null}
 
             <div
-              className="mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4"
+              className="mt-5 hidden flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 md:flex"
               aria-label="Profile stats"
             >
               <span className="text-[14px] font-bold">
@@ -248,6 +252,23 @@ export function ProfilePage({
                 Groups{" "}
                 <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">
                   {groups.length}
+                </span>
+              </span>
+            </div>
+            <div
+              className="mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 md:hidden"
+              aria-label="Profile stats"
+            >
+              <span className="text-[14px] font-bold">
+                Networking{" "}
+                <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">
+                  {networkingCount}
+                </span>
+              </span>
+              <span className="text-[14px] font-bold">
+                My Network{" "}
+                <span className="ml-1 text-[13px] font-semibold text-[var(--muted)]">
+                  {myNetworkCount}
                 </span>
               </span>
             </div>

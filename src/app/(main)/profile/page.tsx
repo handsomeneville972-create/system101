@@ -6,6 +6,7 @@ import { homePostsByAuthor } from "@/lib/data/home-posts";
 import { appsByUploader } from "@/lib/data/apps";
 import { listEbooks } from "@/lib/data/ebooks";
 import { myGroups } from "@/lib/data/groups";
+import { networkPeople } from "@/lib/data/network";
 import { ProfileRoute } from "@/sections/profile/ProfileRoute";
 
 export const instant = false;
@@ -21,11 +22,12 @@ export default async function ProfileRoutePage() {
   const viewer = await viewerIdentity();
   if (!viewer) redirect("/auth/sign-in?next=/profile");
 
-  const [posts, apps, books, memberships] = await Promise.all([
+  const [posts, apps, books, memberships, network] = await Promise.all([
     homePostsByAuthor(user.id, 20),
     appsByUploader(user.id, 12),
     listEbooks("all", 12, user.id),
     myGroups(),
+    networkPeople(),
   ]);
 
   const groups = memberships
@@ -56,6 +58,8 @@ export default async function ProfileRoutePage() {
       apps={apps}
       books={books}
       groups={groups}
+      networkingCount={network.connections.length}
+      myNetworkCount={network.connections.length}
     />
   );
 }

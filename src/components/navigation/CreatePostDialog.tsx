@@ -80,6 +80,9 @@ export function CreatePostDialog({ viewer }: { viewer: CreatePostViewer }) {
               showToast(result.error);
               return false;
             }
+            window.dispatchEvent(
+              new CustomEvent("ds:home-post-created", { detail: result.post }),
+            );
             setOpen(false);
             router.refresh();
             return true;
