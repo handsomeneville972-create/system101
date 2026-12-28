@@ -16,6 +16,7 @@ export type SettingsViewName =
   | "notifications"
   | "ebooku"
   | "apps"
+  | "bookmarks"
   | "settings"
   | "dashboard";
 

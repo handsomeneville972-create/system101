@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   Bell,
+  Bookmark,
   BookOpen,
   Compass,
   House,
@@ -123,6 +124,7 @@ function buildNav(ownAvatar: string | null | undefined, ownName = "Member"): Nav
       icon: (size) => <BookOpen size={size} />,
     },
     { view: "apps", label: "Apps", icon: (size) => <LayoutGrid size={size} /> },
+    { view: "bookmarks", label: "Bookmarks", icon: (size) => <Bookmark size={size} /> },
   ];
 }
 

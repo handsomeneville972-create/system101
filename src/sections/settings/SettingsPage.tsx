@@ -8,6 +8,8 @@ import {
   AccountActionsInline,
   type AccountMenuAccount,
 } from "@/components/account/AccountMenu";
+import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
+import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { ProfileMediaInput, useProfileMedia } from "@/components/profile/profile-media";
 import { Sheet } from "@/components/ui/sheet";
 import {
@@ -19,10 +21,7 @@ import {
   EditProfileSheet,
   LegalSheet,
 } from "./SettingsSheets";
-import {
-  SettingsDesktopSidebar,
-  SettingsMobileDrawer,
-} from "./SettingsSidebar";
+import { SettingsMobileDrawer } from "./SettingsSidebar";
 import {
   DEFAULT_BLOCKED_ACCOUNTS,
   DEFAULT_MUTED_ACCOUNTS,
@@ -455,17 +454,19 @@ export default function SettingsPage({
           expanded ? "max-w-[1460px]" : "max-w-[1580px]"
         }`}
       >
-        <SettingsDesktopSidebar
-          expanded={expanded}
-          onToggleExpanded={() => {}}
-          badges={sidebarBadges}
-          logoUrl={logoUrl}
-          ownAvatar={displayAvatar}
-          ownName={viewer?.name}
-          onNavigate={navigate}
-          onSettingsClick={() => setSettingsCategory("Account")}
-          onAccount={openAccount}
-          onLegal={openLegal}
+        <DesktopSidebar
+          user={{
+            name: currentAccount.name,
+            handle:
+              currentAccount.handle ||
+              `@${(currentAccount.email?.split("@")[0] ?? "member").toLowerCase()}`,
+            avatarUrl: displayAvatar,
+          }}
+          userId={currentAccount.userId}
+          email={currentAccount.email}
+          accounts={accountOptions}
+          unreadMessages={badges?.messages ?? 0}
+          unreadNotifications={badges?.notifications ?? 0}
         />
 
         <SettingsView
@@ -548,6 +549,16 @@ export default function SettingsPage({
 
       <ProfileMediaInput kind="avatar" inputRef={avatarMedia.inputRef} onChange={avatarMedia.handleInput} />
       <ProfileMediaInput kind="banner" inputRef={bannerMedia.inputRef} onChange={bannerMedia.handleInput} />
+      <CreatePostDialog
+        viewer={{
+          id: currentAccount.userId,
+          name: currentAccount.name,
+          handle:
+            currentAccount.handle ||
+            `@${(currentAccount.email?.split("@")[0] ?? "member").toLowerCase()}`,
+          avatarUrl: displayAvatar,
+        }}
+      />
       {toastNode}
     </div>
   );

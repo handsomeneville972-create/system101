@@ -30,6 +30,7 @@ export function SettingsRoute({
       notifications: "/notifications",
       ebooku: "/ebooku",
       apps: "/apps",
+      bookmarks: "/bookmarks",
       settings: "/settings",
       dashboard: "/dashboard",
     };

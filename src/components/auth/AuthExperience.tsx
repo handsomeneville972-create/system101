@@ -12,7 +12,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
-  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -23,7 +22,6 @@ import {
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { GoogleButton } from "@/components/auth/GoogleButton";
-import { ANDROID_RELEASE } from "@/lib/release";
 import { authCallbackUrl, authEmailRedirectUrl } from "@/lib/auth-urls";
 import { SITE } from "@/lib/site";
 import {
@@ -483,17 +481,6 @@ export function AuthExperience({
               >
                 {copy.title}
               </h1>
-              {mode === "signin" ? (
-                <a
-                  href={ANDROID_RELEASE.apkPath}
-                  download="app-release.apk"
-                  className="auth-download"
-                  aria-label="Download the Android APK"
-                >
-                  <Download className="h-3 w-3" aria-hidden="true" />
-                  Download APK
-                </a>
-              ) : null}
             </div>
             <p className="auth-sub">{copy.sub}</p>
 
