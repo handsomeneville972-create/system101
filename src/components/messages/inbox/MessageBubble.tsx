@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { Check, CheckCheck, FileText } from "lucide-react";
 import type { ChatMsg } from "@/lib/messages-reference";
 import { CallHistoryCard } from "@/components/calls/CallHistoryCard";
 import { OctAvatar } from "@/components/messages/messages-ui";
@@ -162,9 +162,20 @@ export function MessageBubble({
             onToggle={(emoji) => onReact?.(msg, emoji)}
           />
         ) : null}
-        <p className="mt-1 px-1 text-[11px] text-[var(--muted)]">
+        <p className="mt-1 flex items-center gap-1 px-1 text-[11px] text-[var(--muted)]">
           {msg.failed ? "Not sent \u00b7 " : ""}
+          {msg.pending ? "Sending\u2026 \u00b7 " : ""}
           {msg.time}
+          {msg.own && msg.receipt && !msg.pending && !msg.failed ? (
+            msg.receipt === "read" ? (
+              <CheckCheck size={13} className="text-sky-300" aria-label="Read" />
+            ) : (
+              <Check size={13} aria-hidden="true" />
+            )
+          ) : null}
+          {msg.own && msg.receipt === "sent" && !msg.pending && !msg.failed ? (
+            <span className="sr-only">Sent</span>
+          ) : null}
         </p>
       </div>
     </div>

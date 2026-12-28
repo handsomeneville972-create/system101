@@ -94,6 +94,7 @@ before deploying code that depends on them, and mirror standing changes into
 `supabase/schema.sql` where appropriate.
 
 Recent feature migrations:
+- `20261230_messaging_experience.sql` — persisted per-user conversation organization (`conversation_preferences`: pin, favorite, archive, mute, mark-unread), `user_blocks` with mutual direct-message/reaction/call block enforcement (trigger + `get_or_create_direct_conversation` guard), and the 15-minute server-enforced edit window. Applied to production.
 - `20261228_chat_rooms.sql` — shared desktop Rooms system for Messages and Group Chat: `chat_rooms` (Main auto-created per conversation/group, text + voice, pause/delete soft-state, private allow-lists), `chat_room_state` (per-user unread, last read, notification level, hidden, New badge), `chat_room_parent_state` (last opened room), `chat_room_requests`, `chat_room_voice_presence`, `messages.room_id` backfill + guards, room-aware `mark_chat_room_read`/`unread_message_count`/`my_conversations`, hardened `edit_message`/reaction RPCs for paused rooms, and Realtime publication. Applied to production.
 
 - `20261226_media_public_buckets.sql` — marks only `avatars`, `post-media`, `app-icons`, `app-screenshots`, `ebook-covers` public for delivery through the Cloudflare media Worker; private `chat`, `ebook-files`, `course-files` stay private.
@@ -145,6 +146,7 @@ self-hosted LiveKit/VPS/Docker deployment is required; do not deploy
 `infra/livekit/` for production.
 Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
 `PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
+`CHAT_EDIT_WINDOW_MINUTES` (1-15, default 15; database backstop is 15),
 `GIPHY_API_KEY`, `NEXT_PUBLIC_MEDIA_ORIGIN` (defaults to
 `https://media.system101.network`), `NEXT_PUBLIC_MEDIA_DISABLED` (`1` rolls
 back to signed Supabase URLs). Worker deployment uses the scoped

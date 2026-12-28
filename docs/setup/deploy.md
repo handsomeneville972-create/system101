@@ -67,6 +67,8 @@ Settings → Environment Variables, for **Production** and **Preview**:
 | `LIVEKIT_URL` | LiveKit Cloud project WebSocket URL (`wss://<project>.livekit.cloud`) |
 | `LIVEKIT_API_KEY` | LiveKit Cloud API key — server only for token signing/RoomService |
 | `LIVEKIT_API_SECRET` | LiveKit Cloud API secret — server only, never `NEXT_PUBLIC_` |
+Optional messaging setting: `CHAT_EDIT_WINDOW_MINUTES` (1-15, default `15`; the database RPC also enforces a 15-minute backstop).
+
 Optional calling settings (referenced by the implementation):
 `LIVEKIT_MAX_PARTICIPANTS` (default 16), `LIVEKIT_TOKEN_TTL_SECONDS` (default
 300), `NEXT_PUBLIC_CALL_VIDEO_QUALITY` (default `720p`). Calling uses **LiveKit

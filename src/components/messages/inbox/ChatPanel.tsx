@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   Flag,
@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { supabaseBrowser } from "@/lib/supabase-browser";
 import { useCall } from "@/components/calls/CallProvider";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { OctIcon } from "@/components/shell/oct-icon";
@@ -109,6 +110,7 @@ export function ChatPanel({
   onBlock,
   onCall,
   viewerId,
+  viewerName,
   onSend,
   onCreateSuggy,
   onOpenGif,
@@ -130,6 +132,7 @@ export function ChatPanel({
   onBlock: () => void;
   onCall: (mode: "voice" | "video") => void;
   viewerId: string;
+  viewerName: string;
   onSend: (payload: ComposerPayload) => Promise<ComposerResult>;
   onCreateSuggy: (draft: string) => void;
   onOpenGif: () => void;
@@ -147,6 +150,11 @@ export function ChatPanel({
   const roomUi = isMobile ? null : activeRoom;
   const bundleUi = isMobile ? null : roomsBundle;
   const [draftInsert, setDraftInsert] = useState<{ text: string; nonce: number } | null>(null);
+  const [typingUsers, setTypingUsers] = useState<Map<string, { name: string; at: number }>>(() => new Map());
+  const typingChannelRef = useRef<ReturnType<ReturnType<typeof supabaseBrowser>["channel"]> | null>(null);
+  const typingSubscribedRef = useRef(false);
+  const typingSentAtRef = useRef(0);
+  const typingStopTimerRef = useRef<number | null>(null);
   const roomPaused = roomUi?.status === "paused";
   const insertRoomDraft = (text: string) => {
     setDraftInsert((prev) => ({ text, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -194,6 +202,113 @@ export function ChatPanel({
     );
   });
 
+  const typingNames = useMemo(
+    () => Array.from(typingUsers.values()).map((entry) => entry.name),
+    [typingUsers]
+  );
+
+  const stopTyping = useCallback(() => {
+    typingSentAtRef.current = 0;
+    if (typingStopTimerRef.current !== null) {
+      window.clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    const channel = typingChannelRef.current;
+    if (!channel || !typingSubscribedRef.current || !view.conversationId) return;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: viewerId, name: viewerName, typing: false },
+    });
+  }, [view.conversationId, viewerId, viewerName]);
+
+  const broadcastTyping = useCallback(() => {
+    if (!view.conversationId) return;
+    const channel = typingChannelRef.current;
+    if (!channel || !typingSubscribedRef.current) return;
+    const stamp = Date.now();
+    if (stamp - typingSentAtRef.current > 1800) {
+      typingSentAtRef.current = stamp;
+      void channel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { userId: viewerId, name: viewerName, typing: true },
+      });
+    }
+    if (typingStopTimerRef.current !== null) window.clearTimeout(typingStopTimerRef.current);
+    typingStopTimerRef.current = window.setTimeout(() => stopTyping(), 3200);
+  }, [stopTyping, view.conversationId, viewerId, viewerName]);
+
+  const handleDraftChange = useCallback(
+    (value: string) => {
+      if (value.trim().length > 0) broadcastTyping();
+      else stopTyping();
+    },
+    [broadcastTyping, stopTyping]
+  );
+
+  useEffect(() => {
+    const conversationId = view.conversationId;
+    if (!conversationId) return;
+    const sb = supabaseBrowser();
+    const channel = sb
+      .channel(`dm:${conversationId}`)
+      .on("broadcast", { event: "typing" }, (event) => {
+        const payload = event.payload as {
+          userId?: string;
+          name?: string;
+          typing?: boolean;
+        };
+        if (!payload.userId || payload.userId === viewerId) return;
+        if (view.realPeerId && payload.userId !== view.realPeerId) return;
+        setTypingUsers((prev) => {
+          const next = new Map(prev);
+          if (payload.typing) {
+            next.set(payload.userId as string, {
+              // Direct conversations only have one peer; use the server-provided
+              // name for that peer rather than trusting broadcast payload text.
+              name: view.name,
+              at: Date.now(),
+            });
+          } else {
+            next.delete(payload.userId as string);
+          }
+          return next;
+        });
+      })
+      .subscribe((status) => {
+        const live = status === "SUBSCRIBED";
+        typingSubscribedRef.current = live;
+        typingChannelRef.current = live ? channel : null;
+      });
+    const interval = window.setInterval(() => {
+      const cutoff = Date.now() - 4500;
+      setTypingUsers((prev) => {
+        if (prev.size === 0) return prev;
+        let changed = false;
+        const next = new Map(prev);
+        for (const [id, entry] of next) {
+          if (entry.at < cutoff) {
+            next.delete(id);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1500);
+    return () => {
+      window.clearInterval(interval);
+      if (typingStopTimerRef.current !== null) {
+        window.clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      typingSubscribedRef.current = false;
+      typingChannelRef.current = null;
+      setTypingUsers((prev) => (prev.size === 0 ? prev : new Map()));
+      void sb.removeChannel(channel);
+    };
+  }, [view.conversationId, view.name, view.realPeerId, viewerId]);
+
   const activeReplyTarget =
     replyTarget &&
     view.messages.some(
@@ -208,7 +323,10 @@ export function ChatPanel({
       ...payload,
       replyToId: activeReplyTarget?.id ?? null,
     });
-    if (result.ok) setReplyTarget(null);
+    if (result.ok) {
+      setReplyTarget(null);
+      stopTyping();
+    }
     return result;
   };
 
@@ -382,6 +500,7 @@ export function ChatPanel({
                   onForwarded={onForwarded}
                   onNotify={onToast}
                   onOpenRoom={onOpenRoom}
+                  ownSeen={(message) => message.receipt === "read"}
                 />
               ) : null}
             </div>
@@ -408,6 +527,8 @@ export function ChatPanel({
               : null
           }
           onCancelReply={() => setReplyTarget(null)}
+          draftKey={`${viewerId}:${view.key}:${roomUi?.id ?? "main"}`}
+          onDraftChange={handleDraftChange}
         />
       </MobileChatScreen>
     );
@@ -681,6 +802,9 @@ export function ChatPanel({
             : null
         }
         onCancelReply={() => setReplyTarget(null)}
+        draftKey={`${viewerId}:${view.key}:${roomUi?.id ?? "main"}`}
+        onDraftChange={handleDraftChange}
+        typingNames={typingNames}
       />
     </section>
   );

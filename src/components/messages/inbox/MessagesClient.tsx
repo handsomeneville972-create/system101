@@ -26,6 +26,8 @@ import {
   type DirectAttachmentInput,
 } from "@/lib/actions/direct-messages";
 import { deleteChatMessage, toggleChatReaction } from "@/lib/actions/messages";
+import { toggleUserBlock, updateConversationPreference } from "@/lib/actions/conversation-prefs";
+import { DEFAULT_CONVERSATION_PREFERENCE, type ConversationPreference, type InboxFilter } from "@/lib/conversation-types";
 import { selectChatRoomAction } from "@/lib/actions/chat-rooms";
 import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
 import type { ChatRoom, RoomsBundle } from "@/lib/chat-rooms";
@@ -61,6 +63,8 @@ export type MessagesClientProps = {
   initialKey?: string | null;
   candidates: DirectPeer[];
   groups: { id: string; name: string; slug: string }[];
+  initialPreferences?: Record<string, ConversationPreference>;
+  initialBlockedPeers?: string[];
 };
 
 type OutgoingPayload = ComposerPayload & { giphy?: GiphyMedia | null };
@@ -85,7 +89,15 @@ function directToChatMsg(
   peer: DirectPeer,
   meId: string,
   meAvatar?: string | null,
+  peerLastReadAt?: string | null,
 ): ChatMsg {
+  const pending = message.id.startsWith("pending-");
+  const receipt: ChatMsg["receipt"] =
+    message.senderId === meId && !message.deletedAt && !pending
+      ? peerLastReadAt && Date.parse(peerLastReadAt) >= Date.parse(message.createdAt)
+        ? "read"
+        : "sent"
+      : undefined;
   const mine = message.senderId === meId;
   const deleted = !!message.deletedAt;
   const kind: ChatMsg["kind"] = deleted
@@ -113,14 +125,15 @@ function directToChatMsg(
     attachmentMime: deleted ? null : message.attachmentMime,
     filename,
     createdAt: message.createdAt,
-    pending: message.id.startsWith("pending-"),
+    pending,
     meta: message.meta,
     conversationId: message.conversationId,
     peerId: peer.id,
     senderId: message.senderId,
     reactions: deleted ? [] : message.reactions,
     canDelete: !deleted && message.canDelete,
-    canEdit: false,
+    canEdit: !deleted && !pending && message.canEdit,
+    receipt,
     deletedAt: message.deletedAt,
     editedAt: message.editedAt,
     pinnedAt: message.pinnedAt,
@@ -200,6 +213,8 @@ export function MessagesClient({
   initialKey = null,
   candidates,
   groups,
+  initialPreferences = {},
+  initialBlockedPeers = [],
 }: MessagesClientProps) {
   const router = useRouter();
   const { collapsed } = useSidebar();
@@ -224,9 +239,15 @@ export function MessagesClient({
   const roomSwitchSeqRef = useRef(0);
   const [mobileThread, setMobileThread] = useState(Boolean(initialKey));
   const [query, setQuery] = useState("");
-  const [mutedKeys, setMutedKeys] = useState<Set<string>>(() => new Set());
-  const [blockedKeys, setBlockedKeys] = useState<Set<string>>(() => new Set());
-  const [archivedKeys, setArchivedKeys] = useState<Set<string>>(() => new Set());
+  const [preferences, setPreferences] = useState<Record<string, ConversationPreference>>(() => ({ ...initialPreferences }));
+  const preferencesRef = useRef(preferences);
+  useEffect(() => {
+    preferencesRef.current = preferences;
+  }, [preferences]);
+  const [blockedPeers, setBlockedPeers] = useState<Set<string>>(() => new Set(initialBlockedPeers));
+  const blockBusyRef = useRef<Set<string>>(new Set());
+  const prefQueueRef = useRef<Map<string, Promise<unknown>>>(new Map());
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>("all");
   const [rightOpen, setRightOpen] = useState(false);
   const [startingPeerId, setStartingPeerId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -360,6 +381,7 @@ export function MessagesClient({
               pinned: result.pinned,
               hasMore: result.hasMore,
               roomId,
+              peerLastReadAt: result.peerLastReadAt,
             },
           };
         });
@@ -428,6 +450,7 @@ export function MessagesClient({
               hasMore: updated.hasMore,
               pinned: updated.pinned,
               roomId: updated.roomId ?? roomId,
+              peerLastReadAt: updated.peerLastReadAt ?? existing.peerLastReadAt,
               rooms: bundle ?? null,
               lastRoomEmoji: bundle?.rooms.find((room) => room.id === roomId)?.emoji ?? existing.lastRoomEmoji,
               lastRoomName: bundle?.rooms.find((room) => room.id === roomId)?.name ?? existing.lastRoomName,
@@ -533,6 +556,39 @@ export function MessagesClient({
           }, 120);
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversation_reads",
+          filter: `conversation_id=eq.${activeRealtimeConversationId}`,
+        },
+        (payload) => {
+          const row = (payload.new ?? payload.old ?? {}) as {
+            user_id?: string;
+            last_read_at?: string;
+          };
+          if (!row.user_id || !row.last_read_at || row.user_id === me.id) return;
+          setRealThreads((previous) => {
+            const entry = Object.entries(previous).find(
+              ([, thread]) => thread.conversationId === activeRealtimeConversationId
+            );
+            if (!entry) return previous;
+            const [key, thread] = entry;
+            if (
+              thread.peerLastReadAt &&
+              Date.parse(thread.peerLastReadAt) >= Date.parse(row.last_read_at!)
+            ) {
+              return previous;
+            }
+            return {
+              ...previous,
+              [key]: { ...thread, peerLastReadAt: row.last_read_at ?? null },
+            };
+          });
+        },
+      )
       .subscribe();
     return () => {
       if (timer !== null) window.clearTimeout(timer);
@@ -619,12 +675,11 @@ export function MessagesClient({
   }, [gifOpen, gifBusy]);
 
   const realViews: ConversationView[] = Object.entries(realThreads)
-    .filter(([key]) => !archivedKeys.has(key))
     .map(([key, real]) => {
       const threadRoomId =
         key === activeKey ? activeRoomId : real.roomId ?? real.rooms?.activeRoomId ?? null;
       const persisted = real.messages.map((message) =>
-        directToChatMsg(message, real.peer, real.me.id, me.avatarUrl)
+        directToChatMsg(message, real.peer, real.me.id, me.avatarUrl, real.peerLastReadAt)
       );
       const pendingForRoom = (realPending[key] ?? []).filter(
         (item) => (item.roomId ?? null) === (threadRoomId ?? null),
@@ -664,6 +719,7 @@ export function MessagesClient({
       const unreadTotal = roomList.length
         ? roomList.reduce((sum, room) => sum + (room.hidden ? 0 : room.unreadCount), 0)
         : real.totalUnread ?? 0;
+      const pref = real.conversationId ? preferences[real.conversationId] ?? DEFAULT_CONVERSATION_PREFERENCE : DEFAULT_CONVERSATION_PREFERENCE;
       return {
         key,
         kind: "real",
@@ -675,11 +731,15 @@ export function MessagesClient({
         note: "Direct message",
         presence: "hidden" as const,
         activeNow: false,
-        unread: unreadTotal,
+        unread: unreadTotal > 0 ? unreadTotal : pref.markedUnread ? 1 : 0,
+        pinned: pref.pinned,
+        favorite: pref.favorite,
+        archived: pref.archived,
+        markedUnread: pref.markedUnread,
         preview,
         time,
-        muted: mutedKeys.has(key),
-        blocked: blockedKeys.has(key),
+        muted: pref.muted,
+        blocked: blockedPeers.has(real.peer.id),
         realProfileHref: real.peer.username
           ? profilePath(real.peer.username)
           : null,
@@ -701,12 +761,28 @@ export function MessagesClient({
     activeRoomsBundle?.rooms[0] ??
     null;
   const trimmedQuery = query.trim().toLowerCase();
-  const visibleViews = allViews.filter((view) => {
-    if (!trimmedQuery) return true;
-    return [view.name, view.handle, view.preview].some((field) =>
-      field.toLowerCase().includes(trimmedQuery)
-    );
-  });
+  const counts = {
+    all: allViews.filter((view) => !view.archived).length,
+    unread: allViews.filter((view) => !view.archived && view.unread > 0).length,
+    favorites: allViews.filter((view) => !view.archived && view.favorite).length,
+    archived: allViews.filter((view) => view.archived).length,
+  };
+  const filteredViews = allViews
+    .filter((view) => {
+      if (inboxFilter === "archived") return view.archived;
+      if (view.archived) return false;
+      if (inboxFilter === "unread") return view.unread > 0;
+      if (inboxFilter === "favorites") return view.favorite;
+      return true;
+    })
+    .filter((view) => {
+      if (!trimmedQuery) return true;
+      return [view.name, view.handle, view.preview].some((field) =>
+        field.toLowerCase().includes(trimmedQuery)
+      );
+    })
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const visibleViews = filteredViews;
 
   const activeRealConversationId =
     activeView?.kind === "real" ? activeView.conversationId : null;
@@ -716,6 +792,13 @@ export function MessagesClient({
       void markDirectConversationRead(activeRealConversationId, activeRoomId).catch(() => {});
     } else {
       void markDirectConversationRead(activeRealConversationId).catch(() => {});
+    }
+    const current = preferencesRef.current[activeRealConversationId];
+    if (current?.markedUnread) {
+      const next = { ...current, markedUnread: false };
+      preferencesRef.current = { ...preferencesRef.current, [activeRealConversationId]: next };
+      setPreferences((prev) => ({ ...prev, [activeRealConversationId]: next }));
+      void updateConversationPreference(activeRealConversationId, { markedUnread: false }).catch(() => {});
     }
   }, [activeRealConversationId, activeRoomId]);
 
@@ -784,42 +867,106 @@ export function MessagesClient({
         ? { ...previous, [key]: { ...previous[key], totalUnread: 0 } }
         : previous,
     );
+    const threadForPref = realThreadsRef.current[key];
+    const cid = threadForPref?.conversationId ?? null;
+    if (cid) {
+      const current = preferencesRef.current[cid] ?? DEFAULT_CONVERSATION_PREFERENCE;
+      const next = { ...current, markedUnread: false };
+      preferencesRef.current = { ...preferencesRef.current, [cid]: next };
+      setPreferences((prev) => ({ ...prev, [cid]: next }));
+      void updateConversationPreference(cid, { markedUnread: false }).catch(() => {});
+    }
     showToast("Marked as read");
   };
 
+  const updatePreference = useCallback(
+    async (key: string, patch: Partial<ConversationPreference>, message?: string) => {
+      const thread = realThreadsRef.current[key];
+      const cid = thread?.conversationId ?? null;
+      if (!cid) {
+        showToast("Start the conversation before changing this setting.");
+        return false;
+      }
+      const previous = preferencesRef.current[cid] ?? DEFAULT_CONVERSATION_PREFERENCE;
+      const next = { ...previous, ...patch };
+      preferencesRef.current = { ...preferencesRef.current, [cid]: next };
+      setPreferences((prev) => ({ ...prev, [cid]: next }));
+      const applyRollback = () => {
+        const current = preferencesRef.current[cid] ?? DEFAULT_CONVERSATION_PREFERENCE;
+        const reverted = { ...current };
+        for (const key of Object.keys(patch) as (keyof ConversationPreference)[]) {
+          if (patch[key] !== undefined && current[key] === Boolean(patch[key])) {
+            reverted[key] = previous[key];
+          }
+        }
+        preferencesRef.current = { ...preferencesRef.current, [cid]: reverted };
+        setPreferences((prev) => ({ ...prev, [cid]: reverted }));
+      };
+      // Serialize writes per conversation so quick taps (pin then favorite)
+      // cannot land out of order and revert each other.
+      const prior = prefQueueRef.current.get(cid) ?? Promise.resolve();
+      const task = prior
+        .catch(() => {})
+        .then(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+          try {
+            const result = await updateConversationPreference(cid, patch);
+            if (!result.ok) return { ok: false, error: result.error };
+            return { ok: true };
+          } catch {
+            return { ok: false, error: "Could not save that conversation setting." };
+          }
+        });
+      prefQueueRef.current.set(cid, task);
+      const result = await task;
+      if (result.ok) {
+        if (message) showToast(message);
+        return true;
+      }
+      applyRollback();
+      showToast(result.error);
+      return false;
+    },
+    [showToast]
+  );
+
   const toggleMute = (key: string) => {
     const view = allViews.find((entry) => entry.key === key);
-    const willMute = !mutedKeys.has(key);
-    setMutedKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-    if (view) {
-      showToast(
-        willMute
-          ? `Notifications muted for ${view.name}`
-          : `Notifications unmuted for ${view.name}`
-      );
-    }
+    if (!view) return;
+    const willMute = !view.muted;
+    void updatePreference(
+      key,
+      { muted: willMute },
+      willMute
+        ? `Notifications muted for ${view.name}`
+        : `Notifications unmuted for ${view.name}`
+    );
   };
 
-  const toggleBlock = (key: string) => {
+  const togglePin = (key: string) => {
     const view = allViews.find((entry) => entry.key === key);
-    const willBlock = !blockedKeys.has(key);
-    setBlockedKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-    if (view) showToast(willBlock ? `${view.name} blocked` : `${view.name} unblocked`);
+    if (!view) return;
+    void updatePreference(
+      key,
+      { pinned: !view.pinned },
+      view.pinned ? `${view.name} unpinned` : `${view.name} pinned`
+    );
   };
 
-  const archiveConversation = (key: string) => {
+  const toggleFavorite = (key: string) => {
     const view = allViews.find((entry) => entry.key === key);
-    setArchivedKeys((previous) => new Set(previous).add(key));
+    if (!view) return;
+    void updatePreference(
+      key,
+      { favorite: !view.favorite },
+      view.favorite
+        ? `${view.name} removed from favorites`
+        : `${view.name} added to favorites`
+    );
+  };
+
+  const markUnread = (key: string) => {
+    const view = allViews.find((entry) => entry.key === key);
+    if (!view) return;
     if (activeKey === key) {
       setActiveKey(null);
       activeKeyRef.current = null;
@@ -829,7 +976,64 @@ export function MessagesClient({
       setRightOpen(false);
       window.history.replaceState(null, "", "/messages");
     }
-    if (view) showToast(`${view.name} archived`);
+    void updatePreference(key, { markedUnread: true }, "Marked as unread");
+  };
+
+  const archiveConversation = (key: string) => {
+    const view = allViews.find((entry) => entry.key === key);
+    if (!view) return;
+    const archiving = !view.archived;
+    if (archiving && activeKey === key) {
+      setActiveKey(null);
+      activeKeyRef.current = null;
+      setActiveRoomId(null);
+      activeRoomRef.current = null;
+      setMobileThread(false);
+      setRightOpen(false);
+      window.history.replaceState(null, "", "/messages");
+    }
+    void updatePreference(
+      key,
+      { archived: archiving },
+      archiving ? `${view.name} archived` : `${view.name} restored`
+    );
+  };
+
+  const toggleBlock = async (key: string) => {
+    const view = allViews.find((entry) => entry.key === key);
+    const peerId = view?.realPeerId ?? null;
+    if (!view || !peerId) {
+      showToast("This member cannot be blocked from here.");
+      return;
+    }
+    if (blockBusyRef.current.has(peerId)) return;
+    blockBusyRef.current.add(peerId);
+    const willBlock = !blockedPeers.has(peerId);
+    setBlockedPeers((previous) => {
+      const next = new Set(previous);
+      if (willBlock) next.add(peerId);
+      else next.delete(peerId);
+      return next;
+    });
+    try {
+      const result = await toggleUserBlock(peerId, willBlock);
+      if (!result.ok) throw new Error(result.error);
+      showToast(willBlock ? `${view.name} blocked` : `${view.name} unblocked`);
+    } catch (cause) {
+      setBlockedPeers((previous) => {
+        const next = new Set(previous);
+        if (willBlock) next.delete(peerId);
+        else next.add(peerId);
+        return next;
+      });
+      showToast(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "Could not update block status."
+      );
+    } finally {
+      blockBusyRef.current.delete(peerId);
+    }
   };
 
   const openProfile = (view: ConversationView) => {
@@ -1009,6 +1213,7 @@ export function MessagesClient({
           pinned: thread.pinned,
           roomId: thread.roomId,
           rooms: thread.rooms,
+          peerLastReadAt: thread.peerLastReadAt,
           lastRoomEmoji: initialRoom?.emoji ?? null,
           lastRoomName: initialRoom?.name ?? null,
           lastRoomId: thread.roomId,
@@ -1108,9 +1313,15 @@ export function MessagesClient({
           query={query}
           onQueryChange={setQuery}
           hiddenOnMobile={Boolean(activeView && mobileThread)}
+          filter={inboxFilter}
+          counts={counts}
+          onFilterChange={setInboxFilter}
           onSelect={selectKey}
           onMarkRead={(key) => void markRead(key)}
+          onMarkUnread={markUnread}
           onToggleMute={toggleMute}
+          onTogglePin={togglePin}
+          onToggleFavorite={toggleFavorite}
           onArchive={archiveConversation}
           onOpenProfile={(key) => {
             const view = allViews.find((entry) => entry.key === key);
@@ -1154,6 +1365,7 @@ export function MessagesClient({
             onBlock={() => toggleBlock(activeView.key)}
             onCall={(mode) => void openCall(mode)}
             viewerId={me.id}
+            viewerName={me.name}
             onSend={handleSend}
             onCreateSuggy={openSuggySheet}
             onOpenGif={openGifPicker}

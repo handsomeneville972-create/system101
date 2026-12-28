@@ -79,6 +79,7 @@ function friendly(error: { code?: string; message?: string } | null): string {
   if (text.includes("too quickly")) {
     return "You’re sending messages too quickly. Try again in a moment.";
   }
+  if (/cannot message this member/i.test(text)) return "You cannot message this member.";
   if (/room is paused/i.test(text)) return "This room is paused. Resume it before sending.";
   if (/room was deleted/i.test(text)) return "This room was deleted.";
   if (/room is not available|room not found/i.test(text)) return "That room is not available.";
@@ -328,11 +329,31 @@ export async function sendDirectMessage(
   // The select policy returns the row only to a participant.
   const { data: conversation } = await sb
     .from("conversations")
-    .select("id, kind")
+    .select("id, kind, direct_a, direct_b")
     .eq("id", input.conversationId)
     .eq("kind", "direct")
     .maybeSingle();
   if (!conversation) return { ok: false, error: "You are not part of this conversation." };
+  {
+    const direct = conversation as {
+      direct_a?: string | null;
+      direct_b?: string | null;
+    };
+    const peerId =
+      direct.direct_a === user.id ? direct.direct_b : direct.direct_a;
+    if (peerId) {
+      const { data: blockRows } = await supabaseAdmin()
+        .from("user_blocks")
+        .select("blocker_id")
+        .or(
+          `and(blocker_id.eq.${user.id},blocked_id.eq.${peerId}),and(blocker_id.eq.${peerId},blocked_id.eq.${user.id})`
+        )
+        .limit(1);
+      if (blockRows && blockRows.length > 0) {
+        return { ok: false, error: "You cannot message this member." };
+      }
+    }
+  }
 
   let roomId: string | null = null;
   if (input.roomId) {

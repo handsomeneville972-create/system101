@@ -48,6 +48,7 @@ export type ChatMsg = {
   deletedAt?: string | null;
   editedAt?: string | null;
   pinnedAt?: string | null;
+  receipt?: "sent" | "read";
   replyToId?: string | null;
   roomId?: string | null;
 };

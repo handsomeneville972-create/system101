@@ -4,6 +4,7 @@ import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
 import { directMessageCandidates, directThreadByUsername } from "@/lib/data/direct-messages";
 import { inboxThreads } from "@/lib/data/direct-messages";
+import { listBlockedPeerIds, listConversationPreferences } from "@/lib/data/conversation-prefs";
 import { myGroups } from "@/lib/data/groups";
 import { MessagesClient } from "@/components/messages/inbox/MessagesClient";
 import type { RealThreadPayload } from "@/components/messages/inbox/types";
@@ -26,10 +27,12 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
   if (!viewer) redirect("/auth/sign-in?next=/messages");
 
   const { dm, to, room: requestedRoom } = await searchParams;
-  const [candidates, { threads }, memberships] = await Promise.all([
+  const [candidates, { threads }, memberships, preferences, blockedPeers] = await Promise.all([
     directMessageCandidates(),
     inboxThreads(),
     myGroups(),
+    listConversationPreferences(user.id),
+    listBlockedPeerIds(user.id),
   ]);
 
   const groups = memberships.flatMap(({ group }) =>
@@ -69,6 +72,7 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
         lastRoomName: thread.lastRoomName,
         lastRoomId: thread.lastRoomId,
         totalUnread: thread.totalUnread,
+        peerLastReadAt: result.peerLastReadAt,
       };
       return payload;
     }),
@@ -97,6 +101,8 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
       initialKey={initialKey}
       candidates={candidates}
       groups={groups}
+      initialPreferences={preferences}
+      initialBlockedPeers={blockedPeers}
     />
   );
 }

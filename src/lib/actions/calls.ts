@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { getUser, getProfile } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
 import {
   buildCallSession,
@@ -146,12 +146,6 @@ export async function startCall(input: {
   if (!validCallType(input?.callType)) {
     return { ok: false, error: "Unknown call type." };
   }
-  if (!(await liveKitReady())) {
-    return {
-      ok: false,
-      error: "Calling is not configured yet. Add the LiveKit server variables.",
-    };
-  }
   const limited = await actionRateLimit("calls.start", user.id, {
     limit: 20,
     windowMs: 10 * 60_000,
@@ -169,6 +163,9 @@ export async function startCall(input: {
       p_peer: peerId,
     });
     if (error || typeof data !== "string") {
+      if (/cannot message this member/i.test(error?.message ?? "")) {
+        return { ok: false, error: "You cannot call this member." };
+      }
       return { ok: false, error: "Could not open this conversation." };
     }
     conversationId = data;
@@ -177,6 +174,33 @@ export async function startCall(input: {
   const access = await getConversationAccess(conversationId, user.id);
   if (!access?.isMember || !access.conversation) {
     return { ok: false, error: "You do not have access to this conversation." };
+  }
+  // Enforce blocks before checking call configuration so blocked members
+  // always get a consistent answer and cannot even start a ringing call.
+  const { data: directConv } = await supabaseAdmin()
+    .from("conversations")
+    .select("kind, direct_a, direct_b")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (directConv?.kind === "direct" && directConv.direct_a && directConv.direct_b) {
+    const peerId =
+      directConv.direct_a === user.id ? directConv.direct_b : directConv.direct_a;
+    const { data: block } = await supabaseAdmin()
+      .from("user_blocks")
+      .select("blocker_id")
+      .or(
+        `and(blocker_id.eq.${user.id},blocked_id.eq.${peerId}),and(blocker_id.eq.${peerId},blocked_id.eq.${user.id})`
+      )
+      .limit(1);
+    if (block && block.length > 0) {
+      return { ok: false, error: "You cannot call this member." };
+    }
+  }
+  if (!(await liveKitReady())) {
+    return {
+      ok: false,
+      error: "Calling is not configured yet. Add the LiveKit server variables.",
+    };
   }
   const admin = supabaseAdmin();
   const callType = input.callType;

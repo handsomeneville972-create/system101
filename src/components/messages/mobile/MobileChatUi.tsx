@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import {
   ArrowLeft,
+  Check,
   CheckCheck,
   FileText,
   Film,
@@ -696,9 +697,11 @@ export function MobileDmMessageList({
               <span>{timeLabel}</span>
               {msg.pending ? (
                 <span className="mchat-sending">Sending…</span>
-              ) : (
-                <CheckCheck size={16} strokeWidth={2.2} aria-label="Read receipt" />
-              )}
+              ) : seen ? (
+                <CheckCheck size={16} strokeWidth={2.2} aria-label="Read" />
+              ) : msg.receipt ? (
+                <Check size={15} strokeWidth={2} aria-label="Sent" />
+              ) : null}
             </div>
           ) : (
             <div className="mchat-meta mchat-meta--other">

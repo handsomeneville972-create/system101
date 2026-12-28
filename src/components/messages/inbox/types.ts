@@ -19,6 +19,10 @@ export type ConversationView = {
   time: string;
   muted: boolean;
   blocked: boolean;
+  pinned: boolean;
+  favorite: boolean;
+  archived: boolean;
+  markedUnread: boolean;
   /** Real profile route when the member has a Supabase profile. */
   realProfileHref: string | null;
   /** Supabase profile id when the contact exists in the database. */
@@ -50,4 +54,5 @@ export type RealThreadPayload = {
   lastRoomName?: string | null;
   lastRoomId?: string | null;
   totalUnread?: number;
+  peerLastReadAt?: string | null;
 };

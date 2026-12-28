@@ -3,13 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Bookmark,
+  Archive,
+  ArchiveRestore,
   Check,
+  Mail,
   MessageCircle,
   MoreHorizontal,
+  Pin,
+  PinOff,
   Plus,
   Search,
+  Star,
   UserRound,
+  Volume2,
   VolumeX,
   X,
 } from "lucide-react";
@@ -22,6 +28,7 @@ import {
   MessagesMenuItem,
   OctAvatar,
 } from "@/components/messages/messages-ui";
+import type { InboxFilter } from "@/lib/conversation-types";
 import type { ConversationView } from "./types";
 
 export function ConversationList({
@@ -31,8 +38,14 @@ export function ConversationList({
   onQueryChange,
   hiddenOnMobile,
   onSelect,
+  filter,
+  counts,
+  onFilterChange,
   onMarkRead,
+  onMarkUnread,
   onToggleMute,
+  onTogglePin,
+  onToggleFavorite,
   onArchive,
   onOpenProfile,
   candidates,
@@ -44,9 +57,15 @@ export function ConversationList({
   query: string;
   onQueryChange: (value: string) => void;
   hiddenOnMobile: boolean;
+  filter: InboxFilter;
+  counts: Record<InboxFilter, number>;
+  onFilterChange: (filter: InboxFilter) => void;
   onSelect: (key: string) => void;
   onMarkRead: (key: string) => void;
+  onMarkUnread: (key: string) => void;
   onToggleMute: (key: string) => void;
+  onTogglePin: (key: string) => void;
+  onToggleFavorite: (key: string) => void;
   onArchive: (key: string) => void;
   onOpenProfile?: (key: string) => void;
   candidates: DirectPeer[];
@@ -178,6 +197,51 @@ export function ConversationList({
         </label>
       </header>
 
+      <div
+        className="no-scrollbar -mx-1 mb-2 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-1"
+        role="tablist"
+        aria-label="Conversation filters"
+      >
+        {(
+          [
+            ["all", "All"],
+            ["unread", "Unread"],
+            ["favorites", "Favorites"],
+            ["archived", "Archived"],
+          ] as const
+        ).map(([id, label]) => {
+          const selected = filter === id;
+          const count = counts[id] ?? 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onFilterChange(id)}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+                selected
+                  ? "bg-white text-zinc-950"
+                  : "border border-[var(--line-strong)] bg-[var(--surface-2)] text-[var(--silver)] hover:text-white"
+              )}
+            >
+              {label}
+              {count > 0 ? (
+                <span
+                  className={cn(
+                    "tabular-nums text-[11px] font-semibold",
+                    selected ? "text-zinc-600" : "text-[var(--muted)]"
+                  )}
+                >
+                  {count}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
       <ul className="chat-scroll card flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-1 overflow-y-auto overflow-x-clip p-2">
         {entries.map((entry) => {
           const active = entry.key === activeKey;
@@ -205,13 +269,37 @@ export function ConversationList({
                     badge={entry.activeNow}
                   />
                   <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "card-title block truncate text-[15px] font-bold leading-tight",
-                        active ? "text-zinc-950" : "text-white"
-                      )}
-                    >
-                      {entry.name}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "card-title block min-w-0 truncate text-[15px] font-bold leading-tight",
+                          active ? "text-zinc-950" : "text-white"
+                        )}
+                      >
+                        {entry.name}
+                      </span>
+                      {entry.pinned ? (
+                        <Pin
+                          size={12}
+                          aria-label="Pinned"
+                          className={cn("shrink-0", active ? "text-zinc-700" : "text-zinc-300")}
+                        />
+                      ) : null}
+                      {entry.favorite ? (
+                        <Star
+                          size={12}
+                          aria-label="Favorite"
+                          fill="currentColor"
+                          className={cn("shrink-0", active ? "text-amber-600" : "text-amber-300")}
+                        />
+                      ) : null}
+                      {entry.muted ? (
+                        <VolumeX
+                          size={12}
+                          aria-label="Muted"
+                          className={cn("shrink-0", active ? "text-zinc-600" : "text-[var(--muted)]")}
+                        />
+                      ) : null}
                     </span>
                     <span
                       className={cn(
@@ -281,12 +369,55 @@ export function ConversationList({
                           className="right-0 top-[calc(100%+4px)] w-56"
                           onClose={() => setOpenRowMenu(null)}
                         >
+                          {entry.unread > 0 ? (
+                            <MessagesMenuItem
+                              label="Mark as read"
+                              icon={<Check size={16} aria-hidden="true" />}
+                              onClick={() => {
+                                setOpenRowMenu(null);
+                                onMarkRead(entry.key);
+                              }}
+                            />
+                          ) : (
+                            <MessagesMenuItem
+                              label="Mark as unread"
+                              icon={<Mail size={16} aria-hidden="true" />}
+                              onClick={() => {
+                                setOpenRowMenu(null);
+                                onMarkUnread(entry.key);
+                              }}
+                            />
+                          )}
                           <MessagesMenuItem
-                            label="Mark as read"
-                            icon={<Check size={16} aria-hidden="true" />}
+                            label={entry.pinned ? "Unpin conversation" : "Pin conversation"}
+                            icon={
+                              entry.pinned ? (
+                                <PinOff size={16} aria-hidden="true" />
+                              ) : (
+                                <Pin size={16} aria-hidden="true" />
+                              )
+                            }
                             onClick={() => {
                               setOpenRowMenu(null);
-                              onMarkRead(entry.key);
+                              onTogglePin(entry.key);
+                            }}
+                          />
+                          <MessagesMenuItem
+                            label={
+                              entry.favorite
+                                ? "Remove from favorites"
+                                : "Add to favorites"
+                            }
+                            icon={
+                              <Star
+                                size={16}
+                                fill={entry.favorite ? "currentColor" : "none"}
+                                aria-hidden="true"
+                              />
+                            }
+                            onClick={() => {
+                              setOpenRowMenu(null);
+                              onToggleFavorite(entry.key);
                             }}
                           />
                           <MessagesMenuItem
@@ -295,15 +426,31 @@ export function ConversationList({
                                 ? "Unmute notifications"
                                 : "Mute notifications"
                             }
-                            icon={<VolumeX size={16} aria-hidden="true" />}
+                            icon={
+                              entry.muted ? (
+                                <Volume2 size={16} aria-hidden="true" />
+                              ) : (
+                                <VolumeX size={16} aria-hidden="true" />
+                              )
+                            }
                             onClick={() => {
                               setOpenRowMenu(null);
                               onToggleMute(entry.key);
                             }}
                           />
                           <MessagesMenuItem
-                            label="Archive conversation"
-                            icon={<Bookmark size={16} aria-hidden="true" />}
+                            label={
+                              entry.archived
+                                ? "Unarchive conversation"
+                                : "Archive conversation"
+                            }
+                            icon={
+                              entry.archived ? (
+                                <ArchiveRestore size={16} aria-hidden="true" />
+                              ) : (
+                                <Archive size={16} aria-hidden="true" />
+                              )
+                            }
                             onClick={() => {
                               setOpenRowMenu(null);
                               onArchive(entry.key);
@@ -330,7 +477,15 @@ export function ConversationList({
         })}
         {entries.length === 0 ? (
           <li className="px-3 py-10 text-center text-[14px] text-[var(--silver)]">
-            No conversations found
+            {query.trim()
+              ? "No conversations match your search"
+              : filter === "archived"
+                ? "No archived conversations"
+                : filter === "unread"
+                  ? "No unread conversations"
+                  : filter === "favorites"
+                    ? "No favorite conversations yet"
+                    : "No conversations found"}
           </li>
         ) : null}
       </ul>

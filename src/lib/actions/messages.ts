@@ -91,6 +91,28 @@ export async function editChatMessage(
   }
 
   const sb = await supabaseServer();
+  const { data: target } = await sb
+    .from("messages")
+    .select("sender_id, created_at")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (!target) return { ok: false, error: "Message not found." };
+  if (target.sender_id !== user.id) {
+    return { ok: false, error: "You can only edit your own messages." };
+  }
+  const windowRaw = Number(process.env.CHAT_EDIT_WINDOW_MINUTES ?? 15);
+  const windowMinutes = Number.isFinite(windowRaw)
+    ? Math.min(15, Math.max(1, Math.round(windowRaw)))
+    : 15;
+  if (
+    target.created_at &&
+    Date.now() - Date.parse(String(target.created_at)) > windowMinutes * 60_000
+  ) {
+    return {
+      ok: false,
+      error: `Messages can only be edited within ${windowMinutes} minutes.`,
+    };
+  }
   const { data, error } = await sb.rpc("edit_message", {
     p_message: messageId,
     p_body: next,

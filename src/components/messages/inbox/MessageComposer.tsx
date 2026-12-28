@@ -18,6 +18,7 @@ import {
   MessagesMenuItem,
 } from "@/components/messages/messages-ui";
 import { validateDirectAttachment } from "@/components/messages/direct/direct-attachments";
+import { TypingIndicator } from "@/components/messages/chat/TypingIndicator";
 import { formatBytes } from "@/components/messages/chat/chat-ui";
 import { useIsMobile } from "@/components/calls/use-is-mobile";
 import {
@@ -56,6 +57,9 @@ export function MessageComposer({
   autoFocus = false,
   replyingTo,
   onCancelReply,
+  draftKey,
+  onDraftChange,
+  typingNames = [],
 }: {
   placeholder: string;
   onSend: (payload: ComposerPayload) => Promise<ComposerResult>;
@@ -68,6 +72,9 @@ export function MessageComposer({
   autoFocus?: boolean;
   replyingTo?: { name: string; text: string } | null;
   onCancelReply?: () => void;
+  draftKey?: string;
+  onDraftChange?: (value: string) => void;
+  typingNames?: string[];
 }) {
   const isMobile = useIsMobile();
   const [text, setText] = useState("");
@@ -79,10 +86,44 @@ export function MessageComposer({
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const attachmentRef = useRef<ComposerAttachment | null>(null);
+  const draftStorageKey = draftKey ? `ds.chat.draft:${draftKey}` : null;
+  const draftReadyRef = useRef(false);
 
   useEffect(() => {
     attachmentRef.current = attachment;
   }, [attachment]);
+
+  useEffect(() => {
+    if (!draftStorageKey) {
+      draftReadyRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(draftStorageKey);
+        if (saved) setText(saved);
+      } catch {
+        // Storage may be unavailable.
+      }
+      draftReadyRef.current = true;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    if (!draftStorageKey || !draftReadyRef.current) return;
+    try {
+      if (text) window.localStorage.setItem(draftStorageKey, text);
+      else window.localStorage.removeItem(draftStorageKey);
+    } catch {
+      // Storage may be unavailable.
+    }
+  }, [draftStorageKey, text]);
+
+  const changeText = (value: string) => {
+    setText(value);
+    onDraftChange?.(value);
+  };
 
   useEffect(() => {
     return () => {
@@ -186,6 +227,13 @@ export function MessageComposer({
     if (payload.attachment?.previewUrl) {
       URL.revokeObjectURL(payload.attachment.previewUrl);
     }
+    if (draftStorageKey) {
+      try {
+        window.localStorage.removeItem(draftStorageKey);
+      } catch {
+        // ignore
+      }
+    }
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -211,7 +259,7 @@ export function MessageComposer({
     return (
       <MobileChatComposer
         text={text}
-        onTextChange={setText}
+        onTextChange={changeText}
         textareaRef={textareaRef}
         placeholder={placeholder}
         canSend={!blockedName && !sending && (text.trim().length > 0 || !!attachment)}
@@ -225,6 +273,7 @@ export function MessageComposer({
           replyingTo ? { author: replyingTo.name, text: replyingTo.text } : null
         }
         onCancelReply={onCancelReply}
+        typingNames={typingNames}
         error={null}
         topContent={
           attachment ? (
@@ -267,6 +316,11 @@ export function MessageComposer({
 
   return (
     <div className="relative shrink-0 border-t border-[var(--line)] px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+      {typingNames.some(Boolean) ? (
+        <div className="mb-1.5 px-1">
+          <TypingIndicator names={typingNames} />
+        </div>
+      ) : null}
       {replyingTo ? (
         <div className="mb-2 flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
           <Reply size={14} className="shrink-0 text-zinc-400" aria-hidden />
@@ -446,7 +500,7 @@ export function MessageComposer({
           ref={textareaRef}
           rows={1}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => changeText(event.target.value)}
           onKeyDown={(event) => {
             if (
               event.key === "Enter" &&
