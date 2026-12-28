@@ -69,31 +69,6 @@
   );
 }
 
-/* Honeycomb/octagon lines bleed only from the bottom corners of the banner. */
-.mp-banner-pattern {
-  position: absolute;
-  bottom: -2px;
-  z-index: 2;
-  width: 154px;
-  height: 128px;
-  pointer-events: none;
-  opacity: 0.46;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46' viewBox='0 0 46 46'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.5' stroke-width='0.9'%3E%3Cpolygon points='14,2 32,2 41,11 41,29 32,38 14,38 5,29 5,11'/%3E%3Cpolygon points='-9,25 9,25 18,34 18,52 9,61 -9,61 -18,52 -18,34'/%3E%3Cpolygon points='37,25 55,25 64,34 64,52 55,61 37,61 28,52 28,34'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 46px 46px;
-}
-
-.mp-banner-pattern-left {
-  left: 0;
-  -webkit-mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, rgba(0, 0, 0, 0.7) 38%, transparent 74%);
-  mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, rgba(0, 0, 0, 0.7) 38%, transparent 74%);
-}
-
-.mp-banner-pattern-right {
-  right: 0;
-  -webkit-mask-image: radial-gradient(ellipse at 100% 100%, #000 0%, rgba(0, 0, 0, 0.7) 38%, transparent 74%);
-  mask-image: radial-gradient(ellipse at 100% 100%, #000 0%, rgba(0, 0, 0, 0.7) 38%, transparent 74%);
-}
-
 /* --------------------------------- top bar --------------------------------- */
 
 .mp-topbar {

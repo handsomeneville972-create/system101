@@ -624,15 +624,6 @@ export function AppsDirectory({
               className="card relative mt-1 overflow-hidden p-3.5 sm:p-4"
               aria-label="Find apps"
             >
-              {/* Static honeycomb background with dark readability overlay. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/apps/hero.webp"
-                alt=""
-                aria-hidden="true"
-                draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-80"
-              />
               <div
                 className="pointer-events-none absolute inset-0"
                 aria-hidden="true"

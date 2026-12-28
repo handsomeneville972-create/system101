@@ -165,8 +165,6 @@ export function MobileProfileHeader({
         ) : (
           <div className="mp-banner-fallback" aria-hidden="true" />
         )}
-        <span className="mp-banner-pattern mp-banner-pattern-left" aria-hidden="true" />
-        <span className="mp-banner-pattern mp-banner-pattern-right" aria-hidden="true" />
         <span className="mp-banner-fade" aria-hidden="true" />
 
         <div className="mp-topbar">

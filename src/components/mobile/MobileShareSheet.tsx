@@ -271,7 +271,7 @@ export function MobileShareSheet({
                 className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"
               >
                 <span className="relative shrink-0">
-                  <OctAvatar name={group.name} hue={hueForName(group.name)} size={56} />
+                  <OctAvatar name={group.name} hue={hueForName(group.name)} size={56} shape="rounded" />
                   {isSent ? (
                     <span
                       aria-hidden="true"

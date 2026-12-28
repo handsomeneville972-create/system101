@@ -1,8 +1,9 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { MessageCircle } from "lucide-react";
 
-/** Flat octagonal honeycomb frame used by every Rooms panel glyph. */
+/** Rounded icon plate used by Rooms panel glyphs (legacy octagon retired). */
 export function RoomsOct({
   size,
   children,
@@ -40,41 +41,9 @@ export function RoomsOct({
   );
 }
 
-/** Honeycomb mark for the Main room card. */
+/** Main room marker (legacy honeycomb glyph retired). */
 export function HoneycombGlyph({ size = 18, className = "" }: { size?: number; className?: string }) {
-  const cells = [
-    [9, 5.5],
-    [15.2, 9.2],
-    [15.2, 15.8],
-    [9, 19.5],
-    [2.8, 15.8],
-    [2.8, 9.2],
-    [9, 12.5],
-  ];
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.15"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {cells.map(([cx, cy], index) => {
-        const radius = index === 6 ? 2.7 : 3.2;
-        const points = [0, 1, 2, 3, 4, 5]
-          .map((n) => {
-            const angle = (Math.PI / 3) * n + Math.PI / 6;
-            return `${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`;
-          })
-          .join(" ");
-        return <polygon key={index} points={points} />;
-      })}
-    </svg>
-  );
+  return <MessageCircle size={size} strokeWidth={1.75} className={className} aria-hidden="true" />;
 }
 
 export function MiniAvatar({

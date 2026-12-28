@@ -1705,3 +1705,8 @@
     min-height: 40px;
   }
 }
+
+/* Legacy mobile chat honeycomb background retired. */
+.mchat-honey {
+  display: none !important;
+}

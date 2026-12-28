@@ -83,6 +83,7 @@ export function OctAvatar({
   size = 40,
   className = "",
   style,
+  shape = "octagon",
 }: {
   src?: string | null;
   name: string;
@@ -91,6 +92,7 @@ export function OctAvatar({
   size?: number;
   className?: string;
   style?: CSSProperties;
+  shape?: "octagon" | "rounded";
 }) {
   const letters = initials ?? initialsOfName(name);
   const bg = hue ?? hueForName(name);
@@ -103,7 +105,7 @@ export function OctAvatar({
       style={{ width: size, height: size, ...style }}
     >
       <span
-        className="dsm-octagon absolute inset-0 flex items-center justify-center overflow-hidden font-bold text-white/90"
+        className={`${shape === "rounded" ? "rounded-[16px]" : "dsm-octagon"} absolute inset-0 flex items-center justify-center overflow-hidden font-bold text-white/90`}
         style={{
           background: showImage ? "#15171b" : bg,
           fontSize: Math.max(10, Math.round(size * 0.34)),

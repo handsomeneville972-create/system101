@@ -1,25 +1,15 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Brand motifs: a small honeycomb of tiny octagon tiles that fades out, and a
- * silver spider web for networking and empty states. Both are decorative and
- * hidden from assistive tech.
+ * Legacy honeycomb fade retired; decorative honeycomb/octagon tiles are no
+ * longer rendered. SpiderWeb keeps a circular web (no octagon polygons).
  */
-
 export function HoneycombFade({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("fm-honeycomb", className)} />;
+  void className;
+  return null;
 }
 
-const RING_SCALE = [1, 0.74, 0.48, 0.24, 0];
-
-function octagonPoints(radius: number, cx = 100, cy = 100): string {
-  return [0, 1, 2, 3, 4, 5, 6, 7]
-    .map((index) => {
-      const angle = (Math.PI / 4) * index + Math.PI / 8;
-      return `${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`;
-    })
-    .join(" ");
-}
+const RING_SCALE = [1, 0.74, 0.48, 0.24];
 
 export function SpiderWeb({ className }: { className?: string }) {
   return (
@@ -34,9 +24,11 @@ export function SpiderWeb({ className }: { className?: string }) {
       strokeLinecap="round"
     >
       {RING_SCALE.map((scale, index) => (
-        <polygon
+        <circle
           key={index}
-          points={octagonPoints(92 * scale)}
+          cx="100"
+          cy="100"
+          r={(92 * scale).toFixed(1)}
           opacity={index === 0 ? 0.85 : 0.55}
         />
       ))}

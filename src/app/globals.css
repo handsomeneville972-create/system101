@@ -1163,16 +1163,6 @@ body {
 }
 /* Motifs ----------------------------------------------------------------- */
 
-.fm-honeycomb {
-  position: absolute;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M9 2h10l7 7v10l-7 7H9l-7-7V9z' fill='none' stroke='%23ffffff' stroke-opacity='0.5' stroke-width='0.8'/%3E%3C/svg%3E");
-  background-size: 26px 26px;
-  opacity: 0.45;
-  -webkit-mask-image: linear-gradient(to top left, #000 0%, transparent 72%);
-  mask-image: linear-gradient(to top left, #000 0%, transparent 72%);
-}
-
 .fm-web {
   color: currentColor;
 }

@@ -2,12 +2,8 @@
 
 import {
   useEffect,
-  useId,
-  useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
-  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -265,178 +261,17 @@ export function MobileChatAvatar({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Honeycomb background                                                       */
+/* Plain conversation background (legacy honeycomb retired)                   */
 /* -------------------------------------------------------------------------- */
 
-let mobileComposerTyping = false;
-const mobileComposerTypingListeners = new Set<() => void>();
-
+/** Kept as a no-op hook for the composer's focus/blur handlers. */
 function setMobileComposerTyping(active: boolean) {
-  if (mobileComposerTyping === active) return;
-  mobileComposerTyping = active;
-  for (const listener of mobileComposerTypingListeners) listener();
-}
-
-function subscribeMobileComposerTyping(listener: () => void) {
-  mobileComposerTypingListeners.add(listener);
-  return () => {
-    mobileComposerTypingListeners.delete(listener);
-  };
-}
-
-function getMobileComposerTyping() {
-  return mobileComposerTyping;
+  void active;
 }
 
 export function MobileHoneycombBackground({ className = "" }: { className?: string }) {
-  const rawId = useId();
-  const id = rawId.replace(/[^a-zA-Z0-9]/g, "");
-  const [dim, setDim] = useState(false);
-  const composerTyping = useSyncExternalStore(
-    subscribeMobileComposerTyping,
-    getMobileComposerTyping,
-    () => false,
-  );
-
-  useEffect(() => {
-    const update = () => {
-      const vv = window.visualViewport;
-      const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 130);
-      const active = document.activeElement;
-      const typing =
-        (active instanceof HTMLTextAreaElement ||
-          active instanceof HTMLInputElement) &&
-        Boolean(active.closest(".mchat-screen, .gc-root--mobile"));
-      setDim(keyboardOpen || typing);
-    };
-    update();
-    const vv = window.visualViewport;
-    vv?.addEventListener("resize", update);
-    window.addEventListener("resize", update);
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", update);
-    return () => {
-      vv?.removeEventListener("resize", update);
-      window.removeEventListener("resize", update);
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", update);
-    };
-  }, []);
-
-  const geometry = useMemo(() => {
-    const radius = 26;
-    const width = Math.sqrt(3) * radius;
-    const stepY = 1.5 * radius;
-    const centers: { cx: number; cy: number }[] = [];
-    for (let row = -2; row < 23; row += 1) {
-      for (let col = -2; col < 12; col += 1) {
-        const cx = col * width + (row % 2 !== 0 ? width / 2 : 0);
-        const cy = row * stepY + 18;
-        if (cx >= -34 && cx <= 424 && cy >= -34 && cy <= 794) {
-          centers.push({ cx, cy });
-        }
-      }
-    }
-    const poly = (cx: number, cy: number) =>
-      [
-        [cx, cy - radius],
-        [cx + width / 2, cy - radius / 2],
-        [cx + width / 2, cy + radius / 2],
-        [cx, cy + radius],
-        [cx - width / 2, cy + radius / 2],
-        [cx - width / 2, cy - radius / 2],
-      ]
-        .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
-        .join(" ");
-    const all = centers.map((c) => poly(c.cx, c.cy));
-    const waveLeft = centers
-      .filter((c) => c.cx < 150 && c.cy > 452 && c.cx + (c.cy - 452) * 0.42 < 176)
-      .slice(-15)
-      .map((c) => poly(c.cx, c.cy));
-    const waveRight = centers
-      .filter((c) => c.cx > 242 && c.cy > 418 && 390 - c.cx + (c.cy - 418) * 0.42 < 174)
-      .slice(-15)
-      .map((c) => poly(c.cx, c.cy));
-    const fills = centers
-      .filter(
-        (c) =>
-          (c.cx < 112 && c.cy > 596 && c.cx > 12) ||
-          (c.cx > 286 && c.cx < 376 && c.cy > 548),
-      )
-      .slice(-10)
-      .map((c) => poly(c.cx, c.cy));
-    return { all, waveLeft, waveRight, fills };
-  }, []);
-
-  const cellStyle = (index: number, offset = 0): CSSProperties => ({
-    animationDelay: `${((index * 0.47 + offset) % 2.9).toFixed(2)}s`,
-    animationDuration: `${(6.4 + (index % 4) * 0.45).toFixed(2)}s`,
-  });
-
-  return (
-    <div
-      className={`mchat-honey ${className}`}
-      data-dim={dim || composerTyping ? "true" : "false"}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 390 760" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <radialGradient id={`${id}L`} cx="0" cy="1" r="1">
-            <stop offset="0%" stopColor="#fff" stopOpacity="1" />
-            <stop offset="30%" stopColor="#fff" stopOpacity="0.6" />
-            <stop offset="56%" stopColor="#fff" stopOpacity="0.12" />
-            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={`${id}R`} cx="1" cy="1" r="1">
-            <stop offset="0%" stopColor="#fff" stopOpacity="1" />
-            <stop offset="30%" stopColor="#fff" stopOpacity="0.6" />
-            <stop offset="56%" stopColor="#fff" stopOpacity="0.12" />
-            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-          </radialGradient>
-          <mask id={`${id}m`}>
-            <rect width="390" height="760" fill={`url(#${id}L)`} />
-            <rect width="390" height="760" fill={`url(#${id}R)`} />
-          </mask>
-        </defs>
-        <g className="mchat-hex-base">
-          {geometry.all.map((points, index) => (
-            <polygon key={`b${index}`} points={points} />
-          ))}
-        </g>
-        <g className="mchat-hex-corners" mask={`url(#${id}m)`}>
-          {geometry.all.map((points, index) => (
-            <polygon key={`c${index}`} points={points} />
-          ))}
-        </g>
-        <g className="mchat-hex-wave">
-          {geometry.fills.map((points, index) => (
-            <polygon
-              key={`f${index}`}
-              points={points}
-              className="mchat-hex-fill"
-              style={cellStyle(index + 3, 0.5)}
-            />
-          ))}
-          {geometry.waveLeft.map((points, index) => (
-            <polygon
-              key={`l${index}`}
-              points={points}
-              className="mchat-hex-cell"
-              style={cellStyle(index, 0)}
-            />
-          ))}
-          {geometry.waveRight.map((points, index) => (
-            <polygon
-              key={`r${index}`}
-              points={points}
-              className="mchat-hex-cell"
-              style={cellStyle(index + 7, 0.9)}
-            />
-          ))}
-        </g>
-      </svg>
-    </div>
-  );
+  void className;
+  return null;
 }
 
 /* -------------------------------------------------------------------------- */

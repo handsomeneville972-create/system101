@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
-import { Honeycomb } from "@/components/ui/honeycomb";
 import { GenderIcon } from "@/components/profile/GenderIcon";
 import {
   networkPillAriaLabel,
@@ -286,18 +285,6 @@ export function DesktopProfileHeader({
         ) : (
           <div className="dp-banner-fallback" aria-hidden="true" />
         )}
-        <span
-          className="dp-banner-honey dp-banner-honey--left"
-          aria-hidden="true"
-        >
-          <Honeycomb cell={34} className="h-full w-full" />
-        </span>
-        <span
-          className="dp-banner-honey dp-banner-honey--right"
-          aria-hidden="true"
-        >
-          <Honeycomb cell={34} className="h-full w-full" />
-        </span>
         <span className="dp-banner-fade" aria-hidden="true" />
 
         <div className="dp-banner-overlay">

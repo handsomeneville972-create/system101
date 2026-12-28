@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { chatInitials } from "@/lib/chat";
 import { SUGGY_RULES, passRatePct } from "@/lib/suggy";
 import type { GroupChatSignal } from "@/lib/data/group-chat";
@@ -16,16 +16,7 @@ export function SpiderWeb({
   className?: string;
   strokeWidth?: number;
 }) {
-  const ring = (radius: number) =>
-    [0, 1, 2, 3, 4, 5, 6, 7]
-      .map((index) => {
-        const angle = (Math.PI / 4) * index + Math.PI / 8;
-        return `${(12 + radius * Math.cos(angle)).toFixed(2)},${(
-          12 +
-          radius * Math.sin(angle)
-        ).toFixed(2)}`;
-      })
-      .join(" ");
+  const ring = [10.4, 7.2, 4.1];
   return (
     <svg
       width={size}
@@ -38,15 +29,16 @@ export function SpiderWeb({
       className={className}
       aria-hidden
     >
-      <polygon points={ring(10.4)} />
-      <polygon points={ring(7.2)} />
-      <polygon points={ring(4.1)} />
+      {ring.map((radius) => (
+        <circle key={radius} cx="12" cy="12" r={radius} />
+      ))}
       <path d="M12 1.6v20.8M1.6 12h20.8M4.6 4.6l14.8 14.8M19.4 4.6L4.6 19.4" />
       <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }
 
+/** Legacy hexagonal honeycomb decoration retired; renders nothing. */
 export function Honeycomb({
   className = "",
   from = "left",
@@ -54,43 +46,9 @@ export function Honeycomb({
   className?: string;
   from?: "left" | "right";
 }) {
-  const cells: { x: number; y: number }[] = [];
-  for (let row = 0; row < 5; row += 1) {
-    for (let col = 0; col < 8; col += 1) {
-      cells.push({ x: col * 25 + (row % 2 ? 12.5 : 0), y: row * 21 });
-    }
-  }
-  const oct = (x: number, y: number, radius: number) =>
-    [0, 1, 2, 3, 4, 5, 6, 7]
-      .map((index) => {
-        const angle = (Math.PI / 4) * index + Math.PI / 8;
-        return `${(x + radius * Math.cos(angle)).toFixed(1)},${(
-          y +
-          radius * Math.sin(angle)
-        ).toFixed(1)}`;
-      })
-      .join(" ");
-  const mask = `linear-gradient(to ${from === "left" ? "right" : "left"}, black 0%, transparent 94%)`;
-  const style: CSSProperties = { WebkitMaskImage: mask, maskImage: mask };
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 200 105"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden
-      style={style}
-    >
-      {cells.map((cell, index) => (
-        <polygon
-          key={index}
-          points={oct(cell.x, cell.y, 10.5)}
-          fill="none"
-          stroke="rgba(245,245,244,0.55)"
-          strokeWidth="1"
-        />
-      ))}
-    </svg>
-  );
+  void className;
+  void from;
+  return null;
 }
 
 const SHADES = ["#333333", "#2a2a2a", "#3d3d3d", "#262626", "#383838", "#2f2f2f", "#414141"];
@@ -101,13 +59,12 @@ export function shadeFor(name: string): string {
   return SHADES[hash % SHADES.length];
 }
 
-/** Octagon with a silver outline ring. Profile frames rotate on hover only. */
+/** Rounded icon plate replacing the legacy octagonal icon frames. */
 export function OctFrame({
   size,
   children,
   fill = "#1c1c1c",
   ring = "rgba(235,235,235,0.55)",
-  profileSpin,
   className = "",
 }: {
   size: number;
@@ -117,37 +74,52 @@ export function OctFrame({
   profileSpin?: boolean;
   className?: string;
 }) {
-  if (profileSpin) {
-    return (
-      <span
-        className={`gc-profile-spin relative block shrink-0 ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <span className="gc-profile-frame absolute inset-0 block">
-          <span className="gc-oct block h-full w-full" style={{ background: ring }}>
-            <span
-              className="gc-oct absolute block"
-              style={{ inset: 1.5, background: fill }}
-            />
-          </span>
-        </span>
-        <span
-          className="gc-oct absolute flex items-center justify-center overflow-hidden"
-          style={{ inset: 1.5 }}
-        >
-          {children}
-        </span>
-      </span>
-    );
-  }
+  const hasRing = Boolean(ring && ring !== "transparent");
   return (
     <span
-      className={`gc-oct block shrink-0 ${className}`}
-      style={{ width: size, height: size, background: ring, padding: 1.5 }}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[12px] ${className}`}
+      style={{
+        width: size,
+        height: size,
+        background: fill,
+        boxShadow: hasRing ? `inset 0 0 0 1.5px ${ring}` : undefined,
+      }}
     >
+      {children}
+    </span>
+  );
+}
+
+/** Octagonal frame used only for member avatars. */
+function AvatarOctFrame({
+  size,
+  children,
+  fill = "#1c1c1c",
+  ring = "rgba(235,235,235,0.55)",
+  className = "",
+}: {
+  size: number;
+  children: ReactNode;
+  fill?: string;
+  ring?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`gc-profile-spin relative block shrink-0 ${className}`}
+      style={{ width: size, height: size }}
+    >
+      <span className="gc-profile-frame absolute inset-0 block">
+        <span className="gc-oct block h-full w-full" style={{ background: ring }}>
+          <span
+            className="gc-oct absolute block"
+            style={{ inset: 1.5, background: fill }}
+          />
+        </span>
+      </span>
       <span
-        className="gc-oct relative flex h-full w-full items-center justify-center overflow-hidden"
-        style={{ background: fill }}
+        className="gc-oct absolute flex items-center justify-center overflow-hidden"
+        style={{ inset: 1.5 }}
       >
         {children}
       </span>
@@ -178,14 +150,14 @@ export function OctAvatar({
       className="relative inline-block shrink-0"
       style={{ width: size, height: size }}
     >
-      <OctFrame size={size} fill={shadeFor(name)} profileSpin>
+      <AvatarOctFrame size={size} fill={shadeFor(name)}>
         <span
           className="font-bold text-[#f5f5f4]"
           style={{ fontSize: Math.max(11, size * 0.33) }}
         >
           {chatInitials(name)}
         </span>
-      </OctFrame>
+      </AvatarOctFrame>
       {online ? (
         <span className="pointer-events-none absolute -bottom-1 -right-1 flex h-[19px] w-[19px] items-center justify-center rounded-full border border-[rgba(235,235,235,0.14)] bg-black">
           <OnlineWeb size={11} />
@@ -197,40 +169,35 @@ export function OctAvatar({
 
 export function OwnAvatar({ name, size = 48 }: { name: string; size?: number }) {
   return (
-    <OctFrame size={size} fill={shadeFor(name)} profileSpin>
+    <AvatarOctFrame size={size} fill={shadeFor(name)}>
       <span
         className="font-bold text-[#f5f5f4]"
         style={{ fontSize: Math.max(10, size * 0.33) }}
       >
         {chatInitials(name)}
       </span>
-    </OctFrame>
+    </AvatarOctFrame>
   );
 }
 
 export function GroupAvatar({ size = 64 }: { size?: number }) {
   return (
-    <OctFrame size={size} fill="#191919" profileSpin>
+    <span
+      className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[18px] border border-[rgba(235,235,235,0.2)] bg-[#191919]"
+      style={{ width: size, height: size }}
+    >
       <SpiderWeb
         size={size * 0.62}
         className="text-[#e8e8e8]"
         strokeWidth={1.15}
       />
-      <Honeycomb
-        from="right"
-        className="pointer-events-none absolute -bottom-1 -right-2 h-[55%] w-[70%] opacity-70"
-      />
-    </OctFrame>
+    </span>
   );
 }
 
 export function EmptyWeb({ label }: { label: string }) {
   return (
     <div className="relative flex flex-col items-center gap-2.5 overflow-hidden rounded-[18px] border border-[rgba(235,235,235,0.14)] bg-[#171717] px-4 py-10">
-      <Honeycomb
-        className="pointer-events-none absolute right-0 top-0 h-full w-44 opacity-25"
-        from="right"
-      />
       <SpiderWeb size={36} className="text-[#a3a3a3]" />
       <p className="text-[14px] text-[#a3a3a3]">{label}</p>
     </div>

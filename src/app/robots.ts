@@ -16,7 +16,6 @@ const PRIVATE = [
   "/decourse/upload",
   "/apps/publish",
   "/auth/",
-  "/octagon-preview",
 ];
 
 /**
