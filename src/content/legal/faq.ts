@@ -13,7 +13,7 @@ export const faqDocument = {
   title: "FAQ",
   description:
     "Answers about verification, voting, cancellation, ads on Basic, what Basic includes and how to reach support.",
-  version: "1.0",
+  version: "1.5",
   lastUpdated: "29 December 2026",
   eyebrow: "FAQ",
   headline: "Questions. Answered.",
@@ -22,7 +22,7 @@ export const faqDocument = {
       id: "does-paying-make-me-verified",
       question: "Does paying make me verified",
       answer:
-        "No. Paying does not verify you. Plus includes a Plus membership badge, which is separate from identity verification, and Pro does not include a verification mark. Verified is an admin-managed badge, earned after review and never for sale.",
+        "No. Paying does not verify you. Every member gets the same profile octagon framing, regardless of plan. Verified is an admin-managed badge, earned after review and never for sale.",
     },
     {
       id: "does-plus-get-a-stronger-vote",
