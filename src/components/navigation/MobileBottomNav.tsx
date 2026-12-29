@@ -51,6 +51,8 @@ export function MobileBottomNav({
   if (pathname === "/settings") return null;
   // Opened conversation pages do not render the bottom dock or drawer at all.
   if (isGroupChatPath(pathname)) return null;
+  // Post conversations keep a focused continuous reading surface.
+  if (pathname?.startsWith("/posts/")) return null;
   if (groupParam) return null;
   if (inlineConversationOpen) return null;
 

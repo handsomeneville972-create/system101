@@ -5,6 +5,7 @@ import { CreatePostDialog } from "@/components/navigation/CreatePostDialog";
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
 import { SidebarProvider } from "@/components/shell/sidebar-context";
+import { ProfilePreviewProvider } from "@/components/social/ProfilePreviewProvider";
 import { getProfile, getUser } from "@/lib/auth";
 import { listAccountMenuOptions } from "@/lib/account-switcher";
 import { signedAvatar } from "@/lib/data/profiles";
@@ -58,6 +59,7 @@ export default async function AppLayout({
     : `@${(user.email?.split("@")[0] ?? "member").toLowerCase()}`;
 
   return (
+    <ProfilePreviewProvider>
     <SidebarProvider>
       <CallProvider
         viewer={{
@@ -103,5 +105,6 @@ export default async function AppLayout({
         />
       </CallProvider>
     </SidebarProvider>
+    </ProfilePreviewProvider>
   );
 }

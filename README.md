@@ -94,6 +94,7 @@ before deploying code that depends on them, and mirror standing changes into
 `supabase/schema.sql` where appropriate.
 
 Recent feature migrations:
+- `20261231_social_conversations.sql` — social conversation upgrade: directional `follows`, real `home_post_reposts`, nested `home_post_replies.parent_reply_id` with thread guard policy, and `home_post_reply_likes` with RLS/grants for the profile preview and post conversation systems. Applied to production.
 - `20261230_messaging_experience.sql` — persisted per-user conversation organization (`conversation_preferences`: pin, favorite, archive, mute, mark-unread), `user_blocks` with mutual direct-message/reaction/call block enforcement (trigger + `get_or_create_direct_conversation` guard), and the 15-minute server-enforced edit window. Applied to production.
 - `20261228_chat_rooms.sql` — shared desktop Rooms system for Messages and Group Chat: `chat_rooms` (Main auto-created per conversation/group, text + voice, pause/delete soft-state, private allow-lists), `chat_room_state` (per-user unread, last read, notification level, hidden, New badge), `chat_room_parent_state` (last opened room), `chat_room_requests`, `chat_room_voice_presence`, `messages.room_id` backfill + guards, room-aware `mark_chat_room_read`/`unread_message_count`/`my_conversations`, hardened `edit_message`/reaction RPCs for paused rooms, and Realtime publication. Applied to production.
 

@@ -43,6 +43,7 @@ export function MainColumn({ children }: { children: React.ReactNode }) {
   const hideDockPadding =
     workspace ||
     pathname === "/profile" ||
+    pathname.startsWith("/posts/") ||
     (pathname === "/messages" && inlineConversation);
 
   return (

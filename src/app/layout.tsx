@@ -6,6 +6,7 @@ import "./chat-rooms.css";
 import "./mobile-chat.css";
 import "./mobile-profile.css";
 import "./desktop-profile.css";
+import "./social.css";
 import { SITE } from "@/lib/site";
 import { PreferencesApplier } from "@/components/shell/PreferencesApplier";
 

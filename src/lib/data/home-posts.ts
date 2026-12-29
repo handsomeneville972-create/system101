@@ -3,17 +3,22 @@ import { getUser } from "@/lib/auth";
 import { cachedSignedUrls } from "@/lib/media-signing";
 
 /**
- * Home feed data. The export stored these in a local `home_posts` records
- * collection; here they live in Postgres with row level security.
+ * Home feed data. Posts, likes, saves, reposts, replies and nested reply
+ * likes live in Postgres with row level security.
  */
 
 import {
   HOME_FEED_PAGE_SIZE,
   HOME_REPLY_PREVIEW,
+  POST_REPLY_PAGE_SIZE,
   type HomeFeedPage,
   type HomeFeedPerson,
   type HomePost,
+  type HomePostReply,
+  type PostConversationData,
+  type PostConversationReply,
   type ProfilePost,
+  type ReplyPage,
 } from "@/lib/home-feed";
 
 export type {
@@ -21,11 +26,16 @@ export type {
   HomeFeedPerson,
   HomePost,
   HomePostReply,
+  PostConversationData,
+  PostConversationReply,
+  ProfilePost,
+  ReplyPage,
 } from "@/lib/home-feed";
 export {
   HOME_FEED_PAGE_SIZE,
   HOME_POST_MAX_LENGTH,
   HOME_REPLY_MAX_LENGTH,
+  POST_REPLY_PAGE_SIZE,
   extractHashtags,
   postMatchesQuery,
 } from "@/lib/home-feed";
@@ -47,6 +57,7 @@ type ReplyRow = {
   author_id: string;
   body: string;
   created_at: string;
+  parent_reply_id?: string | null;
 };
 
 type ProfileRow = {
@@ -56,6 +67,9 @@ type ProfileRow = {
   avatar_url: string | null;
 };
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function isMissingTable(error: DbError): boolean {
   if (!error) return false;
   return (
@@ -64,6 +78,33 @@ function isMissingTable(error: DbError): boolean {
     /relation .* does not exist/i.test(error.message ?? "") ||
     /could not find the table/i.test(error.message ?? "")
   );
+}
+
+function isMissingColumn(error: DbError): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .* does not exist/i.test(error.message ?? "")
+  );
+}
+
+function isAbortError(error: DbError): boolean {
+  return /aborted|abortError/i.test(error?.message ?? "");
+}
+
+function rowsOrEmpty<T>(result: { data: unknown; error?: DbError }): T[] {
+  if (result.error) {
+    if (
+      !isMissingTable(result.error) &&
+      !isMissingColumn(result.error) &&
+      !isAbortError(result.error)
+    ) {
+      console.error("[home-posts] query failed", result.error.message);
+    }
+    return [];
+  }
+  return (result.data ?? []) as T[];
 }
 
 /** Stable, per-request access to avatar URLs for a set of profiles. */
@@ -82,7 +123,7 @@ async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> 
         username: row.username,
         avatarUrl: row.avatar_url ? signed[row.avatar_url] ?? null : null,
       },
-    ])
+    ]),
   );
 }
 
@@ -90,9 +131,206 @@ function fallbackPerson(id: string): HomeFeedPerson {
   return { id, name: "Member", username: null, avatarUrl: null };
 }
 
+async function hydratePosts(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  rows: PostRow[],
+  userId: string,
+  options: { includeRepliesPreview?: boolean } = {},
+): Promise<HomePost[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+
+  const [likesResult, savesResult, repostsResult, repliesResult] = await Promise.all([
+    sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids),
+    sb.from("home_post_saves").select("post_id").eq("user_id", userId).in("post_id", ids),
+    sb.from("home_post_reposts").select("post_id,user_id").in("post_id", ids),
+    options.includeRepliesPreview
+      ? sb
+          .from("home_post_replies")
+          .select("id,post_id,author_id,body,created_at,parent_reply_id")
+          .in("post_id", ids)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+      : Promise.resolve({ data: [] as ReplyRow[] }),
+  ]);
+
+  const likes = rowsOrEmpty<{ post_id: string; user_id: string }>(likesResult);
+  const savedByMe = new Set(
+    rowsOrEmpty<{ post_id: string }>(savesResult).map((row) => row.post_id),
+  );
+  const reposts = rowsOrEmpty<{ post_id: string; user_id: string }>(repostsResult);
+  const replyRows = options.includeRepliesPreview
+    ? rowsOrEmpty<ReplyRow>(repliesResult)
+    : [];
+
+  const profileIds = new Set<string>();
+  rows.forEach((row) => profileIds.add(row.author_id));
+  replyRows.forEach((row) => profileIds.add(row.author_id));
+
+  const mediaPaths = rows.flatMap((row) =>
+    Array.isArray(row.media)
+      ? row.media.filter((value): value is string => typeof value === "string")
+      : [],
+  );
+
+  const profileResult =
+    profileIds.size > 0
+      ? await sb
+          .from("profiles")
+          .select("id,display_name,username,avatar_url")
+          .in("id", Array.from(profileIds))
+      : { data: [] as ProfileRow[] };
+
+  const [directory, mediaFormat] = await Promise.all([
+    people(rowsOrEmpty<ProfileRow>(profileResult)),
+    mediaPaths.length > 0
+      ? cachedSignedUrls("post-media", mediaPaths)
+      : Promise.resolve({} as Record<string, string>),
+  ]);
+
+  const likeCounts = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  for (const like of likes) {
+    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
+    if (like.user_id === userId) likedByMe.add(like.post_id);
+  }
+
+  const repostCounts = new Map<string, number>();
+  const repostedByMe = new Set<string>();
+  for (const repost of reposts) {
+    repostCounts.set(repost.post_id, (repostCounts.get(repost.post_id) ?? 0) + 1);
+    if (repost.user_id === userId) repostedByMe.add(repost.post_id);
+  }
+
+  const repliesByPost = new Map<string, ReplyRow[]>();
+  for (const reply of replyRows) {
+    const list = repliesByPost.get(reply.post_id) ?? [];
+    list.push(reply);
+    repliesByPost.set(reply.post_id, list);
+  }
+
+  return rows.map((row): HomePost => {
+    const replies = repliesByPost.get(row.id) ?? [];
+    const preview: HomePostReply[] = replies
+      .filter((reply) => !reply.parent_reply_id)
+      .slice(0, HOME_REPLY_PREVIEW)
+      .map((reply) => ({
+        id: reply.id,
+        postId: reply.post_id,
+        parentReplyId: reply.parent_reply_id ?? null,
+        body: reply.body,
+        createdAt: reply.created_at,
+        author: directory.get(reply.author_id) ?? fallbackPerson(reply.author_id),
+      }));
+    return {
+      id: row.id,
+      body: row.body,
+      hashtags: row.hashtags ?? [],
+      media: (Array.isArray(row.media) ? row.media : [])
+        .map((path) => mediaFormat[path])
+        .filter((url): url is string => !!url)
+        .slice(0, 4),
+      createdAt: row.created_at,
+      author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
+      likeCount: likeCounts.get(row.id) ?? 0,
+      likedByMe: likedByMe.has(row.id),
+      savedByMe: savedByMe.has(row.id),
+      repostedByMe: repostedByMe.has(row.id),
+      repostCount: repostCounts.get(row.id) ?? 0,
+      replyCount: replies.length,
+      replies: preview,
+      isMine: row.author_id === userId,
+    };
+  });
+}
+
+async function hydrateReplies(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  rows: ReplyRow[],
+  userId: string,
+): Promise<PostConversationReply[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
+
+  const [profileResult, likeResult, childResult] = await Promise.all([
+    sb
+      .from("profiles")
+      .select("id,display_name,username,avatar_url")
+      .in("id", authorIds),
+    sb.from("home_post_reply_likes").select("reply_id,user_id").in("reply_id", ids),
+    sb.from("home_post_replies").select("parent_reply_id").in("parent_reply_id", ids),
+  ]);
+
+  const directory = await people(rowsOrEmpty<ProfileRow>(profileResult));
+  const likes = rowsOrEmpty<{ reply_id: string; user_id: string }>(likeResult);
+  const children = rowsOrEmpty<{ parent_reply_id: string | null }>(childResult);
+
+  const likeCounts = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  for (const like of likes) {
+    likeCounts.set(like.reply_id, (likeCounts.get(like.reply_id) ?? 0) + 1);
+    if (like.user_id === userId) likedByMe.add(like.reply_id);
+  }
+  const childCounts = new Map<string, number>();
+  for (const child of children) {
+    if (!child.parent_reply_id) continue;
+    childCounts.set(
+      child.parent_reply_id,
+      (childCounts.get(child.parent_reply_id) ?? 0) + 1,
+    );
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    postId: row.post_id,
+    parentReplyId: row.parent_reply_id ?? null,
+    body: row.body,
+    createdAt: row.created_at,
+    author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
+    likeCount: likeCounts.get(row.id) ?? 0,
+    likedByMe: likedByMe.has(row.id),
+    childCount: childCounts.get(row.id) ?? 0,
+  }));
+}
+
+async function fetchReplyPage(
+  sb: Awaited<ReturnType<typeof supabaseServer>>,
+  postId: string,
+  parentReplyId: string | null,
+  offset: number,
+  limit: number,
+  userId: string,
+): Promise<ReplyPage> {
+  let query = sb
+    .from("home_post_replies")
+    .select("id,post_id,author_id,body,created_at,parent_reply_id")
+    .eq("post_id", postId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  query = parentReplyId
+    ? query.eq("parent_reply_id", parentReplyId)
+    : query.is("parent_reply_id", null);
+  const { data, error } = await query.range(offset, offset + limit);
+  if (error) {
+    if (isMissingColumn(error)) return { items: [], nextOffset: null };
+    if (!isAbortError(error)) {
+      console.error("[home-posts] replies query failed", error.message);
+    }
+    return { items: [], nextOffset: null };
+  }
+  const rows = (data ?? []) as ReplyRow[];
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  return {
+    items: await hydrateReplies(sb, pageRows, userId),
+    nextOffset: hasMore ? offset + limit : null,
+  };
+}
+
 export async function listHomePosts(
   cursor: string | null = null,
-  limit = HOME_FEED_PAGE_SIZE
+  limit = HOME_FEED_PAGE_SIZE,
 ): Promise<HomeFeedPage> {
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
   if (!user) return { items: [], nextCursor: null };
@@ -118,189 +356,151 @@ export async function listHomePosts(
     rows.length > limit ? pageRows[pageRows.length - 1]?.created_at ?? null : null;
   if (pageRows.length === 0) return { items: [], nextCursor: null };
 
-  const ids = pageRows.map((row) => row.id);
-
-  const [likesResult, repliesResult, savesResult] = await Promise.all([
-    sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids),
-    sb
-      .from("home_post_replies")
-      .select("id,post_id,author_id,body,created_at")
-      .in("post_id", ids)
-      .order("created_at", { ascending: true }),
-    sb.from("home_post_saves").select("post_id").eq("user_id", user.id).in("post_id", ids),
-  ]);
-
-  const likes = (likesResult.data ?? []) as { post_id: string; user_id: string }[];
-  const replyRows = (repliesResult.data ?? []) as ReplyRow[];
-  const savedByMe = new Set(
-    savesResult.error
-      ? []
-      : ((savesResult.data ?? []) as { post_id: string }[]).map((row) => row.post_id),
-  );
-
-  const profileIds = new Set<string>();
-  pageRows.forEach((row) => profileIds.add(row.author_id));
-  replyRows.forEach((row) => profileIds.add(row.author_id));
-
-  const mediaPaths = pageRows.flatMap((row) =>
-    Array.isArray(row.media) ? row.media.filter((value): value is string => typeof value === "string") : []
-  );
-
-  const { data: profileData } =
-    profileIds.size > 0
-      ? await sb
-          .from("profiles")
-          .select("id,display_name,username,avatar_url")
-          .in("id", Array.from(profileIds))
-      : { data: [] as ProfileRow[] };
-
-  const [directory, mediaFormat] = await Promise.all([
-    people((profileData ?? []) as ProfileRow[]),
-    mediaPaths.length > 0
-      ? cachedSignedUrls("post-media", mediaPaths)
-      : Promise.resolve({} as Record<string, string>),
-  ]);
-
-  const likeCounts = new Map<string, number>();
-  const likedByMe = new Set<string>();
-  for (const like of likes) {
-    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
-    if (like.user_id === user.id) likedByMe.add(like.post_id);
-  }
-
-  const repliesByPost = new Map<string, ReplyRow[]>();
-  for (const reply of replyRows) {
-    const list = repliesByPost.get(reply.post_id) ?? [];
-    list.push(reply);
-    repliesByPost.set(reply.post_id, list);
-  }
-
-  const items = pageRows.map((row): HomePost => {
-    const replies = repliesByPost.get(row.id) ?? [];
-    return {
-      id: row.id,
-      body: row.body,
-      hashtags: row.hashtags ?? [],
-      media: (Array.isArray(row.media) ? row.media : [])
-        .map((path) => mediaFormat[path])
-        .filter((url): url is string => !!url)
-        .slice(0, 4),
-      createdAt: row.created_at,
-      author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
-      likeCount: likeCounts.get(row.id) ?? 0,
-      likedByMe: likedByMe.has(row.id),
-      savedByMe: savedByMe.has(row.id),
-      replyCount: replies.length,
-      replies: replies.slice(0, HOME_REPLY_PREVIEW).map((reply) => ({
-        id: reply.id,
-        body: reply.body,
-        createdAt: reply.created_at,
-        author: directory.get(reply.author_id) ?? fallbackPerson(reply.author_id),
-      })),
-      isMine: row.author_id === user.id,
-    };
-  });
-
-  return { items, nextCursor };
+  return {
+    items: await hydratePosts(sb, pageRows, user.id, { includeRepliesPreview: true }),
+    nextCursor,
+  };
 }
 
 /** Recent posts for a member profile (visible to signed-in members via RLS). */
 export async function homePostsByAuthor(
   authorId: string,
-  limit = 12
+  limit = 12,
 ): Promise<ProfilePost[]> {
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
   if (!user || !authorId) return [];
 
   const { data, error } = await sb
     .from("home_posts")
-    .select("id,body,hashtags,media,created_at")
+    .select("id,author_id,body,hashtags,media,created_at")
     .eq("author_id", authorId)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error || !data) return [];
 
-  const rows = data as unknown as PostRow[];
-  const ids = rows.map((row) => row.id);
-  const mediaPaths = rows.flatMap((row) =>
-    Array.isArray(row.media)
-      ? row.media.filter((value): value is string => typeof value === "string")
-      : []
-  );
-  const [mediaSigned, likesResult, repliesResult, savesResult] = await Promise.all([
-    mediaPaths.length > 0
-      ? cachedSignedUrls("post-media", mediaPaths)
-      : Promise.resolve({} as Record<string, string>),
-    ids.length
-      ? sb.from("home_post_likes").select("post_id,user_id").in("post_id", ids)
-      : Promise.resolve({ data: [] as { post_id: string; user_id: string }[] }),
-    ids.length
-      ? sb
-          .from("home_post_replies")
-          .select("id,post_id,author_id,body,created_at")
-          .in("post_id", ids)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as ReplyRow[] }),
-    ids.length
-      ? sb
-          .from("home_post_saves")
-          .select("post_id")
-          .eq("user_id", user.id)
-          .in("post_id", ids)
-      : Promise.resolve({ data: [] as { post_id: string }[] }),
-  ]);
-
-  const likes = (likesResult.data ?? []) as { post_id: string; user_id: string }[];
-  const replyRows = (repliesResult.data ?? []) as ReplyRow[];
-  const savedIds = new Set(
-    ((savesResult.data ?? []) as { post_id: string }[]).map((row) => row.post_id),
-  );
-  const likeCounts = new Map<string, number>();
-  const likedIds = new Set<string>();
-  for (const like of likes) {
-    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
-    if (like.user_id === user.id) likedIds.add(like.post_id);
-  }
-  const repliesByPost = new Map<string, ReplyRow[]>();
-  for (const reply of replyRows) {
-    const list = repliesByPost.get(reply.post_id) ?? [];
-    list.push(reply);
-    repliesByPost.set(reply.post_id, list);
-  }
-  const replyAuthorIds = Array.from(new Set(replyRows.map((reply) => reply.author_id)));
-  const replyPeople =
-    replyAuthorIds.length > 0
-      ? await people(
-          ((await sb
-            .from("profiles")
-            .select("id,display_name,username,avatar_url")
-            .in("id", replyAuthorIds)).data ?? []) as ProfileRow[],
-        )
-      : new Map<string, HomeFeedPerson>();
-
-  return rows.map((row) => {
-    const replies = repliesByPost.get(row.id) ?? [];
-    return {
-      id: row.id,
-      body: row.body,
-      hashtags: row.hashtags ?? [],
-      media: (Array.isArray(row.media) ? row.media : [])
-        .map((path) => mediaSigned[path])
-        .filter((url): url is string => !!url)
-        .slice(0, 4),
-      createdAt: row.created_at,
-      likeCount: likeCounts.get(row.id) ?? 0,
-      likedByMe: likedIds.has(row.id),
-      savedByMe: savedIds.has(row.id),
-      replyCount: replies.length,
-      replies: replies.slice(0, HOME_REPLY_PREVIEW).map((reply) => ({
-        id: reply.id,
-        body: reply.body,
-        createdAt: reply.created_at,
-        author: replyPeople.get(reply.author_id) ?? fallbackPerson(reply.author_id),
-      })),
-    };
+  const hydrated = await hydratePosts(sb, data as unknown as PostRow[], user.id, {
+    includeRepliesPreview: true,
   });
+  return hydrated.map((post): ProfilePost => ({
+    id: post.id,
+    body: post.body,
+    hashtags: post.hashtags,
+    media: post.media,
+    createdAt: post.createdAt,
+    likeCount: post.likeCount,
+    likedByMe: post.likedByMe,
+    savedByMe: post.savedByMe,
+    repostedByMe: post.repostedByMe,
+    repostCount: post.repostCount,
+    replyCount: post.replyCount,
+    replies: post.replies,
+  }));
+}
+
+/** Root post, optional ancestor chain, focal reply and its direct replies. */
+export async function getPostConversation(
+  postId: string,
+  focusReplyId: string | null = null,
+): Promise<PostConversationData | null> {
+  const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
+  if (!user || !UUID_RE.test(postId)) return null;
+
+  const { data: rootData, error: rootError } = await sb
+    .from("home_posts")
+    .select("id,author_id,body,hashtags,media,created_at")
+    .eq("id", postId)
+    .maybeSingle();
+  if (rootError || !rootData) return null;
+  const rootRow = rootData as unknown as PostRow;
+
+  let focalRow: ReplyRow | null = null;
+  const ancestorRows: ReplyRow[] = [];
+  if (focusReplyId && UUID_RE.test(focusReplyId)) {
+    const { data: focusData } = await sb
+      .from("home_post_replies")
+      .select("id,post_id,author_id,body,created_at,parent_reply_id")
+      .eq("id", focusReplyId)
+      .eq("post_id", postId)
+      .maybeSingle();
+    if (focusData) {
+      focalRow = focusData as ReplyRow;
+      let parentId = (focusData as ReplyRow).parent_reply_id ?? null;
+      const seen = new Set<string>([focalRow.id]);
+      while (parentId && ancestorRows.length < 12 && !seen.has(parentId)) {
+        seen.add(parentId);
+        const { data: parentData } = await sb
+          .from("home_post_replies")
+          .select("id,post_id,author_id,body,created_at,parent_reply_id")
+          .eq("id", parentId)
+          .eq("post_id", postId)
+          .maybeSingle();
+        if (!parentData) break;
+        const parentRow = parentData as ReplyRow;
+        ancestorRows.unshift(parentRow);
+        parentId = parentRow.parent_reply_id ?? null;
+      }
+    }
+  }
+
+  const [rootHydrated, replyPage, countResult, ancestorReplies, focalReplies] =
+    await Promise.all([
+      hydratePosts(sb, [rootRow], user.id, { includeRepliesPreview: false }),
+      fetchReplyPage(
+        sb,
+        postId,
+        focalRow?.id ?? null,
+        0,
+        POST_REPLY_PAGE_SIZE,
+        user.id,
+      ),
+      sb
+        .from("home_post_replies")
+        .select("id", { count: "exact", head: true })
+        .eq("post_id", postId),
+      hydrateReplies(sb, ancestorRows, user.id),
+      focalRow ? hydrateReplies(sb, [focalRow], user.id) : Promise.resolve([]),
+    ]);
+
+  const rootPost = rootHydrated[0];
+  if (!rootPost) return null;
+  const totalReplyCount =
+    typeof countResult.count === "number" ? countResult.count : rootPost.replyCount;
+  rootPost.replyCount = totalReplyCount;
+
+  const focalReply = focalReplies[0] ?? null;
+  return {
+    rootPost,
+    ancestorReplies,
+    focalReply,
+    replies: replyPage.items,
+    repliesNextOffset: replyPage.nextOffset,
+    totalReplyCount,
+    focalReplyCount: focalReply ? focalReply.childCount : totalReplyCount,
+  };
+}
+
+/** Paginated direct children for a post or reply (oldest-first, stable). */
+export async function loadPostReplies(
+  postId: string,
+  parentReplyId: string | null,
+  offset = 0,
+  limit = POST_REPLY_PAGE_SIZE,
+): Promise<ReplyPage> {
+  const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
+  if (!user || !UUID_RE.test(postId)) return { items: [], nextOffset: null };
+  if (parentReplyId) {
+    if (!UUID_RE.test(parentReplyId)) return { items: [], nextOffset: null };
+    const { data: parent } = await sb
+      .from("home_post_replies")
+      .select("id")
+      .eq("id", parentReplyId)
+      .eq("post_id", postId)
+      .maybeSingle();
+    if (!parent) return { items: [], nextOffset: null };
+  }
+  const safeOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
+  const safeLimit = Math.min(20, Math.max(1, Math.floor(limit || POST_REPLY_PAGE_SIZE)));
+  return fetchReplyPage(sb, postId, parentReplyId, safeOffset, safeLimit, user.id);
 }
 
 /** The composer avatar and name. */

@@ -53,6 +53,10 @@ export function handleOf(value: string | null | undefined): string {
 }
 
 /** Canonical profile path: /@username. Null when there is no username yet. */
+export function postPath(id: string): string {
+  return `/posts/${id}`;
+}
+
 export function profilePath(username: string | null | undefined): string | null {
   const handle = handleOf(username);
   return handle ? `/@${handle}` : null;

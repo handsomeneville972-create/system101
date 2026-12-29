@@ -13,7 +13,9 @@ import {
   HOME_REPLY_MAX_LENGTH,
   extractHashtags,
   listHomePosts,
+  loadPostReplies,
   type HomeFeedPage,
+  type ReplyPage,
   type HomePost,
   type HomePostReply,
 } from "@/lib/data/home-posts";
@@ -132,6 +134,8 @@ export async function createHomePost(
       likeCount: 0,
       likedByMe: false,
       savedByMe: false,
+      repostedByMe: false,
+      repostCount: 0,
       replyCount: 0,
       replies: [],
       isMine: true,
@@ -231,7 +235,8 @@ export async function toggleHomePostSave(
 
 export async function replyToHomePost(
   postId: string,
-  body: string
+  body: string,
+  parentReplyId?: string | null,
 ): Promise<HomeReplyResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to reply." };
@@ -253,10 +258,31 @@ export async function replyToHomePost(
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
+  let parentId: string | null = null;
+  if (parentReplyId) {
+    const UUID_RE =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof parentReplyId !== "string" || !UUID_RE.test(parentReplyId)) {
+      return { ok: false, error: "That reply is not available." };
+    }
+    const { data: parent } = await sb
+      .from("home_post_replies")
+      .select("id")
+      .eq("id", parentReplyId)
+      .eq("post_id", postId)
+      .maybeSingle();
+    if (!parent) return { ok: false, error: "That reply is no longer available." };
+    parentId = parentReplyId;
+  }
   const { data, error } = await sb
     .from("home_post_replies")
-    .insert({ post_id: postId, author_id: user.id, body: text })
-    .select("id,body,created_at")
+    .insert({
+      post_id: postId,
+      author_id: user.id,
+      body: text,
+      parent_reply_id: parentId,
+    })
+    .select("id,body,created_at,parent_reply_id,post_id")
     .single();
   if (error || !data) {
     console.error("replyToHomePost", error?.message);
@@ -265,11 +291,22 @@ export async function replyToHomePost(
 
   const profile = await getProfile();
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
-  const row = data as { id: string; body: string; created_at: string };
+  const row = data as {
+    id: string;
+    body: string;
+    created_at: string;
+    parent_reply_id?: string | null;
+    post_id?: string;
+  };
   return {
     ok: true,
     reply: {
       id: row.id,
+      postId: row.post_id ?? postId,
+      parentReplyId: row.parent_reply_id ?? parentId,
+      likeCount: 0,
+      likedByMe: false,
+      childCount: 0,
       body: row.body,
       createdAt: row.created_at,
       author: {
@@ -288,4 +325,89 @@ export async function replyToHomePost(
 
 export async function loadMoreHomePosts(cursor: string | null): Promise<HomeFeedPage> {
   return listHomePosts(cursor, HOME_FEED_PAGE_SIZE);
+}
+
+export async function toggleHomePostRepost(
+  postId: string,
+  reposted: boolean,
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!postId) return { ok: false, error: "Missing post." };
+
+  const limited = await actionRateLimit("home.post.repost", user.id, {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+
+  const sb = await supabaseServer();
+  const result = reposted
+    ? await sb
+        .from("home_post_reposts")
+        .upsert(
+          { post_id: postId, user_id: user.id },
+          { onConflict: "post_id,user_id", ignoreDuplicates: true },
+        )
+    : await sb
+        .from("home_post_reposts")
+        .delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id);
+
+  if (result.error) return { ok: false, error: "Could not update that repost." };
+  return { ok: true };
+}
+
+export async function toggleHomeReplyLike(
+  replyId: string,
+  liked: boolean,
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!replyId) return { ok: false, error: "Missing reply." };
+
+  const limited = await actionRateLimit("home.reply.like", user.id, {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+
+  const sb = await supabaseServer();
+  const result = liked
+    ? await sb
+        .from("home_post_reply_likes")
+        .upsert(
+          { reply_id: replyId, user_id: user.id },
+          { onConflict: "reply_id,user_id", ignoreDuplicates: true },
+        )
+    : await sb
+        .from("home_post_reply_likes")
+        .delete()
+        .eq("reply_id", replyId)
+        .eq("user_id", user.id);
+
+  if (result.error) return { ok: false, error: "Could not update that like." };
+  return { ok: true };
+}
+
+export async function loadMoreHomeReplies(
+  postId: string,
+  parentReplyId: string | null,
+  offset: number,
+): Promise<{ ok: true; page: ReplyPage } | { ok: false; error: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!postId) return { ok: false, error: "Missing post." };
+  const limited = await actionRateLimit("home.reply.page", user.id, {
+    limit: 180,
+    windowMs: 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+  try {
+    const page = await loadPostReplies(postId, parentReplyId, offset);
+    return { ok: true, page };
+  } catch {
+    return { ok: false, error: "Could not load replies." };
+  }
 }

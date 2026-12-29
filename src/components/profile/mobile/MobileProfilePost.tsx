@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   Copy,
@@ -14,15 +16,26 @@ import {
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
-import {
-  deleteHomePost,
-  replyToHomePost,
-  toggleHomePostLike,
-  toggleHomePostSave,
-} from "@/lib/actions/home-posts";
+import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { usePostEngagement } from "@/components/social/usePostEngagement";
+import { deleteHomePost } from "@/lib/actions/home-posts";
 import { relativeTime, type ProfilePost } from "@/lib/home-feed";
-import { profilePath, shareUrl } from "@/lib/urls";
+import {
+  copySocialLink,
+  copySocialText,
+  shareSocialLink,
+} from "@/lib/social-share";
+import { postPath, profilePath } from "@/lib/urls";
 import { MobileProfileAvatar } from "./MobileProfileShared";
+
+function isInteractive(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'a, button, [role="button"], [data-profile-trigger], [data-no-post-open]',
+    ),
+  );
+}
 
 export function MobileProfilePost({
   post,
@@ -40,22 +53,22 @@ export function MobileProfilePost({
   isOwn: boolean;
   showToast: (message: string) => void;
 }) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [liked, setLiked] = useState(Boolean(post.likedByMe));
-  const [likeCount, setLikeCount] = useState(post.likeCount ?? 0);
-  const [saved, setSaved] = useState(Boolean(post.savedByMe));
-  const [reposted, setReposted] = useState(false);
-  const [repostCount, setRepostCount] = useState(0);
-  const [replies, setReplies] = useState(post.replies ?? []);
-  const [replyCount, setReplyCount] = useState(
-    post.replyCount ?? post.replies?.length ?? 0,
-  );
-  const [replyOpen, setReplyOpen] = useState(false);
-  const [replyText, setReplyText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [deleted, setDeleted] = useState(false);
+
+  const engagement = usePostEngagement({
+    id: post.id,
+    likedByMe: Boolean(post.likedByMe),
+    likeCount: post.likeCount ?? 0,
+    savedByMe: Boolean(post.savedByMe),
+    repostedByMe: Boolean(post.repostedByMe),
+    repostCount: post.repostCount ?? 0,
+    replyCount: post.replyCount ?? 0,
+    showToast,
+  });
 
   useEffect(() => {
     const timer = window.setTimeout(() => setNow(Date.now()), 0);
@@ -66,63 +79,31 @@ export function MobileProfilePost({
 
   const handle = `@${author.username}`;
   const when = now !== null ? relativeTime(post.createdAt, now) : "";
-
-  const toggleLike = () => {
-    const next = !liked;
-    const previousCount = likeCount;
-    setLiked(next);
-    setLikeCount((value) => Math.max(0, value + (next ? 1 : -1)));
-    void toggleHomePostLike(post.id, next).then((result) => {
-      if (!result.ok) {
-        setLiked(!next);
-        setLikeCount(previousCount);
-        showToast(result.error ?? "Could not update that like.");
-      }
-    });
-  };
-
-  const toggleSave = () => {
-    const next = !saved;
-    setSaved(next);
-    void toggleHomePostSave(post.id, next).then((result) => {
-      if (!result.ok) {
-        setSaved(!next);
-        showToast(result.error ?? "Could not update that bookmark.");
-      }
-    });
-  };
-
-  const toggleRepost = () => {
-    const next = !reposted;
-    setReposted(next);
-    setRepostCount((value) => Math.max(0, value + (next ? 1 : -1)));
-  };
+  const profileHref = profilePath(author.username) ?? "/profile";
+  const path = postPath(post.id);
+  const openPost = () => router.push(path);
 
   const share = async () => {
     setMenuOpen(false);
-    const url = shareUrl(profilePath(author.username) ?? "/profile");
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ title: post.body.slice(0, 80) || author.name, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      showToast("Link copied");
-    } catch (error) {
-      if ((error as Error)?.name !== "AbortError") {
-        showToast("Share is unavailable here");
-      }
-    }
+    const result = await shareSocialLink(
+      path,
+      author.name,
+      post.body.slice(0, 100) || author.name,
+    );
+    if (result === "copied") showToast("Link copied");
+    else if (result === "error") showToast("Share is unavailable here");
   };
 
   const copyText = async () => {
     setMenuOpen(false);
-    try {
-      await navigator.clipboard.writeText(post.body);
-      showToast("Post text copied");
-    } catch {
-      showToast("Copy is unavailable here");
-    }
+    const ok = await copySocialText(post.body);
+    showToast(ok ? "Post text copied" : "Copy is unavailable here");
+  };
+
+  const copyLink = async () => {
+    setMenuOpen(false);
+    const ok = await copySocialLink(path);
+    showToast(ok ? "Link copied" : "Copy is unavailable here");
   };
 
   const remove = async () => {
@@ -136,44 +117,66 @@ export function MobileProfilePost({
     showToast("Post deleted");
   };
 
-  const submitReply = async () => {
-    const body = replyText.trim();
-    if (!body || submitting) return;
-    setSubmitting(true);
-    try {
-      const result = await replyToHomePost(post.id, body);
-      if (!result.ok) {
-        showToast(result.error ?? "Could not post that reply.");
-        return;
-      }
-      if ("reply" in result && result.reply) {
-        setReplies((current) => [...current, result.reply]);
-      }
-      setReplyCount((value) => value + 1);
-      setReplyText("");
-      showToast("Reply posted");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const openMedia = (index: number) => setLightbox(index);
-
   return (
-    <article className="mp-post" data-post-id={post.id}>
+    <article
+      className="mp-post"
+      data-post-id={post.id}
+      data-open-post="true"
+      onClick={(event) => {
+        if (isInteractive(event.target)) return;
+        if (window.getSelection()?.toString()) return;
+        openPost();
+      }}
+    >
       <div className="mp-post-head">
-        <MobileProfileAvatar
-          src={author.avatarUrl}
+        <ProfilePreviewTrigger
+          profileId={author.id}
+          username={author.username}
           name={author.name}
-          size={42}
-          className="mp-post-avatar"
-        />
+          href={profileHref}
+          ariaLabel={`View ${author.name}'s profile`}
+          className="mp-post-avatar-link"
+        >
+          <MobileProfileAvatar
+            src={author.avatarUrl}
+            name={author.name}
+            size={42}
+            className="mp-post-avatar"
+          />
+        </ProfilePreviewTrigger>
         <div className="mp-post-main">
           <div className="mp-post-byline">
-            <span className="mp-post-name">{author.name}</span>
+            <ProfilePreviewTrigger
+              profileId={author.id}
+              username={author.username}
+              name={author.name}
+              href={profileHref}
+              className="mp-post-name sp-post-author-link"
+            >
+              {author.name}
+            </ProfilePreviewTrigger>
             <span className="mp-post-meta">
-              {handle}
-              {when ? ` · ${when}` : ""}
+              <ProfilePreviewTrigger
+                profileId={author.id}
+                username={author.username}
+                name={author.name}
+                href={profileHref}
+                className="sp-post-author-link"
+              >
+                {handle}
+              </ProfilePreviewTrigger>
+              {when ? (
+                <>
+                  {" · "}
+                  <Link
+                    href={path}
+                    className="sp-post-author-link"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {when}
+                  </Link>
+                </>
+              ) : null}
             </span>
             <span className="mp-post-more-wrap">
               <button
@@ -182,7 +185,10 @@ export function MobileProfilePost({
                 aria-label={`Post actions for ${author.name}`}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((open) => !open)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenuOpen((open) => !open);
+                }}
               >
                 <MoreHorizontal size={20} aria-hidden="true" />
               </button>
@@ -201,6 +207,15 @@ export function MobileProfilePost({
                   >
                     <Copy size={16} aria-hidden="true" />
                     Copy text
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="mp-menu-item"
+                    onClick={() => void copyLink()}
+                  >
+                    <Copy size={16} aria-hidden="true" />
+                    Copy link
                   </button>
                   <button
                     type="button"
@@ -238,6 +253,8 @@ export function MobileProfilePost({
         <div
           className="mp-post-media"
           data-count={Math.min(post.media.length, 4)}
+          data-no-post-open
+          onClick={(event) => event.stopPropagation()}
         >
           {post.media.slice(0, 4).map((url, index) => (
             <button
@@ -245,7 +262,10 @@ export function MobileProfilePost({
               type="button"
               className="mp-post-media-cell"
               aria-label={`Open image ${index + 1} of ${Math.min(post.media.length, 4)}`}
-              onClick={() => openMedia(index)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setLightbox(index);
+              }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -259,56 +279,69 @@ export function MobileProfilePost({
         </div>
       ) : null}
 
-      <div className="mp-post-actions">
+      <div
+        className="mp-post-actions"
+        data-no-post-open
+        onClick={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           className="mp-post-action"
           aria-label={`Comments on post by ${author.name}`}
-          aria-expanded={replyOpen}
-          onClick={() => setReplyOpen((open) => !open)}
+          onClick={() => router.push(`${path}?compose=1`)}
         >
           <MessageCircle size={19} strokeWidth={1.7} aria-hidden="true" />
-          <span>{replyCount}</span>
+          <span>{engagement.replyCount}</span>
         </button>
         <button
           type="button"
           className="mp-post-action"
-          aria-label={`Repost post by ${author.name}`}
-          aria-pressed={reposted}
-          data-active={reposted ? "true" : "false"}
-          onClick={toggleRepost}
+          aria-label={
+            engagement.reposted
+              ? `Remove repost of post by ${author.name}`
+              : `Repost post by ${author.name}`
+          }
+          aria-pressed={engagement.reposted}
+          data-active={engagement.reposted ? "true" : "false"}
+          onClick={() => void engagement.toggleRepost()}
         >
           <Repeat2 size={19} strokeWidth={1.7} aria-hidden="true" />
-          <span>{repostCount}</span>
+          <span>{engagement.repostCount}</span>
         </button>
         <button
           type="button"
           className="mp-post-action"
-          aria-label={`Like post by ${author.name}`}
-          aria-pressed={liked}
-          data-active={liked ? "true" : "false"}
-          onClick={toggleLike}
+          aria-label={
+            engagement.liked
+              ? `Unlike post by ${author.name}`
+              : `Like post by ${author.name}`
+          }
+          aria-pressed={engagement.liked}
+          data-active={engagement.liked ? "true" : "false"}
+          onClick={() => void engagement.toggleLike()}
         >
           <Heart
             size={19}
             strokeWidth={1.7}
-            fill={liked ? "currentColor" : "none"}
+            fill={engagement.liked ? "currentColor" : "none"}
             aria-hidden="true"
           />
-          <span>{likeCount}</span>
+          <span>{engagement.likeCount}</span>
         </button>
         <button
           type="button"
           className="mp-post-action mp-post-action--icon"
-          aria-label={saved ? "Remove from bookmarks" : "Bookmark post"}
-          aria-pressed={saved}
-          data-active={saved ? "true" : "false"}
-          onClick={toggleSave}
+          aria-label={
+            engagement.saved ? "Remove from bookmarks" : "Bookmark post"
+          }
+          aria-pressed={engagement.saved}
+          data-active={engagement.saved ? "true" : "false"}
+          onClick={() => void engagement.toggleSave()}
         >
           <Bookmark
             size={19}
             strokeWidth={1.7}
-            fill={saved ? "currentColor" : "none"}
+            fill={engagement.saved ? "currentColor" : "none"}
             aria-hidden="true"
           />
         </button>
@@ -321,56 +354,6 @@ export function MobileProfilePost({
           <Send size={19} strokeWidth={1.7} aria-hidden="true" />
         </button>
       </div>
-
-      {replyOpen ? (
-        <div className="mp-post-replies">
-          {replies.map((reply) => (
-            <div key={reply.id} className="mp-post-reply">
-              <MobileProfileAvatar
-                src={reply.author.avatarUrl}
-                name={reply.author.name}
-                size={30}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="mp-post-reply-byline">
-                  <span>{reply.author.name}</span>
-                  {reply.author.username ? (
-                    <span className="mp-post-reply-handle">
-                      @{reply.author.username}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mp-post-reply-text">
-                  <LinkifiedText text={reply.body} />
-                </p>
-              </div>
-            </div>
-          ))}
-          <div className="mp-post-reply-form">
-            <input
-              value={replyText}
-              onChange={(event) => setReplyText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void submitReply();
-                }
-              }}
-              placeholder="Write a reply"
-              aria-label="Write a reply"
-              className="mp-post-reply-input"
-            />
-            <button
-              type="button"
-              disabled={submitting || !replyText.trim()}
-              onClick={() => void submitReply()}
-              className="mp-post-reply-submit"
-            >
-              {submitting ? "Posting…" : "Reply"}
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {lightbox !== null && post.media.length > 0 ? (
         <MediaLightbox

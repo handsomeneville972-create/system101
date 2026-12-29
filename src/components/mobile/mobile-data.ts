@@ -33,6 +33,14 @@ export type FeedPost = {
   quote?: QuoteRef;
   mine?: boolean;
   stamp?: string;
+  real?: boolean;
+  profileId?: string;
+  avatarUrl?: string | null;
+  likedByMe?: boolean;
+  savedByMe?: boolean;
+  repostedByMe?: boolean;
+  repostCount?: number;
+  replyCount?: number;
 };
 
 export type CommentItem = {

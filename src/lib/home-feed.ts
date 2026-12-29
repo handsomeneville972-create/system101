@@ -7,6 +7,7 @@ export const HOME_FEED_PAGE_SIZE = 12;
 export const HOME_POST_MAX_LENGTH = 1200;
 export const HOME_REPLY_MAX_LENGTH = 500;
 export const HOME_REPLY_PREVIEW = 3;
+export const POST_REPLY_PAGE_SIZE = 8;
 
 export type HomeFeedPerson = {
   id: string;
@@ -17,9 +18,14 @@ export type HomeFeedPerson = {
 
 export type HomePostReply = {
   id: string;
+  postId?: string;
+  parentReplyId?: string | null;
   body: string;
   createdAt: string;
   author: HomeFeedPerson;
+  likeCount?: number;
+  likedByMe?: boolean;
+  childCount?: number;
 };
 
 export type HomePost = {
@@ -32,6 +38,8 @@ export type HomePost = {
   likeCount: number;
   likedByMe: boolean;
   savedByMe: boolean;
+  repostedByMe: boolean;
+  repostCount: number;
   replyCount: number;
   replies: HomePostReply[];
   isMine: boolean;
@@ -51,6 +59,8 @@ export type ProfilePost = {
   likeCount?: number;
   likedByMe?: boolean;
   savedByMe?: boolean;
+  repostedByMe?: boolean;
+  repostCount?: number;
   replyCount?: number;
   replies?: HomePostReply[];
 };
@@ -90,3 +100,34 @@ export function relativeTime(iso: string, now: number): string {
     day: "numeric",
   });
 }
+
+export type PostConversationReply = {
+  id: string;
+  postId: string;
+  parentReplyId: string | null;
+  body: string;
+  createdAt: string;
+  author: HomeFeedPerson;
+  likeCount: number;
+  likedByMe: boolean;
+  childCount: number;
+};
+
+export type PostConversationData = {
+  rootPost: HomePost;
+  /** Replies above the focal reply: root-child -> ... -> direct parent. */
+  ancestorReplies: PostConversationReply[];
+  /** Focal reply when the conversation is opened at a reply. */
+  focalReply: PostConversationReply | null;
+  /** Direct replies to the focal post / focal reply. */
+  replies: PostConversationReply[];
+  repliesNextOffset: number | null;
+  totalReplyCount: number;
+  /** Total replies on the focal node (post or reply). */
+  focalReplyCount: number;
+};
+
+export type ReplyPage = {
+  items: PostConversationReply[];
+  nextOffset: number | null;
+};

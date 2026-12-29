@@ -1,16 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   deleteHomePost,
   loadMoreHomePosts,
-  replyToHomePost,
-  toggleHomePostLike,
-  toggleHomePostSave,
 } from "@/lib/actions/home-posts";
 import type { HomePost } from "@/lib/home-feed";
-import { PostCard } from "./PostCard";
+import {
+  applyPostEngagement,
+  clearPostEngagement,
+  getPostEngagement,
+  POST_ENGAGEMENT_EVENT,
+} from "@/lib/post-engagement-cache";
+import {
+  readHomeFeedState,
+  saveHomeFeedState,
+} from "@/lib/feed-state";
+import { postPath } from "@/lib/urls";
+import { SocialPostCard } from "@/components/social/SocialPostCard";
 
 export type HomeViewer = {
   id: string;
@@ -27,18 +35,57 @@ export type HomePageProps = {
   onNavigate: (section: "profile" | "suggy") => void;
 };
 
+type EngagementDetail = {
+  postId?: string;
+  liked?: boolean;
+  likeCount?: number;
+  saved?: boolean;
+  reposted?: boolean;
+  repostCount?: number;
+  replyCount?: number;
+};
+
+function mergeEngagement(post: HomePost, detail: EngagementDetail): HomePost {
+  if (detail.postId !== post.id) return post;
+  return {
+    ...post,
+    ...(detail.liked !== undefined ? { likedByMe: detail.liked } : {}),
+    ...(detail.likeCount !== undefined ? { likeCount: detail.likeCount } : {}),
+    ...(detail.saved !== undefined ? { savedByMe: detail.saved } : {}),
+    ...(detail.reposted !== undefined ? { repostedByMe: detail.reposted } : {}),
+    ...(detail.repostCount !== undefined ? { repostCount: detail.repostCount } : {}),
+    ...(detail.replyCount !== undefined ? { replyCount: detail.replyCount } : {}),
+  };
+}
+
 export function HomePage({
   viewer,
   initialFeed,
   initialCursor,
-  onNavigate,
 }: HomePageProps) {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
-  const [posts, setPosts] = useState<HomePost[]>(initialFeed);
+  const [posts, setPosts] = useState<HomePost[]>(() =>
+    initialFeed.map(applyPostEngagement),
+  );
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [loadingMore, setLoadingMore] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
+  const postsRef = useRef(posts);
+  const cursorRef = useRef(cursor);
+  const restoredRef = useRef(false);
+  const readyRef = useRef(false);
+  const saveTimer = useRef<number | null>(null);
+  const scrollRestoreTimer = useRef<number | null>(null);
+  const restoreStartTimer = useRef<number | null>(null);
+  const restoreReadyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+  useEffect(() => {
+    cursorRef.current = cursor;
+  }, [cursor]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -52,87 +99,153 @@ export function HomePage({
     };
   }, []);
 
+  const persistFeedState = useCallback(() => {
+    if (!readyRef.current) return;
+    let anchorId: string | null = null;
+    let anchorOffset: number | null = null;
+    const nodes = document.querySelectorAll<HTMLElement>("article[data-post-id]");
+    for (const node of nodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width > 0 && rect.bottom > 84) {
+        anchorId = node.getAttribute("data-post-id");
+        anchorOffset = rect.top;
+        break;
+      }
+    }
+    saveHomeFeedState(viewer.id, {
+      posts: postsRef.current,
+      cursor: cursorRef.current,
+      scrollY: window.scrollY,
+      anchorId,
+      anchorOffset,
+    });
+  }, [viewer.id]);
+
+  const restoreScroll = useCallback(
+    (saved: NonNullable<ReturnType<typeof readHomeFeedState>>) => {
+      const apply = () => {
+        const anchor =
+          saved.anchorId &&
+          Array.from(
+            document.querySelectorAll<HTMLElement>(
+              `article[data-post-id="${CSS.escape(saved.anchorId)}"]`,
+            ),
+          ).find((node) => node.getBoundingClientRect().width > 0);
+        if (anchor && saved.anchorOffset !== null) {
+          const delta = anchor.getBoundingClientRect().top - saved.anchorOffset;
+          window.scrollTo(0, Math.max(0, window.scrollY + delta));
+        } else {
+          window.scrollTo(0, Math.max(0, saved.scrollY));
+        }
+      };
+      apply();
+      window.requestAnimationFrame(() => {
+        apply();
+        window.requestAnimationFrame(apply);
+      });
+      if (scrollRestoreTimer.current !== null) {
+        window.clearTimeout(scrollRestoreTimer.current);
+      }
+      scrollRestoreTimer.current = window.setTimeout(apply, 180);
+    },
+    [],
+  );
+
+  // Restore the timeline (posts, pagination, scroll anchor) when returning
+  // from a conversation or profile. The server feed stays untouched until
+  // the member explicitly refreshes or navigates to a new page.
   useEffect(() => {
-    setPosts(initialFeed);
-    setCursor(initialCursor);
+    // Runs on mount and whenever Next reactivates this cached route on
+    // back/forward, so the latest session timeline is always restored.
+    const saved = readHomeFeedState(viewer.id);
+    if (saved && saved.posts.length > 0) {
+      restoredRef.current = true;
+      const restoredPosts = saved.posts.map((post) => {
+        const patch = getPostEngagement(post.id);
+        return patch ? applyPostEngagement(post) : post;
+      });
+      if (restoreStartTimer.current !== null) {
+        window.clearTimeout(restoreStartTimer.current);
+      }
+      if (restoreReadyTimer.current !== null) {
+        window.clearTimeout(restoreReadyTimer.current);
+      }
+      restoreStartTimer.current = window.setTimeout(() => {
+        restoreStartTimer.current = null;
+        setPosts(restoredPosts);
+        setCursor(saved.cursor);
+        restoreReadyTimer.current = window.setTimeout(() => {
+          restoreReadyTimer.current = null;
+          restoreScroll(saved);
+          readyRef.current = true;
+        }, 40);
+      }, 0);
+    } else if (!readyRef.current) {
+      readyRef.current = true;
+    }
+    return () => {
+      if (scrollRestoreTimer.current !== null) {
+        window.clearTimeout(scrollRestoreTimer.current);
+        scrollRestoreTimer.current = null;
+      }
+      if (restoreStartTimer.current !== null) {
+        window.clearTimeout(restoreStartTimer.current);
+        restoreStartTimer.current = null;
+      }
+      if (restoreReadyTimer.current !== null) {
+        window.clearTimeout(restoreReadyTimer.current);
+        restoreReadyTimer.current = null;
+      }
+    };
+  }, [restoreScroll, viewer.id]);
+
+  useEffect(() => {
+    if (restoredRef.current) {
+      restoredRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPosts(initialFeed.map(applyPostEngagement));
+      setCursor(initialCursor);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialFeed, initialCursor]);
 
-  const handleLike = useCallback(
-    async (post: HomePost, liked: boolean) => {
-      const result = await toggleHomePostLike(post.id, liked);
-      if (!result.ok) {
-        showToast(result.error ?? "Could not update that like.");
-        router.refresh();
-        return;
-      }
-      setPosts((previous) =>
-        previous.map((item) =>
-          item.id === post.id
-            ? {
-                ...item,
-                likedByMe: liked,
-                likeCount: Math.max(0, item.likeCount + (liked ? 1 : -1)),
-              }
-            : item,
-        ),
-      );
-    },
-    [router, showToast],
-  );
+  useEffect(() => {
+    if (!readyRef.current) return;
+    persistFeedState();
+  }, [persistFeedState, posts, cursor]);
 
-  const handleReply = useCallback(
-    async (post: HomePost, body: string) => {
-      const result = await replyToHomePost(post.id, body);
-      if (!result.ok) {
-        showToast(result.error ?? "Could not post that reply.");
-        return false;
-      }
-      setPosts((previous) =>
-        previous.map((item) =>
-          item.id === post.id
-            ? {
-                ...item,
-                replyCount: item.replyCount + 1,
-                replies: [
-                  ...item.replies,
-                  {
-                    id: result.reply.id,
-                    body: result.reply.body,
-                    createdAt: result.reply.createdAt,
-                    author: {
-                      id: result.reply.author.id,
-                      name: result.reply.author.name || viewer.name,
-                      username: result.reply.author.username,
-                      avatarUrl: result.reply.author.avatarUrl ?? viewer.avatarUrl,
-                    },
-                  },
-                ].slice(-3),
-              }
-            : item,
-        ),
-      );
-      showToast("Reply posted");
-      return true;
-    },
-    [showToast, viewer.avatarUrl, viewer.name],
-  );
+  useEffect(() => {
+    const onScroll = () => {
+      if (!readyRef.current) return;
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(() => {
+        saveTimer.current = null;
+        persistFeedState();
+      }, 140);
+    };
+    const onPageHide = () => persistFeedState();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onPageHide);
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    };
+  }, [persistFeedState]);
 
-  const handleSave = useCallback(
-    async (post: HomePost, saved: boolean) => {
-      const result = await toggleHomePostSave(post.id, saved);
-      if (!result.ok) {
-        showToast(result.error ?? "Could not update that bookmark.");
-        return;
-      }
+  useEffect(() => {
+    const onEngagement = (event: Event) => {
+      const detail = (event as CustomEvent<EngagementDetail>).detail;
+      if (!detail?.postId) return;
       setPosts((previous) =>
-        previous.map((item) =>
-          item.id === post.id ? { ...item, savedByMe: saved } : item,
-        ),
+        previous.map((item) => mergeEngagement(item, detail)),
       );
-      showToast(saved ? "Saved to bookmarks" : "Removed from bookmarks");
-    },
-    [showToast],
-  );
+    };
+    window.addEventListener(POST_ENGAGEMENT_EVENT, onEngagement);
+    return () => window.removeEventListener(POST_ENGAGEMENT_EVENT, onEngagement);
+  }, []);
 
   const handleDelete = useCallback(
     async (post: HomePost) => {
@@ -141,10 +254,19 @@ export function HomePage({
         showToast(result.error ?? "Could not delete that post.");
         return;
       }
+      clearPostEngagement(post.id);
       setPosts((previous) => previous.filter((item) => item.id !== post.id));
       showToast("Post deleted");
     },
     [showToast],
+  );
+
+  const handleOpenPost = useCallback(
+    (post: HomePost) => {
+      persistFeedState();
+      router.push(postPath(post.id));
+    },
+    [persistFeedState, router],
   );
 
   const handleLoadMore = async () => {
@@ -152,7 +274,16 @@ export function HomePage({
     setLoadingMore(true);
     try {
       const page = await loadMoreHomePosts(cursor);
-      setPosts((previous) => [...previous, ...page.items]);
+      setPosts((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        const next = page.items
+          .filter((item) => !seen.has(item.id))
+          .map((item) => {
+            const cached = getPostEngagement(item.id);
+            return cached ? applyPostEngagement(item) : item;
+          });
+        return [...previous, ...next];
+      });
       setCursor(page.nextCursor);
     } catch {
       showToast("Could not load older posts.");
@@ -161,20 +292,22 @@ export function HomePage({
     }
   };
 
-  const openProfile = (person: { name: string; handle?: string; avatar?: string | null }) => {
-    if (
-      (person.handle && person.handle.toLowerCase() === viewer.handle.toLowerCase()) ||
-      person.name === viewer.name
-    ) {
-      onNavigate("profile");
-      return;
-    }
-    const handle = person.handle?.replace(/^@+/, "");
-    if (handle) router.push(`/@${handle}`);
-    else showToast("Profile unavailable");
-  };
+  const refresh = useCallback(() => router.refresh(), [router]);
 
-  const refresh = () => router.refresh();
+  const postList = useMemo(
+    () =>
+      posts.map((post) => (
+        <SocialPostCard
+          key={post.id}
+          post={post}
+          showToast={showToast}
+          onDelete={handleDelete}
+          onOpen={handleOpenPost}
+          onRefresh={refresh}
+        />
+      )),
+    [handleDelete, handleOpenPost, posts, refresh, showToast],
+  );
 
   return (
     <div className="min-h-screen w-full">
@@ -191,19 +324,7 @@ export function HomePage({
             </p>
           </section>
         ) : (
-          posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onOpenProfile={openProfile}
-              showToast={showToast}
-              onLike={handleLike}
-              onReply={handleReply}
-              onSave={handleSave}
-              onDelete={handleDelete}
-              onRefresh={refresh}
-            />
-          ))
+          postList
         )}
 
         {cursor ? (

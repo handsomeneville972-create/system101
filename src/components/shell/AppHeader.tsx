@@ -25,6 +25,8 @@ export function AppHeader() {
   if (isGroupChatPath(pathname)) return null;
   // Profiles draw their own banner top bar (own and visitor).
   if (isProfileRoutePath(pathname)) return null;
+  // Conversations render their own sticky back header.
+  if (pathname.startsWith("/posts/")) return null;
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b hairline bg-[var(--bg,#050505)]/85 px-2.5 backdrop-blur-xl md:hidden">

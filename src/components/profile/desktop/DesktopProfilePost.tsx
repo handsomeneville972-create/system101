@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   Copy,
@@ -14,26 +16,32 @@ import {
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
-import {
-  deleteHomePost,
-  replyToHomePost,
-  toggleHomePostLike,
-  toggleHomePostSave,
-} from "@/lib/actions/home-posts";
+import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { usePostEngagement } from "@/components/social/usePostEngagement";
+import { deleteHomePost } from "@/lib/actions/home-posts";
 import { relativeTime, type ProfilePost } from "@/lib/home-feed";
-import { profilePath } from "@/lib/urls";
 import {
-  DPAvatar,
-  copyThreadText,
-  shareThreadLink,
-} from "./DesktopProfileShared";
+  copySocialLink,
+  copySocialText,
+  shareSocialLink,
+} from "@/lib/social-share";
+import { postPath, profilePath } from "@/lib/urls";
+import { DPAvatar } from "./DesktopProfileShared";
+
+function isInteractive(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      'a, button, [role="button"], [data-profile-trigger], [data-no-post-open]',
+    ),
+  );
+}
 
 export function DesktopProfilePost({
   post,
   author,
   isOwn,
   showToast,
-  onDeleted,
 }: {
   post: ProfilePost;
   author: {
@@ -46,22 +54,22 @@ export function DesktopProfilePost({
   showToast: (message: string) => void;
   onDeleted?: (postId: string) => void;
 }) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [liked, setLiked] = useState(Boolean(post.likedByMe));
-  const [likeCount, setLikeCount] = useState(post.likeCount ?? 0);
-  const [saved, setSaved] = useState(Boolean(post.savedByMe));
-  const [reposted, setReposted] = useState(false);
-  const [repostCount, setRepostCount] = useState(0);
-  const [replies, setReplies] = useState(post.replies ?? []);
-  const [replyCount, setReplyCount] = useState(
-    post.replyCount ?? post.replies?.length ?? 0,
-  );
-  const [replyOpen, setReplyOpen] = useState(false);
-  const [replyText, setReplyText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [deleted, setDeleted] = useState(false);
+
+  const engagement = usePostEngagement({
+    id: post.id,
+    likedByMe: Boolean(post.likedByMe),
+    likeCount: post.likeCount ?? 0,
+    savedByMe: Boolean(post.savedByMe),
+    repostedByMe: Boolean(post.repostedByMe),
+    repostCount: post.repostCount ?? 0,
+    replyCount: post.replyCount ?? 0,
+    showToast,
+  });
 
   useEffect(() => {
     const timer = window.setTimeout(() => setNow(Date.now()), 0);
@@ -72,43 +80,17 @@ export function DesktopProfilePost({
 
   const handle = `@${author.username}`;
   const when = now !== null ? relativeTime(post.createdAt, now) : "";
+  const profileHref = profilePath(author.username) ?? "/profile";
+  const path = postPath(post.id);
 
-  const toggleLike = () => {
-    const next = !liked;
-    const previousCount = likeCount;
-    setLiked(next);
-    setLikeCount((value) => Math.max(0, value + (next ? 1 : -1)));
-    void toggleHomePostLike(post.id, next).then((result) => {
-      if (!result.ok) {
-        setLiked(!next);
-        setLikeCount(previousCount);
-        showToast(result.error ?? "Could not update that like.");
-      }
-    });
-  };
-
-  const toggleSave = () => {
-    const next = !saved;
-    setSaved(next);
-    void toggleHomePostSave(post.id, next).then((result) => {
-      if (!result.ok) {
-        setSaved(!next);
-        showToast(result.error ?? "Could not update that bookmark.");
-      }
-    });
-  };
-
-  const toggleRepost = () => {
-    const next = !reposted;
-    setReposted(next);
-    setRepostCount((value) => Math.max(0, value + (next ? 1 : -1)));
-  };
+  const openPost = () => router.push(path);
 
   const share = async () => {
     setMenuOpen(false);
-    const result = await shareThreadLink(
-      profilePath(author.username) ?? "/profile",
-      post.body.slice(0, 80) || author.name,
+    const result = await shareSocialLink(
+      path,
+      author.name,
+      post.body.slice(0, 100) || author.name,
     );
     if (result === "copied") showToast("Link copied");
     else if (result === "error") showToast("Share is unavailable here");
@@ -116,8 +98,14 @@ export function DesktopProfilePost({
 
   const copyText = async () => {
     setMenuOpen(false);
-    const ok = await copyThreadText(post.body);
+    const ok = await copySocialText(post.body);
     showToast(ok ? "Post text copied" : "Copy is unavailable here");
+  };
+
+  const copyLink = async () => {
+    setMenuOpen(false);
+    const ok = await copySocialLink(path);
+    showToast(ok ? "Link copied" : "Copy is unavailable here");
   };
 
   const remove = async () => {
@@ -128,49 +116,72 @@ export function DesktopProfilePost({
       return;
     }
     setDeleted(true);
-    onDeleted?.(post.id);
     showToast("Post deleted");
   };
 
-  const submitReply = async () => {
-    const body = replyText.trim();
-    if (!body || submitting) return;
-    setSubmitting(true);
-    try {
-      const result = await replyToHomePost(post.id, body);
-      if (!result.ok) {
-        showToast(result.error ?? "Could not post that reply.");
-        return;
-      }
-      if ("reply" in result && result.reply) {
-        setReplies((current) => [...current, result.reply]);
-      }
-      setReplyCount((value) => value + 1);
-      setReplyText("");
-      showToast("Reply posted");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
-    <article className="dp-post" data-post-id={post.id}>
+    <article
+      className="dp-post"
+      data-post-id={post.id}
+      data-open-post="true"
+      onClick={(event) => {
+        if (isInteractive(event.target)) return;
+        if (window.getSelection()?.toString()) return;
+        openPost();
+      }}
+    >
       <div className="dp-post-rail">
-        <DPAvatar
-          src={author.avatarUrl}
+        <ProfilePreviewTrigger
+          profileId={author.id}
+          username={author.username}
           name={author.name}
-          size={56}
-          className="dp-post-avatar"
-        />
+          href={profileHref}
+          ariaLabel={`View ${author.name}'s profile`}
+          className="inline-flex rounded-[18px]"
+        >
+          <DPAvatar
+            src={author.avatarUrl}
+            name={author.name}
+            size={56}
+            className="dp-post-avatar"
+          />
+        </ProfilePreviewTrigger>
         <span className="dp-post-anchor" aria-hidden="true" />
       </div>
 
       <div className="dp-post-main">
         <div className="dp-post-byline">
-          <span className="dp-post-name">{author.name}</span>
+          <ProfilePreviewTrigger
+            profileId={author.id}
+            username={author.username}
+            name={author.name}
+            href={profileHref}
+            className="dp-post-name sp-post-author-link"
+          >
+            {author.name}
+          </ProfilePreviewTrigger>
           <span className="dp-post-meta">
-            {handle}
-            {when ? ` · ${when}` : ""}
+            <ProfilePreviewTrigger
+              profileId={author.id}
+              username={author.username}
+              name={author.name}
+              href={profileHref}
+              className="sp-post-author-link"
+            >
+              {handle}
+            </ProfilePreviewTrigger>
+            {when ? (
+              <>
+                {" · "}
+                <Link
+                  href={path}
+                  className="sp-post-author-link"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {when}
+                </Link>
+              </>
+            ) : null}
           </span>
           <span className="dp-post-more-wrap">
             <button
@@ -179,7 +190,10 @@ export function DesktopProfilePost({
               aria-label={`Post actions for ${author.name}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setMenuOpen((open) => !open);
+              }}
             >
               <MoreHorizontal size={21} aria-hidden="true" />
             </button>
@@ -198,6 +212,15 @@ export function DesktopProfilePost({
                 >
                   <Copy size={16} aria-hidden="true" />
                   Copy text
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dp-menu-item"
+                  onClick={() => void copyLink()}
+                >
+                  <Copy size={16} aria-hidden="true" />
+                  Copy link
                 </button>
                 <button
                   type="button"
@@ -234,6 +257,8 @@ export function DesktopProfilePost({
           <div
             className="dp-post-media"
             data-count={Math.min(post.media.length, 4)}
+            data-no-post-open
+            onClick={(event) => event.stopPropagation()}
           >
             {post.media.slice(0, 4).map((url, index) => (
               <button
@@ -241,7 +266,10 @@ export function DesktopProfilePost({
                 type="button"
                 className="dp-post-media-cell"
                 aria-label={`Open image ${index + 1} of ${Math.min(post.media.length, 4)}`}
-                onClick={() => setLightbox(index)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setLightbox(index);
+                }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -255,56 +283,69 @@ export function DesktopProfilePost({
           </div>
         ) : null}
 
-        <div className="dp-post-actions">
+        <div
+          className="dp-post-actions"
+          data-no-post-open
+          onClick={(event) => event.stopPropagation()}
+        >
           <button
             type="button"
             className="dp-post-action"
             aria-label={`Comments on post by ${author.name}`}
-            aria-expanded={replyOpen}
-            onClick={() => setReplyOpen((open) => !open)}
+            onClick={() => router.push(`${path}?compose=1`)}
           >
             <MessageCircle size={20} strokeWidth={1.65} aria-hidden="true" />
-            <span>{replyCount}</span>
+            <span>{engagement.replyCount}</span>
           </button>
           <button
             type="button"
             className="dp-post-action"
-            aria-label={`Repost post by ${author.name}`}
-            aria-pressed={reposted}
-            data-active={reposted ? "true" : "false"}
-            onClick={toggleRepost}
+            aria-label={
+              engagement.reposted
+                ? `Remove repost of post by ${author.name}`
+                : `Repost post by ${author.name}`
+            }
+            aria-pressed={engagement.reposted}
+            data-active={engagement.reposted ? "true" : "false"}
+            onClick={() => void engagement.toggleRepost()}
           >
             <Repeat2 size={20} strokeWidth={1.65} aria-hidden="true" />
-            <span>{repostCount}</span>
+            <span>{engagement.repostCount}</span>
           </button>
           <button
             type="button"
             className="dp-post-action"
-            aria-label={`Like post by ${author.name}`}
-            aria-pressed={liked}
-            data-active={liked ? "true" : "false"}
-            onClick={toggleLike}
+            aria-label={
+              engagement.liked
+                ? `Unlike post by ${author.name}`
+                : `Like post by ${author.name}`
+            }
+            aria-pressed={engagement.liked}
+            data-active={engagement.liked ? "true" : "false"}
+            onClick={() => void engagement.toggleLike()}
           >
             <Heart
               size={20}
               strokeWidth={1.65}
-              fill={liked ? "currentColor" : "none"}
+              fill={engagement.liked ? "currentColor" : "none"}
               aria-hidden="true"
             />
-            <span>{likeCount}</span>
+            <span>{engagement.likeCount}</span>
           </button>
           <button
             type="button"
             className="dp-post-action"
-            aria-label={saved ? "Remove from bookmarks" : "Bookmark post"}
-            aria-pressed={saved}
-            data-active={saved ? "true" : "false"}
-            onClick={toggleSave}
+            aria-label={
+              engagement.saved ? "Remove from bookmarks" : "Bookmark post"
+            }
+            aria-pressed={engagement.saved}
+            data-active={engagement.saved ? "true" : "false"}
+            onClick={() => void engagement.toggleSave()}
           >
             <Bookmark
               size={20}
               strokeWidth={1.65}
-              fill={saved ? "currentColor" : "none"}
+              fill={engagement.saved ? "currentColor" : "none"}
               aria-hidden="true"
             />
           </button>
@@ -317,56 +358,6 @@ export function DesktopProfilePost({
             <Send size={20} strokeWidth={1.65} aria-hidden="true" />
           </button>
         </div>
-
-        {replyOpen ? (
-          <div className="dp-post-replies">
-            {replies.map((reply) => (
-              <div key={reply.id} className="dp-post-reply">
-                <DPAvatar
-                  src={reply.author.avatarUrl}
-                  name={reply.author.name}
-                  size={30}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="dp-post-reply-byline">
-                    <span>{reply.author.name}</span>
-                    {reply.author.username ? (
-                      <span className="dp-post-reply-handle">
-                        @{reply.author.username}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="dp-post-reply-text">
-                    <LinkifiedText text={reply.body} />
-                  </p>
-                </div>
-              </div>
-            ))}
-            <div className="dp-post-reply-form">
-              <input
-                value={replyText}
-                onChange={(event) => setReplyText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void submitReply();
-                  }
-                }}
-                placeholder="Write a reply"
-                aria-label="Write a reply"
-                className="dp-post-reply-input"
-              />
-              <button
-                type="button"
-                disabled={submitting || !replyText.trim()}
-                onClick={() => void submitReply()}
-                className="dp-post-reply-submit"
-              >
-                {submitting ? "Posting…" : "Reply"}
-              </button>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       {lightbox !== null && post.media.length > 0 ? (

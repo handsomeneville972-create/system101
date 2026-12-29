@@ -34,10 +34,22 @@ import {
 import { toggleNetwork } from "@/lib/actions/connections";
 import { createHomePost } from "@/lib/actions/home-posts";
 import type { HomePost } from "@/lib/home-feed";
+import { relativeTime } from "@/lib/home-feed";
+import {
+  toggleHomePostLike,
+  toggleHomePostRepost,
+  toggleHomePostSave,
+} from "@/lib/actions/home-posts";
+import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import {
+  getPostEngagement,
+  updatePostEngagement,
+} from "@/lib/post-engagement-cache";
+import { saveMobileHomeScroll, readMobileHomeScroll } from "@/lib/feed-state";
+import { postPath, profilePath } from "@/lib/urls";
 import { MobileDock } from "./MobileDock";
 import {
   commentPool,
-  TEST_POSTS,
   compactNumber,
   type CommentItem,
   type FeedPost,
@@ -78,6 +90,7 @@ export type MobileHomeSignal = {
 };
 
 export type MobileHomeProps = {
+  initialFeed: HomePost[];
   viewer: MobileHomeViewer;
   accounts: AccountMenuAccount[];
   connections: MobileSharePerson[];
@@ -143,16 +156,26 @@ function homePostToFeedPost(
   quote?: QuoteRef,
 ): FeedPost {
   const authorName = post.author.name || viewer.name;
+  const isMine = post.author.id === viewer.id;
   const handle = post.author.username
     ? `@${post.author.username}`
-    : viewer.handle || `@${(viewer.email ?? "member").split("@")[0]}`;
+    : isMine
+      ? viewer.handle || `@${(viewer.email ?? "member").split("@")[0]}`
+      : "@member";
   const firstMedia = post.media[0];
+  const cached = typeof window !== "undefined" ? getPostEngagement(post.id) : null;
+  const likedByMe = cached?.liked ?? post.likedByMe;
+  const totalLikes = cached?.likeCount ?? post.likeCount;
+  const savedByMe = cached?.saved ?? post.savedByMe;
+  const repostedByMe = cached?.reposted ?? post.repostedByMe;
+  const repostCount = cached?.repostCount ?? post.repostCount;
+  const replyCount = cached?.replyCount ?? post.replyCount;
   return {
     id: post.id,
     seed: 0,
     name: authorName,
     handle,
-    time: "now",
+    time: relativeTime(post.createdAt, Date.now()),
     hue: hueForName(post.author.username ?? authorName),
     initials: initialsOfName(authorName),
     verified: false,
@@ -164,16 +187,25 @@ function homePostToFeedPost(
           kind: "image",
         }
       : undefined,
-    likes: post.likeCount,
-    comments: 0,
+    likes: Math.max(0, totalLikes - (likedByMe ? 1 : 0)),
+    comments: replyCount,
     quote,
-    mine: true,
-    stamp: "Just now",
+    mine: isMine,
+    stamp: "",
+    real: true,
+    profileId: post.author.id,
+    avatarUrl: post.author.avatarUrl ?? (isMine ? viewer.avatarUrl : null),
+    likedByMe,
+    savedByMe,
+    repostedByMe,
+    repostCount,
+    replyCount,
   };
 }
 
 export function MobileHome(props: MobileHomeProps) {
   const {
+    initialFeed,
     viewer,
     accounts,
     connections,
@@ -213,9 +245,20 @@ export function MobileHome(props: MobileHomeProps) {
     useState<MobileSharePerson[]>(suggestions);
   const [networkBusyId, setNetworkBusyId] = useState<string | null>(null);
 
-  const [liked, setLiked] = useState<Set<string>>(() => new Set());
-  const [reposted, setReposted] = useState<Set<string>>(() => new Set());
-  const [saved, setSaved] = useState<Set<string>>(() => new Set());
+  const [liked, setLiked] = useState<Set<string>>(
+    () => new Set(initialFeed.filter((post) => post.likedByMe).map((post) => post.id)),
+  );
+  const [reposted, setReposted] = useState<Set<string>>(
+    () => new Set(initialFeed.filter((post) => post.repostedByMe).map((post) => post.id)),
+  );
+  const [saved, setSaved] = useState<Set<string>>(
+    () => new Set(initialFeed.filter((post) => post.savedByMe).map((post) => post.id)),
+  );
+  const [repostCounts, setRepostCounts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(initialFeed.map((post) => [post.id, post.repostCount])),
+  );
+  const actionBusyRef = useRef<Set<string>>(new Set());
+  const mobileScrollRestoredRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState("");
@@ -223,7 +266,9 @@ export function MobileHome(props: MobileHomeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [userComments, setUserComments] = useState<Record<string, CommentItem[]>>({});
-  const [userPosts, setUserPosts] = useState<FeedPost[]>([]);
+  const [userPosts, setUserPosts] = useState<FeedPost[]>(() =>
+    initialFeed.map((post) => homePostToFeedPost(post, viewer)),
+  );
   const [commentDraft, setCommentDraft] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [visibleComments, setVisibleComments] = useState(15);
@@ -256,7 +301,12 @@ export function MobileHome(props: MobileHomeProps) {
   const [mutedHandles, setMutedHandles] = useState<Set<string>>(() => new Set());
   const [blockedHandles, setBlockedHandles] = useState<Set<string>>(() => new Set());
   const [networkingHandles, setNetworkingHandles] = useState<Set<string>>(
-    () => new Set(),
+    () =>
+      new Set(
+        connections
+          .map((person) => (person.username ? `@${person.username}` : ""))
+          .filter(Boolean),
+      ),
   );
   const [menuPostId, setMenuPostId] = useState<string | null>(null);
   const [sharePostId, setSharePostId] = useState<string | null>(null);
@@ -316,6 +366,19 @@ export function MobileHome(props: MobileHomeProps) {
       window.clearTimeout(highlightTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (loading || mobileScrollRestoredRef.current) return;
+    mobileScrollRestoredRef.current = true;
+    const saved = readMobileHomeScroll(viewer.id);
+    if (saved === null) return;
+    requestAnimationFrame(() => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = saved;
+        lastTop.current = saved;
+      }
+    });
+  }, [loading, viewer.id]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -410,7 +473,7 @@ export function MobileHome(props: MobileHomeProps) {
     }
   }, [expandAll]);
 
-  const allPosts = [...userPosts, ...TEST_POSTS];
+  const allPosts = userPosts;
   const isVisible = (post: FeedPost) =>
     !hiddenIds.has(post.id) &&
     !mutedHandles.has(post.handle) &&
@@ -473,17 +536,20 @@ export function MobileHome(props: MobileHomeProps) {
     ? allPosts.find((post) => post.id === mediaViewerId) ?? null
     : null;
 
-  const commentCountFor = (post: FeedPost) =>
-    commentPool(post).length + (userComments[post.id]?.length ?? 0);
+  const commentCountFor = (post: FeedPost) => {
+    if (post.real) {
+      const cached = getPostEngagement(post.id);
+      return cached?.replyCount ?? post.replyCount ?? 0;
+    }
+    return commentPool(post).length + (userComments[post.id]?.length ?? 0);
+  };
   const previewComments = previewPost
     ? [...(userComments[previewPost.id] ?? []), ...commentPool(previewPost)]
     : [];
   const shownComments = previewComments.slice(0, visibleComments);
 
   const hq = headerQuery.trim().toLowerCase();
-  const suggestedPosts = [TEST_POSTS[0], TEST_POSTS[1], TEST_POSTS[4], TEST_POSTS[8], TEST_POSTS[11]]
-    .filter((post): post is FeedPost => Boolean(post))
-    .filter(isVisible);
+  const suggestedPosts = allPosts.filter(isVisible).slice(0, 5);
   const searchResults: SearchResult[] = hq
     ? [
         ...allPosts
@@ -514,6 +580,12 @@ export function MobileHome(props: MobileHomeProps) {
       return;
     }
     setDrawer(false);
+    if (result.post.real) {
+      saveMobileHomeScroll(viewer.id, scrollRef.current?.scrollTop ?? 0);
+      closeSearch();
+      router.push(postPath(result.post.id));
+      return;
+    }
     jumpToPost(result.post.id);
   };
 
@@ -608,31 +680,155 @@ export function MobileHome(props: MobileHomeProps) {
     );
   };
 
+  const openPostDetail = (post: FeedPost) => {
+    saveMobileHomeScroll(viewer.id, scrollRef.current?.scrollTop ?? 0);
+    router.push(postPath(post.id));
+  };
+
+  const openPostReplies = (post: FeedPost) => {
+    saveMobileHomeScroll(viewer.id, scrollRef.current?.scrollTop ?? 0);
+    router.push(`${postPath(post.id)}?compose=1`);
+  };
+
   const toggleNetworkWithAuthor = (post: FeedPost) => {
-    const networking = networkingHandles.has(post.handle);
+    if (!post.profileId) {
+      showToast("Profile unavailable");
+      return;
+    }
+    if (actionBusyRef.current.has(`network:${post.profileId}`)) return;
+    actionBusyRef.current.add(`network:${post.profileId}`);
+    const wasNetworked = networkingHandles.has(post.handle);
+    const next = !wasNetworked;
+    const username = post.handle.replace(/^@/, "");
+    const person: MobileSharePerson = {
+      id: post.profileId,
+      name: post.name,
+      username: username === "member" ? "" : username,
+      avatarUrl: post.avatarUrl ?? null,
+    };
     setNetworkingHandles((previous) => toggleIn(previous, post.handle));
-    showToast(
-      networking
-        ? `Removed ${post.handle} from network`
-        : `Network with ${post.handle}`,
-    );
+    if (next) {
+      setMyConnections((previous) =>
+        previous.some((entry) => entry.id === person.id) ? previous : [...previous, person],
+      );
+      setNetworkSuggestions((previous) => previous.filter((entry) => entry.id !== person.id));
+    } else {
+      setMyConnections((previous) => previous.filter((entry) => entry.id !== person.id));
+      setNetworkSuggestions((previous) =>
+        previous.some((entry) => entry.id === person.id) ? previous : [person, ...previous],
+      );
+    }
+    void toggleNetwork(post.profileId)
+      .then((result) => {
+        if (result.error) {
+          setNetworkingHandles((previous) => toggleIn(previous, post.handle));
+          if (next) {
+            setMyConnections((previous) => previous.filter((entry) => entry.id !== person.id));
+            setNetworkSuggestions((previous) =>
+              previous.some((entry) => entry.id === person.id) ? previous : [person, ...previous],
+            );
+          } else {
+            setMyConnections((previous) =>
+              previous.some((entry) => entry.id === person.id) ? previous : [...previous, person],
+            );
+            setNetworkSuggestions((previous) => previous.filter((entry) => entry.id !== person.id));
+          }
+          showToast(result.error);
+          return;
+        }
+        showToast(
+          next ? `Networked with ${post.name}` : `Removed ${post.name} from network`,
+        );
+      })
+      .catch(() => {
+        setNetworkingHandles((previous) => toggleIn(previous, post.handle));
+        showToast("Could not update your network.");
+      })
+      .finally(() => actionBusyRef.current.delete(`network:${post.profileId}`));
   };
 
   const toggleBookmark = (post: FeedPost) => {
     const wasSaved = saved.has(post.id);
+    const next = !wasSaved;
+    if (actionBusyRef.current.has(`save:${post.id}`)) return;
+    actionBusyRef.current.add(`save:${post.id}`);
     setSaved((previous) => toggleIn(previous, post.id));
-    showToast(wasSaved ? "Removed from bookmarks" : "Saved to bookmarks");
+    updatePostEngagement(post.id, { saved: next });
+    showToast(next ? "Saved to bookmarks" : "Removed from bookmarks");
+    void toggleHomePostSave(post.id, next)
+      .then((result) => {
+        if (!result.ok) {
+          setSaved((previous) => toggleIn(previous, post.id));
+          updatePostEngagement(post.id, { saved: wasSaved });
+          showToast(result.error ?? "Could not update that bookmark.");
+        }
+      })
+      .catch(() => {
+        setSaved((previous) => toggleIn(previous, post.id));
+        updatePostEngagement(post.id, { saved: wasSaved });
+        showToast("Could not update that bookmark.");
+      })
+      .finally(() => actionBusyRef.current.delete(`save:${post.id}`));
   };
 
   const toggleRepost = (post: FeedPost) => {
     const wasReposted = reposted.has(post.id);
+    const next = !wasReposted;
+    const previousCount = repostCounts[post.id] ?? post.repostCount ?? 0;
+    const nextCount = Math.max(0, previousCount + (next ? 1 : -1));
+    if (actionBusyRef.current.has(`repost:${post.id}`)) return;
+    actionBusyRef.current.add(`repost:${post.id}`);
     setReposted((previous) => toggleIn(previous, post.id));
-    showToast(wasReposted ? "Repost removed" : "Reposted to my network");
+    setRepostCounts((previous) => ({ ...previous, [post.id]: nextCount }));
+    updatePostEngagement(post.id, { reposted: next, repostCount: nextCount });
+    showToast(next ? "Reposted" : "Repost removed");
+    void toggleHomePostRepost(post.id, next)
+      .then((result) => {
+        if (!result.ok) {
+          setReposted((previous) => toggleIn(previous, post.id));
+          setRepostCounts((previous) => ({ ...previous, [post.id]: previousCount }));
+          updatePostEngagement(post.id, { reposted: wasReposted, repostCount: previousCount });
+          showToast(result.error ?? "Could not update that repost.");
+        }
+      })
+      .catch(() => {
+        setReposted((previous) => toggleIn(previous, post.id));
+        setRepostCounts((previous) => ({ ...previous, [post.id]: previousCount }));
+        updatePostEngagement(post.id, { reposted: wasReposted, repostCount: previousCount });
+        showToast("Could not update that repost.");
+      })
+      .finally(() => actionBusyRef.current.delete(`repost:${post.id}`));
   };
 
   const toggleLike = (post: FeedPost) => {
+    const wasLiked = liked.has(post.id);
+    const next = !wasLiked;
+    if (actionBusyRef.current.has(`like:${post.id}`)) return;
+    actionBusyRef.current.add(`like:${post.id}`);
     setLiked((previous) => toggleIn(previous, post.id));
-    showToast(liked.has(post.id) ? "Like removed" : "Liked");
+    const totalLikes = post.likes + (next ? 1 : 0);
+    updatePostEngagement(post.id, { liked: next, likeCount: totalLikes });
+    showToast(wasLiked ? "Like removed" : "Liked");
+    void toggleHomePostLike(post.id, next)
+      .then((result) => {
+        if (!result.ok) {
+          setLiked((previous) => toggleIn(previous, post.id));
+          updatePostEngagement(post.id, {
+            liked: wasLiked,
+            likeCount: post.likes + (wasLiked ? 1 : 0),
+          });
+          showToast(result.error ?? "Could not update that like.");
+        }
+      })
+      .catch(() => {
+        setLiked((previous) => toggleIn(previous, post.id));
+        updatePostEngagement(post.id, {
+          liked: wasLiked,
+          likeCount: post.likes + (wasLiked ? 1 : 0),
+        });
+        showToast("Could not update that like.");
+      })
+      .finally(() => actionBusyRef.current.delete(`like:${post.id}`));
   };
 
   const submitComment = () => {
@@ -822,7 +1018,7 @@ export function MobileHome(props: MobileHomeProps) {
               <div>
                 {visibleFeed.map((post) => {
                   const repostCount =
-                    Math.round(post.likes * 0.18) + (reposted.has(post.id) ? 1 : 0);
+                    repostCounts[post.id] ?? post.repostCount ?? 0;
                   const isLiked = liked.has(post.id);
                   const isReposted = reposted.has(post.id);
                   const isSaved = saved.has(post.id);
@@ -831,33 +1027,78 @@ export function MobileHome(props: MobileHomeProps) {
                     <article
                       key={post.id}
                       id={`post-${post.id}`}
-                      onClick={() => openPreview(post.id)}
+                      data-post-id={post.id}
+                      onClick={() => {
+                        if (post.real) openPostDetail(post);
+                        else openPreview(post.id);
+                      }}
                       className={`flex cursor-pointer gap-3 border-b border-[#2f3336] px-4 py-3 transition-colors duration-500 ${
                         highlight === post.id ? "bg-white/10" : ""
                       }`}
                     >
-                      <button
-                        type="button"
-                        aria-label={`View profile of ${post.name}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleAuthorClick(post);
-                        }}
-                        className="shrink-0 self-start"
-                      >
-                        <OctAvatar
-                          src={post.mine ? viewer.avatarUrl : null}
+                      {post.profileId ? (
+                        <ProfilePreviewTrigger
+                          profileId={post.profileId}
+                          username={post.handle.replace(/^@/, "")}
                           name={post.name}
-                          initials={post.initials}
-                          hue={post.hue}
-                          size={40}
-                        />
-                      </button>
+                          href={
+                            post.mine
+                              ? "/profile"
+                              : profilePath(post.handle.replace(/^@/, "")) ??
+                                `/@${post.profileId}`
+                          }
+                          ariaLabel={`View profile of ${post.name}`}
+                          className="shrink-0 self-start"
+                        >
+                          <OctAvatar
+                            src={post.avatarUrl ?? null}
+                            name={post.name}
+                            initials={post.initials}
+                            hue={post.hue}
+                            size={40}
+                          />
+                        </ProfilePreviewTrigger>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`View profile of ${post.name}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleAuthorClick(post);
+                          }}
+                          className="shrink-0 self-start"
+                        >
+                          <OctAvatar
+                            src={post.mine ? viewer.avatarUrl : null}
+                            name={post.name}
+                            initials={post.initials}
+                            hue={post.hue}
+                            size={30}
+                          />
+                        </button>
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1">
-                          <span className="truncate text-[15px] font-bold leading-tight text-white">
-                            {post.name}
-                          </span>
+                          {post.profileId ? (
+                            <ProfilePreviewTrigger
+                              profileId={post.profileId}
+                              username={post.handle.replace(/^@/, "")}
+                              name={post.name}
+                              href={
+                                post.mine
+                                  ? "/profile"
+                                  : profilePath(post.handle.replace(/^@/, "")) ??
+                                    `/@${post.profileId}`
+                              }
+                              className="truncate text-[15px] font-bold leading-tight text-white"
+                            >
+                              {post.name}
+                            </ProfilePreviewTrigger>
+                          ) : (
+                            <span className="truncate text-[15px] font-bold leading-tight text-white">
+                              {post.name}
+                            </span>
+                          )}
                           {post.verified ? (
                             <OctFrame size={20} className="text-white" label="Verified">
                               <BadgeCheck
@@ -868,7 +1109,25 @@ export function MobileHome(props: MobileHomeProps) {
                             </OctFrame>
                           ) : null}
                           <span className="min-w-0 truncate text-[15px] leading-tight text-[#71767b]">
-                            {post.handle} · {post.time}
+                            {post.profileId ? (
+                              <ProfilePreviewTrigger
+                                profileId={post.profileId}
+                                username={post.handle.replace(/^@/, "")}
+                                name={post.name}
+                                href={
+                                  post.mine
+                                    ? "/profile"
+                                    : profilePath(post.handle.replace(/^@/, "")) ??
+                                      `/@${post.profileId}`
+                                }
+                                className="sp-post-author-link"
+                              >
+                                {post.handle}
+                              </ProfilePreviewTrigger>
+                            ) : (
+                              post.handle
+                            )}{" "}
+                            · {post.time}
                           </span>
                           <button
                             type="button"
@@ -918,7 +1177,11 @@ export function MobileHome(props: MobileHomeProps) {
                           </div>
                         ) : null}
                         {post.media ? (
-                          <div className="-ml-[52px] mt-3">
+                          <div
+                            className="-ml-[52px] mt-3"
+                            data-no-post-open
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             <MobilePostMedia
                               media={post.media}
                               className="w-full"
@@ -940,7 +1203,8 @@ export function MobileHome(props: MobileHomeProps) {
                             aria-label={`Comments on post by ${post.name}`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              openPreview(post.id);
+                              if (post.real) openPostReplies(post);
+                              else openPreview(post.id);
                             }}
                             className="flex min-h-[40px] items-center gap-1.5 py-0.5 pr-1 text-[13px]"
                           >
@@ -1351,6 +1615,7 @@ export function MobileHome(props: MobileHomeProps) {
                     className="flex w-full items-center gap-3 border-b border-[#2f3336] px-4 py-3 text-left last:border-b-0"
                   >
                     <OctAvatar
+                      src={result.post.avatarUrl ?? null}
                       name={result.post.name}
                       initials={result.post.initials}
                       hue={result.post.hue}
