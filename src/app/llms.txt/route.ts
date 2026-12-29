@@ -23,7 +23,7 @@ ${SITE.name} (also written DeSystem) is a members' network for builders. It is n
 - Lets a room settle proposals ("signals") with the 80% / 48 hour voting rule. A no vote can carry a reason, which stays with the result. The group leader breaks an exact tie.
 - Publishes a member library of ebooks (free and paid), free courses that play from YouTube or Vimeo with optional PDF notes, a public feed of settled room signals, and a directory of member-built apps.
 - Gives each member a public profile at /@username showing the work they have published.
-- Handles payments for paid ebooks, subscriptions and ads through Paystack. Authors keep 90% of an ebook sale; the platform keeps 10%. Paid ebooks are priced in USD with a $2.99 minimum. App listings are free: Basic and Pro include 1 listing and Plus includes up to 5. Accounts are free with optional paid plans.
+- Handles payments for paid ebooks, subscriptions and ads through Paystack. Authors keep 90% of an ebook sale; the platform keeps 10%. Paid ebooks are priced in USD with a $2.99 minimum. App listings are free: Basic and Pro include 1 listing and Plus includes up to 5. Accounts are free with optional paid plans: Basic $0, Pro $4.60/month or $45.84/year, Plus $10.76/month or $107.40/year.
 
 ## Who it is for
 

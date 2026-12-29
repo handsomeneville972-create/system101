@@ -81,12 +81,14 @@ const LIMIT_ORDER = [
 ];
 
 function money(cents: number, currency = "USD") {
-  const value = Number(cents || 0) / 100;
+  const amount = Number(cents || 0);
+  const value = amount / 100;
+  const fractionDigits = Number.isInteger(amount) && amount % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: currency || "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(value);
 }
 
@@ -354,7 +356,7 @@ export function SubscriptionView({
             >
               {option}
               {option === "annual" ? (
-                <span className="ml-1 text-[10.5px] font-semibold opacity-70">10× monthly</span>
+                <span className="ml-1 text-[10.5px] font-semibold opacity-70">billed yearly</span>
               ) : null}
             </button>
           ))}
@@ -586,7 +588,7 @@ export function SubscriptionView({
                 </div>
                 <p className="mt-1 text-[11.5px] text-zinc-500">
                   {interval === "annual"
-                    ? `${money(plan.monthlyPriceCents, plan.currency)} monthly · 10× monthly billed yearly`
+                    ? `${money(plan.monthlyPriceCents, plan.currency)} monthly · billed yearly`
                     : `${money(plan.annualPriceCents, plan.currency)} yearly if billed annually`}
                 </p>
 
@@ -690,8 +692,7 @@ export function SubscriptionView({
       </section>
 
       <p className="mt-5 text-[12px] leading-relaxed text-zinc-500">
-        Pricing is charged in USD by card through Paystack. Annual billing equals 10× the monthly
-        price. Cancelling or downgrading keeps your existing content intact; only new uploads and
+        Pricing is charged in USD by card through Paystack. Annual billing is charged once per year at the displayed annual price. Cancelling or downgrading keeps your existing content intact; only new uploads and
         paid features use the lower plan limits.
       </p>
 

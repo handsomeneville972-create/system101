@@ -55,12 +55,14 @@ function dateLabel(iso: string | null) {
 }
 
 function money(cents: number, currency: string) {
+  const amount = Number(cents || 0);
+  const fractionDigits = Number.isInteger(amount) && amount % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: currency || "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(Number(cents || 0) / 100);
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount / 100);
 }
 
 export function SubscriptionAdmin({
@@ -81,6 +83,9 @@ export function SubscriptionAdmin({
   const router = useRouter();
   const [prices, setPrices] = useState<Record<string, string>>(() =>
     Object.fromEntries(plans.map((plan) => [plan.id, (plan.monthlyPriceCents / 100).toFixed(2)])),
+  );
+  const [annualPrices, setAnnualPrices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(plans.map((plan) => [plan.id, (plan.annualPriceCents / 100).toFixed(2)])),
   );
   const [edits, setEdits] = useState<Record<string, Record<string, EntitlementValue>>>(() =>
     Object.fromEntries(plans.map((plan) => [plan.id, { ...plan.entitlements }])),
@@ -112,7 +117,7 @@ export function SubscriptionAdmin({
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">Admin</p>
           <h1 className="mt-1 text-[26px] font-extrabold tracking-tight text-white">Subscriptions</h1>
           <p className="mt-1 text-[13px] text-zinc-400">
-            Plan prices, limits and recovery. Annual is always 10× monthly. Recurring billing:{" "}
+            Plan prices, limits and recovery. Monthly and annual prices are editable separately. Recurring billing:{" "}
             <strong className="text-white">{recurringConfigured ? "configured" : "not configured"}</strong>{" "}
             · Grace period: {graceDays} days
           </p>
@@ -162,9 +167,9 @@ export function SubscriptionAdmin({
                 {plan.code}
               </span>
             </div>
-            <label className="mt-3 block text-[12px] font-semibold text-zinc-400">
-              Monthly price (USD)
-              <div className="mt-1 flex gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <label className="block text-[12px] font-semibold text-zinc-400">
+                Monthly (USD)
                 <input
                   type="number"
                   min={0}
@@ -174,28 +179,40 @@ export function SubscriptionAdmin({
                   onChange={(event) =>
                     setPrices((previous) => ({ ...previous, [plan.id]: event.target.value }))
                   }
-                  className="min-h-[38px] w-full min-w-0 rounded-xl border border-white/12 bg-black px-3 text-[13px] text-white outline-none focus:border-white/35 disabled:opacity-50"
+                  className="mt-1 min-h-[38px] w-full min-w-0 rounded-xl border border-white/12 bg-black px-3 text-[13px] text-white outline-none focus:border-white/35 disabled:opacity-50"
                 />
-                <button
-                  type="button"
-                  disabled={Boolean(busy) || plan.code === "basic"}
-                  onClick={() =>
-                    void run(`price:${plan.id}`, () =>
-                      updatePlanPricingAdmin(
-                        plan.id,
-                        Math.round(Number(prices[plan.id]) * 100),
-                      ),
-                    )
+              </label>
+              <label className="block text-[12px] font-semibold text-zinc-400">
+                Annual (USD)
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  disabled={plan.code === "basic"}
+                  value={annualPrices[plan.id] ?? "0.00"}
+                  onChange={(event) =>
+                    setAnnualPrices((previous) => ({ ...previous, [plan.id]: event.target.value }))
                   }
-                  className="min-h-[38px] shrink-0 rounded-xl bg-white px-3 text-[12px] font-extrabold text-zinc-950 disabled:opacity-50"
-                >
-                  Save
-                </button>
-              </div>
-            </label>
-            <p className="mt-1 text-[11.5px] text-zinc-500">
-              Annual: {money(plan.annualPriceCents, plan.currency)} (auto = 10× monthly)
-            </p>
+                  className="mt-1 min-h-[38px] w-full min-w-0 rounded-xl border border-white/12 bg-black px-3 text-[13px] text-white outline-none focus:border-white/35 disabled:opacity-50"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={Boolean(busy) || plan.code === "basic"}
+              onClick={() =>
+                void run(`price:${plan.id}`, () =>
+                  updatePlanPricingAdmin(
+                    plan.id,
+                    Math.round(Number(prices[plan.id]) * 100),
+                    Math.round(Number(annualPrices[plan.id]) * 100),
+                  ),
+                )
+              }
+              className="mt-2 min-h-[34px] w-full rounded-xl bg-white px-3 text-[12px] font-extrabold text-zinc-950 disabled:opacity-50"
+            >
+              Save prices
+            </button>
             <p className="mt-1 truncate text-[11px] text-zinc-600">
               Paystack monthly: {plan.paystackPlanMonthlyCode ?? "—"} · annual:{" "}
               {plan.paystackPlanAnnualCode ?? "—"}

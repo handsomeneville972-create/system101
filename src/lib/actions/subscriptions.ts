@@ -293,6 +293,7 @@ const STRING_KEYS = new Set(["media_quality", "analytics_level"]);
 export async function updatePlanPricingAdmin(
   planId: string,
   monthlyPriceCents: number,
+  annualPriceCents: number,
 ): Promise<{ ok: boolean; error?: string }> {
   const user = await requireAdminUser();
   if (!user) return { ok: false, error: "Not allowed." };
@@ -300,17 +301,20 @@ export async function updatePlanPricingAdmin(
   if (!Number.isInteger(monthlyPriceCents) || monthlyPriceCents < 0 || monthlyPriceCents > 10_000_000) {
     return { ok: false, error: "Enter a valid monthly price in cents." };
   }
+  if (!Number.isInteger(annualPriceCents) || annualPriceCents < 0 || annualPriceCents > 10_000_000) {
+    return { ok: false, error: "Enter a valid annual price in cents." };
+  }
   const admin = supabaseAdmin();
   const { data: plan } = await admin.from("plans").select("id, code").eq("id", planId).maybeSingle();
   if (!plan) return { ok: false, error: "Plan not found." };
-  if (plan.code === "basic" && monthlyPriceCents !== 0) {
+  if (plan.code === "basic" && (monthlyPriceCents !== 0 || annualPriceCents !== 0)) {
     return { ok: false, error: "Basic is always free." };
   }
   const { error } = await admin
     .from("plans")
     .update({
       monthly_price_cents: monthlyPriceCents,
-      annual_price_cents: monthlyPriceCents * 10,
+      annual_price_cents: annualPriceCents,
       paystack_plan_monthly_code: null,
       paystack_plan_annual_code: null,
       updated_at: new Date().toISOString(),
@@ -320,7 +324,11 @@ export async function updatePlanPricingAdmin(
   await admin.from("audit_log").insert({
     actor_id: user.id,
     action: "plan.pricing_updated",
-    metadata: { plan_id: planId, monthly_price_cents: monthlyPriceCents },
+    metadata: {
+      plan_id: planId,
+      monthly_price_cents: monthlyPriceCents,
+      annual_price_cents: annualPriceCents,
+    },
   });
   invalidateEntitlementCache();
   revalidatePath("/admin/subscriptions");

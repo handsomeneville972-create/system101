@@ -98,7 +98,7 @@ Signed-in only and excluded from indexing: home, messages, Inbox, onboarding, se
 
 ## Limits
 
-Accounts are free to create, but admission to a room is a decision of that room. There is no subscription. There is no public algorithmic feed, no follower graph, no advertising and no third-party tracking. Some features are intentionally not built yet: paid courses, product email and push notifications, and search across the catalogues.
+Accounts are free to create, but admission to a room is a decision of that room. Optional paid plans are Basic ($0), Pro ($4.60/month or $45.84/year) and Plus ($10.76/month or $107.40/year); paid plans change limits and tools, not votes. There is no public algorithmic feed or third-party tracking. Basic may see labelled ads in the Home feed and Apps directory; Pro and Plus are ad-free, and ads never appear in chats. Some features are intentionally not built yet: paid courses, product email and push notifications, and search across the catalogues.
 `;
 
   return new Response(body, {

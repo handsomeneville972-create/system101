@@ -132,7 +132,9 @@ export default function HowItWorksPage() {
             An account is free. Reading free ebooks and watching courses is
             free. Paid ebooks are set by the author, with a $2.99 minimum, and
             the platform takes 10%. Listing an app is free; paid promotion is shown
-            at checkout. There is no subscription.
+            at checkout. Accounts start on Basic ($0); Pro is $4.60/month or
+            $45.84/year and Plus is $10.76/month or $107.40/year. Plans change
+            limits and tools, not votes.
           </p>
         </section>
 

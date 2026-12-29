@@ -374,7 +374,7 @@ export const termsDocument = {
         "Basic is free. Pro and Plus add higher limits and features, billed through Paystack. Cancelling keeps access until the end of the paid period; downgrades and expiry do not delete your content.",
       blocks: [
         p(
-          "De'System offers three plans: Basic (free), Pro ($149 per month or $1,490 per year by default) and Plus ($349 per month or $3,490 per year by default). Annual prices are set to ten times the monthly price. Prices, plan features and limits are configurable by platform administrators and may change for future billing periods. The price shown at checkout at the time you subscribe is the price that applies to that purchase.",
+          "De'System offers three plans: Basic ($0), Pro ($4.60 per month or $45.84 per year) and Plus ($10.76 per month or $107.40 per year). Prices, plan features and limits are configurable by platform administrators and may change for future billing periods. The price shown at checkout at the time you subscribe is the price that applies to that purchase.",
         ),
         sub("What each plan includes"),
         list([
