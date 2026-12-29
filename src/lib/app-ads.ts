@@ -2,7 +2,7 @@
 
 export type AdTierId = "silver" | "gold" | "platinum";
 export type AdBilling = "monthly" | "yearly";
-export type AdPlacement = "in-list";
+export type AdPlacement = "in-list" | "home-video";
 
 export type AdTier = {
   id: AdTierId;
@@ -20,9 +20,9 @@ export const AD_TIERS: AdTier[] = [
     id: "silver",
     name: "Silver",
     monthlyKes: 2940,
-    blurb: "Your ad rotates in the Apps directory sponsored slot.",
+    blurb: "Your ad rotates in your chosen slot: Apps directory or Home feed video.",
     features: [
-      "Sponsored card in Discover results",
+      "Apps directory card or Home feed video placement",
       "Clearly labelled as an ad",
       "Campaign impressions and clicks dashboard",
       "Monthly or yearly billing",
@@ -34,10 +34,10 @@ export const AD_TIERS: AdTier[] = [
     id: "gold",
     name: "Gold",
     monthlyKes: 5940,
-    blurb: "More visibility with priority rotation in Discover.",
+    blurb: "More visibility with priority rotation in your chosen slot.",
     features: [
       "Everything in Silver",
-      "Priority rotation in the sponsored slot",
+      "Priority rotation in your chosen placement",
       "Placement shown separately in campaign stats",
       "Monthly or yearly billing",
     ],
@@ -49,7 +49,7 @@ export const AD_TIERS: AdTier[] = [
     id: "platinum",
     name: "Platinum",
     monthlyKes: 11940,
-    blurb: "The most visibility: rotates more often than Gold.",
+    blurb: "The most visibility: rotates most often in your chosen slot.",
     features: [
       "Everything in Gold",
       "Rotates more often than Gold and Silver",
@@ -63,6 +63,25 @@ export const AD_TIERS: AdTier[] = [
 
 export function adTier(id: string): AdTier | null {
   return AD_TIERS.find((tier) => tier.id === id) ?? null;
+}
+
+export function pickWeightedAd<T extends { tier: AdTierId }>(
+  campaigns: T[],
+  seed: number,
+): T | null {
+  if (campaigns.length === 0) return null;
+  const weights = campaigns.map((campaign) => {
+    if (campaign.tier === "platinum") return 4;
+    if (campaign.tier === "gold") return 2;
+    return 1;
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let pick = Math.abs(Math.trunc(seed)) % total;
+  for (let index = 0; index < campaigns.length; index += 1) {
+    pick -= weights[index];
+    if (pick < 0) return campaigns[index];
+  }
+  return campaigns[0] ?? null;
 }
 
 export function adPriceKesCents(tierId: string, billing: AdBilling): number {
@@ -92,6 +111,7 @@ export type AdCampaignRecord = {
   pitch: string;
   cta: string;
   destination_url: string;
+  video_url: string | null;
   placements: AdPlacement[];
   status: "pending_payment" | "active" | "paused" | "expired";
   payment_reference: string | null;

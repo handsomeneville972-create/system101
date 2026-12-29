@@ -30,7 +30,6 @@ export function homeGraph() {
         "@type": "Organization",
         "@id": IDS.organization,
         name: SITE.name,
-        legalName: SITE.legalName,
         url: SITE.url,
         description: SITE.shortDescription,
         foundingDate: SITE.founded,

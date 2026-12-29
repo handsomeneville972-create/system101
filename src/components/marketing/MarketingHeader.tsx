@@ -11,6 +11,7 @@ const NAV = [
   { href: "/ebooku", label: "Shelf" },
   { href: "/decourse", label: "Courses" },
   { href: "/apps", label: "Apps" },
+  { href: "/legal/terms", label: "Terms" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ] as const;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronRight, Download, RefreshCw } from "lucide-react";
 import { exportMyData } from "@/lib/actions/settings";
 import type { LegalKind } from "./settingsData";
@@ -115,24 +116,39 @@ export function SettingsDataLegalSection({
       <section className="rounded-[20px] border border-[var(--line)] bg-[#0a0a0a] p-5">
         <h2 className="text-[16px] font-bold tracking-tight">Legal and help</h2>
         <div className="mt-2 divide-y divide-[var(--line)]">
-          {LEGAL_LINKS.map(([kind, label, desc]) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => onLegal(kind)}
-              className="flex w-full items-center gap-3 py-3.5 text-left transition hover:opacity-85"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-white">
-                  {label}
+          {LEGAL_LINKS.map(([kind, label, desc]) => {
+            const body = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-semibold text-white">
+                    {label}
+                  </span>
+                  <span className="block text-[12px] text-[var(--muted)]">
+                    {desc}
+                  </span>
                 </span>
-                <span className="block text-[12px] text-[var(--muted)]">
-                  {desc}
-                </span>
-              </span>
-              <ChevronRight size={16} className="shrink-0 text-[var(--muted)]" aria-hidden />
-            </button>
-          ))}
+                <ChevronRight size={16} className="shrink-0 text-[var(--muted)]" aria-hidden />
+              </>
+            );
+            return kind === "terms" ? (
+              <Link
+                key={kind}
+                href="/legal/terms"
+                className="flex w-full items-center gap-3 py-3.5 text-left transition hover:opacity-85"
+              >
+                {body}
+              </Link>
+            ) : (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onLegal(kind)}
+                className="flex w-full items-center gap-3 py-3.5 text-left transition hover:opacity-85"
+              >
+                {body}
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>

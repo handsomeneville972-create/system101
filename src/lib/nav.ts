@@ -35,5 +35,5 @@ export const COMPANY_LINKS: TextLink[] = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
+  { href: "/legal/terms", label: "Terms" },
 ];

@@ -3,7 +3,7 @@
 Find your people. Build. Grow. De\`System is a members' network of small,
 member-run rooms for builders, with a member home feed, realtime messages,
 Signals (passed ideas that deserve to travel further), an app directory,
-Shelf (knowledge worth keeping) and free courses. A project of C. Levi Company.
+Shelf (knowledge worth keeping) and free courses.
 
 - Production: https://system101.network
 - Setup & deployment: [docs/setup/deploy.md](docs/setup/deploy.md)
@@ -49,7 +49,7 @@ Shelf (knowledge worth keeping) and free courses. A project of C. Levi Company.
 | Bookmarks | `/bookmarks` | Saved apps (`app_saves`), Signals (`suggy_saves`), Home posts (`home_post_saves`) and Shelf books (`ebook_saves`) with All/Apps/Signals/Posts/Books tabs; real bookmark buttons on app cards, Signals, Home/Profile posts and Shelf detail |
 | Signals | `/suggy` | Ideas that deserve to travel further: published signals (`suggies`, `suggy_votes`, `suggy_comments`, `suggy_saves`), 1–4 images, create/suggest sheet, group Create Signal |
 | Guilds / groups | `/findem`, `/findem/[interest]`, `/groups`, `/groups/[slug]` | Find your people, build together: `groups`, `group_members`, `join_requests`, `group_invites`; founder (`leader`) + `admin` approve/decline join requests (members only see them in Inbox), founder manages admin roles/group settings including `members_can_add_members`, assign leader; deleting a founder hands led groups to the most active member by message/vote/signal/shelf activity and announces it (empty groups are deleted) |
-| Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish`, `/dashboard/apps` | Signed-in `AppShell`; `apps`, `app_likes`, `app_saves`, `app_events`, `app_ad_campaigns`, `app_ad_events`, `payments`. Discover/Alternatives/Categories/Collections/My Apps/Submit App/Advertise, compact cards, real 30-min GitHub status cache (`github_cache`), $4.99 Paystack listing fee (paid listings go live as `live_under_review` with Under review badge until admin approval at `/admin/apps`), KES Paystack sponsored campaigns (Silver/Gold/Platinum monthly or yearly) with real impression/click stats |
+| Apps directory | `/apps`, `/apps/[slug]`, `/apps/publish`, `/dashboard/apps` | Signed-in `AppShell`; `apps`, `app_likes`, `app_saves`, `app_events`, `app_ad_campaigns`, `app_ad_events`, `payments`. Discover/Alternatives/Categories/Collections/My Apps/Submit App/Advertise, compact cards, real 30-min GitHub status cache (`github_cache`), free app listings that go live as `live_under_review` with Under review badge until admin approval at `/admin/apps` (Basic/Pro 1 listing, Plus up to 5), KES Paystack sponsored campaigns (Silver/Gold/Platinum monthly or yearly) with real impression/click stats |
 | Shelf | `/ebooku`, `/ebooku/[id]`, `/ebooku/upload` | Knowledge worth keeping: Amazon/Welib-inspired member library inside the 3-column shell: compact honeycomb hero with search + upload, scrollable All/Free/Paid/Top rated/New + real tag filter rail, horizontal real-data shelves (New, Top rated, Free reads, Member shelf), compact cover cards with format/price/rating/tags/save, contextual `EbookRightRail` (search, Your library saved/owned/uploads, Categories from tags, Top rated, upload CTA), detail page buy/download box + save/share + about + reviews + More like this; real `ebooks`, `reviews`, `payments`, `ebook_saves`; upload flow unchanged (PDF/EPUB, cover, $2.99 floor, 90% split) |
 | De-Course | `/decourse`, `/decourse/[id]`, `/decourse/upload` | `courses`; `course-files` bucket |
 | Profile | `/profile`, `/@username` (legacy `/u/*` 308) | Real signed-in profile rebuilt in the rich standalone layout: fixed profile sidebar + honeycomb, banner/avatar upload+remove (`avatars` bucket; banner path in auth `user_metadata.banner_url`), persisted Edit Profile (display name, username via `set_username`, category, bio), real posts/apps/books/groups, and right rail (Your web, Suggested to network, People, Account); public `/@username` renders real avatar/banner/posts/content; no seed fixtures |
@@ -145,7 +145,7 @@ existing **LiveKit Cloud** project (never prefix the secret with
 `LIVEKIT_TOKEN_TTL_SECONDS`, and `NEXT_PUBLIC_CALL_VIDEO_QUALITY`. No
 self-hosted LiveKit/VPS/Docker deployment is required; do not deploy
 `infra/livekit/` for production.
-Optional/operational: `PLATFORM_SPLIT_PERCENT`, `APP_LISTING_FEE_CENTS`,
+Optional/operational: `PLATFORM_SPLIT_PERCENT`,
 `PAYOUT_MIN_CENTS`, `ADMIN_EMAILS`, `ANALYTICS_SALT`, `GITHUB_TOKEN`,
 `CHAT_EDIT_WINDOW_MINUTES` (1-15, default 15; database backstop is 15),
 `GIPHY_API_KEY`, `NEXT_PUBLIC_MEDIA_ORIGIN` (defaults to

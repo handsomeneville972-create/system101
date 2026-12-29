@@ -21,7 +21,7 @@ const COMPANY = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
   { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
+  { href: "/legal/terms", label: "Terms" },
 ] as const;
 
 const LINK =
@@ -56,9 +56,6 @@ export async function MarketingFooter() {
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-6 text-zinc-400">
               {SITE.tagline}
-            </p>
-            <p className="mt-4 max-w-sm text-sm leading-6 text-zinc-400">
-              {SITE.name} is a project of {SITE.legalName}.
             </p>
           </div>
 
@@ -100,7 +97,7 @@ export async function MarketingFooter() {
 
         <div className="mt-12 flex flex-col gap-3 border-t border-white/[0.08] pt-6 text-xs text-zinc-400 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {year} {SITE.name} · From {SITE.legalName}
+            © {year} {SITE.name}
           </p>
           <p>Built for the work between people.</p>
         </div>

@@ -292,7 +292,7 @@ export async function createApp(formData: FormData): Promise<FormState> {
         slug,
         icon_path: iconPath,
         screenshot_paths: screenshotPaths,
-        status: "unpaid",
+        status: "live_under_review",
         uploader_id: user.id,
       })
       .select("id,slug")
@@ -315,7 +315,7 @@ export async function createApp(formData: FormData): Promise<FormState> {
   updateTag(TAGS.apps);
   revalidatePath("/apps");
   revalidatePath("/dashboard/apps");
-  redirect(`/apps/${created.slug ?? slug}?preview=1`);
+  redirect(`/apps/${created.slug ?? slug}`);
 }
 
 export async function updateApp(formData: FormData): Promise<FormState> {
@@ -363,6 +363,7 @@ export async function updateApp(formData: FormData): Promise<FormState> {
       ...repo,
       icon_path: iconPath,
       screenshot_paths: screenshotPaths,
+      ...(existing.status === "unpaid" ? { status: "live_under_review" } : {}),
     })
     .eq("id", id)
     .eq("uploader_id", user.id);

@@ -15,7 +15,6 @@ export function GET() {
 
 Official name: ${SITE.name}
 Other spellings: ${SITE.alternateNames.join(", ")}
-Operated by: ${SITE.legalName}
 Website: ${SITE.url}
 Tagline: ${SITE.tagline}
 Founded: ${SITE.founded}
@@ -23,7 +22,7 @@ Support: ${SITE.email}
 
 ## Identity
 
-${SITE.name} is a members' network for builders. It is a project of ${SITE.legalName} and the domain is ${SITE.domain}. The product is a small set of member-run rooms, organised by interest, with a member ebook library, a free course catalogue and a directory of member-built apps beside them. It is a web application; the public marketing pages are indexable and the product areas need an account.
+${SITE.name} is a members' network for builders. Its domain is ${SITE.domain}. The product is a small set of member-run rooms, organised by interest, with a member ebook library, a free course catalogue and a directory of member-built apps beside them. It is a web application; the public marketing pages are indexable and the product areas need an account.
 
 ## Purpose
 
@@ -55,13 +54,13 @@ Knowledge worth keeping. Members upload ebooks. Free books download at once. Pai
 Members publish free courses by pasting a YouTube or Vimeo link, including unlisted links, and may attach one PDF of notes (up to 20MB). The server re-validates the provider and video id, and rebuilds the embed URL itself. The notes file sits in a private bucket and is served through a 5 minute signed link. Courses are free to watch; uploading needs an account. A paid course tier is not built.
 
 ### Apps — directory
-Members list software they built: icon, screenshots, description, category, platforms, pricing, links and a developer bio. Listings start as a draft and become public only after the one-time listing fee is paid through Paystack. Each public listing page records views and outbound clicks; owners see aggregate counts, click-through rate and a CSV export in their dashboard. Duplicate events inside 5 minutes, owner clicks and bots are excluded. Analytics are first-party and cookie-free.
+Members list software they built: icon, screenshots, description, category, platforms, pricing, links and a developer bio. Listing an app is free; submissions go live under review. Basic and Pro include 1 listing and Plus includes up to 5. Each public listing page records views and outbound clicks; owners see aggregate counts, click-through rate and a CSV export in their dashboard. Duplicate events inside 5 minutes, owner clicks and bots are excluded. Analytics are first-party and cookie-free.
 
 ### Profiles and Inbox
 Each member has a public profile at /@username showing the work they published. Old /u/<id> links redirect to the current handle; a changed username keeps its old handle working as a redirect. An in-app Inbox records join requests and their outcomes, new members, signals opening and settling, leadership changes, purchases, reviews and published apps. Inbox items are private to the recipient. There is no product email, no push and no digest at present.
 
 ### Payments and payouts
-Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD with a $2.00 processing minimum and a $2.99 price floor. Authors keep 90%. Sellers request a payout from their dashboard once the balance clears the payout minimum (10.00 USD). The platform split and the listing fee are configuration values, not promises.
+Paystack handles cards for paid ebooks, subscriptions, ads and payouts. Paid ebooks are in USD with a $2.00 processing minimum and a $2.99 price floor. Authors keep 90%. Sellers request a payout from their dashboard once the balance clears the payout minimum (10.00 USD). The platform split is a configuration value, not a promise.
 
 ## Important terminology
 
@@ -84,7 +83,7 @@ Paystack handles cards for paid ebooks and app listings. Paid ebooks are in USD 
 - /findem and /findem/<interest> — Guilds: interests and rooms.
 - /ebooku, /decourse, /apps, /suggy — Shelf, De-Course, Apps and Signals catalogues and feeds.
 - /@username — a member's public profile, for example /@ada_lovelace. Old /u/<id> links redirect here.
-- /contact, /privacy, /terms — support and policies.
+- /contact, /privacy, /legal/terms — support and policies.
 
 ## Private areas
 

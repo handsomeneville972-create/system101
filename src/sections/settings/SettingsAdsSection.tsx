@@ -162,8 +162,9 @@ export function SettingsAdsSection({
                     {campaign.billing} · {formatKes(campaign.price_kes_cents)}
                   </p>
                   <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                    {campaign.starts_at ? `Starts ${dateLabel(campaign.starts_at)} · ` : ""}
-                    Ends {dateLabel(campaign.ends_at)}
+                    {campaign.placements.includes("home-video") ? "Home feed video" : "Apps directory"}
+                    {campaign.starts_at ? ` · Starts ${dateLabel(campaign.starts_at)}` : ""}
+                    {campaign.ends_at ? ` · Ends ${dateLabel(campaign.ends_at)}` : ""}
                   </p>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-center">
                     <div className="rounded-xl bg-black/30 px-2 py-2">

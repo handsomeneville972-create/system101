@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   Bell,
   Bookmark,
@@ -206,19 +207,30 @@ function SidebarBottom({
                 ["About", "about"],
                 ["Help", "help"],
               ] as const
-            ).map(([label, kind]) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onLegal(kind);
-                }}
-                className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
-              >
-                {label}
-              </button>
-            ))}
+            ).map(([label, kind]) =>
+              kind === "terms" ? (
+                <Link
+                  key={kind}
+                  href="/legal/terms"
+                  onClick={onClose}
+                  className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
+                >
+                  {label}
+                </Link>
+              ) : (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onLegal(kind);
+                  }}
+                  className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
+                >
+                  {label}
+                </button>
+              ),
+            )}
           </nav>
           <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
             © 2026 De&apos;System

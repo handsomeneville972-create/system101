@@ -258,6 +258,7 @@ export async function POST(req: Request) {
             }
             revalidatePath("/apps");
             revalidatePath("/settings");
+            revalidatePath("/home");
           }
         }
       }
@@ -300,6 +301,7 @@ export async function POST(req: Request) {
             }
             revalidatePath("/apps");
             revalidatePath("/settings");
+            revalidatePath("/home");
           }
         }
       }

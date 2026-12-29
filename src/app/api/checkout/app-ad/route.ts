@@ -107,14 +107,19 @@ export async function POST(req: Request) {
   if (!tier) {
     return json({ error: "Choose a valid plan and billing period." }, 400);
   }
+  const placement = clean(body.placement, 20) === "home-video" ? "home-video" : "in-list";
   const brandName = clean(body.brandName, 80);
   const pitch = clean(body.pitch, 220);
   const cta = clean(body.cta, 40) || "Learn more";
   const destinationUrl = clean(body.destinationUrl, 500);
+  const videoUrl = clean(body.videoUrl, 1000);
   if (!brandName) return json({ error: "Brand name is required." }, 400);
   if (!pitch) return json({ error: "Ad pitch is required." }, 400);
   if (!validHttps(destinationUrl)) {
     return json({ error: "Destination URL must be a valid https:// link." }, 400);
+  }
+  if (placement === "home-video" && !validHttps(videoUrl)) {
+    return json({ error: "A valid https:// video URL is required for Home feed video ads." }, 400);
   }
 
   const price = adPriceKesCents(tier.id, billing);
@@ -131,7 +136,8 @@ export async function POST(req: Request) {
       pitch,
       cta,
       destination_url: destinationUrl,
-      placements: tier.placements,
+      video_url: placement === "home-video" ? videoUrl : null,
+      placements: [placement],
       status: "pending_payment",
       payment_reference: reference,
     })
@@ -151,7 +157,7 @@ export async function POST(req: Request) {
     status: "pending",
     kind: "app_ad",
     platform_fee_cents: price,
-    metadata: { kind: "app_ad", campaign_id: campaign.id, billing, tier: tier.id },
+    metadata: { kind: "app_ad", campaign_id: campaign.id, billing, tier: tier.id, placement },
   });
   if (paymentError) {
     await admin.from("app_ad_campaigns").delete().eq("id", campaign.id);
@@ -171,6 +177,7 @@ export async function POST(req: Request) {
         buyer_id: user.id,
         tier: tier.id,
         billing,
+        placement,
       },
     });
     logSlow("checkout.app-ad", started);

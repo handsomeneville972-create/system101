@@ -21,9 +21,7 @@ export const LEGAL_CONTENT: Record<
   terms: {
     title: "Terms",
     body: [
-      "De'System is a network for sharing ideas: posts, Signals pushed to a group for voting, books on Shelf, and apps uploaded by community members.",
-      "You are responsible for what you post. A signal passes to the Signals showcase when at least 80% of the votes in its group are for it. Do not post spam, impersonate other members, or share content you do not have the right to share.",
-      "Groups set their own norms. De'System may remove content or accounts that break these terms, and may update these terms as the network grows. Continued use after an update means you accept the new terms.",
+      "The current Terms are published at /legal/terms on the De'System website.",
     ],
   },
   privacy: {

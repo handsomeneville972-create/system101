@@ -239,6 +239,7 @@ export async function setAdCampaignPaused(
   }
   revalidatePath("/settings");
   revalidatePath("/apps");
+  revalidatePath("/home");
   return { ok: true };
 }
 

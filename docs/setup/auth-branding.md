@@ -30,7 +30,7 @@ Use the existing OAuth client. Do not create a second provider.
 | Field | Value |
 | --- | --- |
 | App name | `De\`System` |
-| User support email | `support@001system.dev` (the value in `src/lib/site.ts`) |
+| User support email | `support@system101.network` (the value in `src/lib/site.ts`) |
 | App logo | `public/icon-512.png` (512 × 512, under Google's 1 MB limit) |
 | Application homepage | `https://system101.network` |
 | Privacy policy URL | `https://system101.network/privacy` |

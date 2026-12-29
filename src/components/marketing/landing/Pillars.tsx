@@ -10,11 +10,6 @@ import {
 } from "lucide-react";
 import { INTERESTS, PASS_RATIO, VOTE_WINDOW_HOURS } from "@/lib/domain";
 
-function feeLabel() {
-  const cents = Number(process.env.APP_LISTING_FEE_CENTS ?? 499);
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 const WORK = [
   {
     href: "/ebooku",
@@ -31,7 +26,7 @@ const WORK = [
   {
     href: "/apps",
     eyebrow: "Apps",
-    body: "Member-built tools, listed for a one-time fee.",
+    body: "Member-built tools, listed for free.",
     icon: LayoutGrid,
   },
 ];
@@ -183,7 +178,7 @@ export function Pillars() {
           </div>
 
           <p className="mt-3 text-[11px] text-zinc-400">
-            App listings are {feeLabel()}, one-time. Paid ebooks start at $2.99.
+            App listings are free. Paid ebooks start at $2.99.
           </p>
         </div>
       </div>

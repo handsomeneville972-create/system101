@@ -47,7 +47,7 @@ export default async function AppsDirectoryPage({
     listAppsForViewer(),
     listMyApps(),
     listMyCampaigns(),
-    listActiveCampaigns(),
+    listActiveCampaigns("in-list"),
     getViewerEntitlements(user.id),
   ]);
   const visibleCampaigns = entitlements.values.ad_free ? [] : activeCampaigns;
@@ -55,9 +55,6 @@ export default async function AppsDirectoryPage({
   after(async () => {
     await ensureFreshGithubCaches();
   });
-
-  const feeCents = Number(process.env.APP_LISTING_FEE_CENTS ?? 499);
-  const feeLabel = `$${(feeCents / 100).toFixed(2)}`;
 
   return (
     <AppsDirectory
@@ -68,7 +65,6 @@ export default async function AppsDirectoryPage({
       // Server-side daily rotation seed for weighted sponsored slots.
       // eslint-disable-next-line react-hooks/purity
       adSeed={Math.floor(Date.now() / 86_400_000)}
-      feeLabel={feeLabel}
       initialTab={initialTab}
       initialQuery={initialQuery}
       initialAlt={initialAlt}

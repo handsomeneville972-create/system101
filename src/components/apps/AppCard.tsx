@@ -128,7 +128,7 @@ export function StatusBadge({ app }: { app: Pick<AppListItem, "status"> }) {
   if (app.status === "unpaid") {
     return (
       <span className="rounded-full bg-[var(--surface-3)] px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-white/10">
-        Draft unpaid
+        Draft
       </span>
     );
   }

@@ -16,6 +16,8 @@ export type Profile = {
   interest: string | null;
   bio: string | null;
   goals: string | null;
+  age_gate_required: boolean;
+  age_verified_at: string | null;
 };
 
 const PROXY_USER_ID = "x-ds-user-id";
@@ -75,7 +77,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
   const { data } = await sb
     .from("profiles")
     .select(
-      "id, display_name, username, username_changed_at, avatar_url, interest, bio, goals"
+      "id, display_name, username, username_changed_at, avatar_url, interest, bio, goals, age_gate_required, age_verified_at"
     )
     .eq("id", user.id)
     .maybeSingle();

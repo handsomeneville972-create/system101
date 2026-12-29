@@ -31,10 +31,11 @@ import {
 } from "@/lib/auth-utils";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { rememberAccountSession } from "@/lib/actions/auth";
+import { verifyMinimumAge } from "@/lib/age";
 
 type Mode = "signin" | "signup" | "forgot";
 type Sent = "signup" | "magic" | "reset" | null;
-type FieldName = "name" | "email" | "password" | "confirm" | "terms";
+type FieldName = "name" | "email" | "password" | "confirm" | "birthDate" | "terms";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 type AuthExperienceProps = {
@@ -106,6 +107,7 @@ export function AuthExperience({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [remember, setRemember] = useState(false);
   const [terms, setTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -124,6 +126,7 @@ export function AuthExperience({
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const birthDateRef = useRef<HTMLInputElement>(null);
   const termsRef = useRef<HTMLInputElement>(null);
   const googlePending = useRef(false);
 
@@ -187,6 +190,7 @@ export function AuthExperience({
     setSent(null);
     setPassword("");
     setConfirm("");
+    setBirthDate("");
     setShowPassword(false);
     setShowConfirm(false);
     if (nextMode !== "signup") {
@@ -195,12 +199,13 @@ export function AuthExperience({
   }
 
   function focusFirstError(errors: FieldErrors) {
-    const order: FieldName[] = ["name", "email", "password", "confirm", "terms"];
+    const order: FieldName[] = ["name", "email", "password", "confirm", "birthDate", "terms"];
     const first = order.find((field) => errors[field]);
     if (first === "name") nameRef.current?.focus();
     else if (first === "email") emailRef.current?.focus();
     else if (first === "password") passwordRef.current?.focus();
     else if (first === "confirm") confirmRef.current?.focus();
+    else if (first === "birthDate") birthDateRef.current?.focus();
     else if (first === "terms") termsRef.current?.focus();
   }
 
@@ -223,6 +228,8 @@ export function AuthExperience({
       if (password.length < 8) errors.password = "Use at least 8 characters.";
       if (!confirm) errors.confirm = "Confirm your password.";
       else if (confirm !== password) errors.confirm = "Passwords don't match.";
+      const ageCheck = verifyMinimumAge(birthDate);
+      if (!ageCheck.ok) errors.birthDate = ageCheck.error;
       if (!terms) errors.terms = "Agree to the terms to continue.";
     }
 
@@ -284,6 +291,12 @@ export function AuthExperience({
       }
 
       if (mode === "signup") {
+        const ageCheck = verifyMinimumAge(birthDate);
+        if (!ageCheck.ok) {
+          setFieldErrors({ birthDate: ageCheck.error });
+          birthDateRef.current?.focus();
+          return;
+        }
         const { data, error } = await sb.auth.signUp({
           email: email.trim(),
           password,
@@ -291,6 +304,8 @@ export function AuthExperience({
             data: {
               full_name: name.trim(),
               display_name: name.trim(),
+              birth_date: ageCheck.birthDate,
+              age_gate_required: true,
             },
             emailRedirectTo: authEmailRedirectUrl(origin, "/onboarding"),
           },
@@ -605,6 +620,20 @@ export function AuthExperience({
                 />
               ) : null}
 
+              {mode === "signup" ? (
+                <AuthField
+                  id="birth_date"
+                  label="Date of birth"
+                  type="date"
+                  value={birthDate}
+                  onChange={(event) => setBirthDate(event.target.value)}
+                  autoComplete="bday"
+                  error={fieldErrors.birthDate}
+                  hint="You must be at least 13 years old to use De'System."
+                  inputRef={birthDateRef}
+                />
+              ) : null}
+
               {mode === "signin" ? (
                 <div className="auth-row">
                   <label className="auth-check" htmlFor="remember">
@@ -652,7 +681,7 @@ export function AuthExperience({
                     <span>
                       I agree to the{" "}
                       <Link
-                        href="/terms"
+                        href="/legal/terms"
                         target="_blank"
                         rel="noreferrer"
                         onClick={(event) => event.stopPropagation()}

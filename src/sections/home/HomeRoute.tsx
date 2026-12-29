@@ -27,7 +27,7 @@ export function HomeRoute({
   ...props
 }: Omit<HomePageProps, "onNavigate"> & {
   myProfileHref: string;
-  mobile: Omit<MobileHomeProps, "initialFeed">;
+  mobile: Omit<MobileHomeProps, "initialFeed" | "homeAd">;
 }) {
   const router = useRouter();
   const isMobile = useSyncExternalStore(
@@ -51,7 +51,13 @@ export function HomeRoute({
       <div className="hidden md:block">
         <HomePage {...props} onNavigate={navigate} />
       </div>
-      {isMobile ? <MobileHome {...mobile} initialFeed={props.initialFeed} /> : null}
+      {isMobile ? (
+        <MobileHome
+          {...mobile}
+          initialFeed={props.initialFeed}
+          homeAd={props.homeAd ?? null}
+        />
+      ) : null}
     </>
   );
 }

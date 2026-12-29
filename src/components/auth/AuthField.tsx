@@ -6,7 +6,7 @@ import type { ChangeEvent, ReactNode, Ref } from "react";
 type AuthFieldProps = {
   id: string;
   label: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "date";
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   autoComplete?: string;

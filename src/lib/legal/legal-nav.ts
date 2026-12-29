@@ -1,0 +1,48 @@
+import {
+  CircleHelp,
+  FileText,
+  Info,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+
+export const LEGAL_SUPPORT_EMAIL = "support@system101.network";
+
+export type LegalNavItem = {
+  id: "terms" | "privacy" | "about" | "help";
+  label: string;
+  href: string;
+  description: string;
+  icon: LucideIcon;
+};
+
+export const LEGAL_NAV_ITEMS: LegalNavItem[] = [
+  {
+    id: "terms",
+    label: "Terms",
+    href: "/legal/terms",
+    description: "Rules for using De'System",
+    icon: FileText,
+  },
+  {
+    id: "privacy",
+    label: "Privacy",
+    href: "/privacy",
+    description: "What we store and why",
+    icon: ShieldCheck,
+  },
+  {
+    id: "about",
+    label: "About",
+    href: "/about",
+    description: "The network and its purpose",
+    icon: Info,
+  },
+  {
+    id: "help",
+    label: "Help",
+    href: "/how-it-works",
+    description: "How De'System works",
+    icon: CircleHelp,
+  },
+];

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   description: SITE.description,
   authors: [{ name: SITE.name, url: SITE.url }],
   creator: SITE.name,
-  publisher: SITE.legalName,
+  publisher: SITE.name,
   category: "social",
   icons: {
     icon: [

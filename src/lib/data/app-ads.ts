@@ -1,7 +1,7 @@
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
-import type { AdBilling, AdCampaignRecord, AdPlacement, AdTierId } from "@/lib/app-ads";
+import { pickWeightedAd, type AdBilling, type AdCampaignRecord, type AdPlacement, type AdTierId } from "@/lib/app-ads";
 export type { AdCampaignRecord } from "@/lib/app-ads";
 
 export type ActiveAdCampaign = Pick<
@@ -12,6 +12,7 @@ export type ActiveAdCampaign = Pick<
   | "pitch"
   | "cta"
   | "destination_url"
+  | "video_url"
   | "placements"
   | "ends_at"
 >;
@@ -27,6 +28,7 @@ function normalize(row: Record<string, unknown>): Omit<AdCampaignRecord, "impres
     pitch: row.pitch as string,
     cta: (row.cta as string | null) ?? "Learn more",
     destination_url: row.destination_url as string,
+    video_url: (row.video_url as string | null) ?? null,
     placements: ((row.placements as string[] | null) ?? ["in-list"]) as AdPlacement[],
     status: row.status as AdCampaignRecord["status"],
     payment_reference: (row.payment_reference as string | null) ?? null,
@@ -58,7 +60,7 @@ export async function listMyCampaigns(): Promise<AdCampaignRecord[]> {
   const { data } = await admin
     .from("app_ad_campaigns")
     .select(
-      "id,owner_id,tier,billing,price_kes_cents,brand_name,pitch,cta,destination_url,placements,status,payment_reference,starts_at,ends_at,created_at,updated_at",
+      "id,owner_id,tier,billing,price_kes_cents,brand_name,pitch,cta,destination_url,video_url,placements,status,payment_reference,starts_at,ends_at,created_at,updated_at",
     )
     .eq("owner_id", user.id)
     .order("created_at", { ascending: false });
@@ -79,19 +81,26 @@ export async function listMyCampaigns(): Promise<AdCampaignRecord[]> {
   });
 }
 
-/** Active campaigns eligible for the Discover sponsored slot. */
-export async function listActiveCampaigns(): Promise<ActiveAdCampaign[]> {
+/** Active campaigns eligible for a placement (Apps directory card or Home video). */
+export async function listActiveCampaigns(
+  placement: AdPlacement = "in-list",
+): Promise<ActiveAdCampaign[]> {
   const admin = supabaseAdmin();
   const nowIso = new Date().toISOString();
   const { data } = await admin
     .from("app_ad_campaigns")
-    .select("id,tier,brand_name,pitch,cta,destination_url,placements,ends_at,status,starts_at")
+    .select("id,tier,brand_name,pitch,cta,destination_url,video_url,placements,ends_at,status,starts_at")
     .eq("status", "active")
     .lte("starts_at", nowIso)
     .order("created_at", { ascending: false })
     .limit(30);
   const rows = (data ?? []) as Record<string, unknown>[];
-  const active = rows.filter((row) => !row.ends_at || String(row.ends_at) > nowIso);
+  const active = rows.filter(
+    (row) =>
+      (!row.ends_at || String(row.ends_at) > nowIso) &&
+      ((row.placements as string[] | null) ?? ["in-list"]).includes(placement) &&
+      (placement !== "home-video" || Boolean(row.video_url)),
+  );
   const expired = rows.filter((row) => row.ends_at && String(row.ends_at) <= nowIso);
   if (expired.length > 0) {
     await admin
@@ -107,9 +116,20 @@ export async function listActiveCampaigns(): Promise<ActiveAdCampaign[]> {
     pitch: row.pitch as string,
     cta: (row.cta as string | null) ?? "Learn more",
     destination_url: row.destination_url as string,
+    video_url: (row.video_url as string | null) ?? null,
     placements: ((row.placements as string[] | null) ?? ["in-list"]) as AdPlacement[],
     ends_at: (row.ends_at as string | null) ?? null,
   }));
+}
+
+export async function listActiveHomeVideoCampaigns(): Promise<ActiveAdCampaign[]> {
+  return listActiveCampaigns("home-video");
+}
+
+/** One weighted Home feed video campaign for the current UTC day. */
+export async function activeHomeVideoAd(): Promise<ActiveAdCampaign | null> {
+  const campaigns = await listActiveCampaigns("home-video");
+  return pickWeightedAd(campaigns, Math.floor(Date.now() / 86_400_000));
 }
 
 export async function myCampaignsForServer(): Promise<AdCampaignRecord[]> {

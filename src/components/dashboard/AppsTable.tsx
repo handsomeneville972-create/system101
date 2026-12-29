@@ -20,7 +20,7 @@ function Status({ status }: { status: string | null }) {
           : "rounded-full border border-amber-400/20 px-2 py-0.5 text-[10px] text-amber-300/80"
       }
     >
-      {status === "unpaid" || !status ? "draft / unpaid" : status === "live_under_review" ? "live ? under review" : status}
+      {status === "unpaid" || !status ? "draft" : status === "live_under_review" ? "live ? under review" : status}
     </span>
   );
 }
@@ -105,7 +105,7 @@ export function AppsTable({
                 <td className="px-4 py-2.5 text-right">
                   {app.status === "unpaid" || app.status === "draft" ? (
                     <Link
-                      href={`/apps/publish/checkout/${app.id}`}
+                      href={`/apps/publish/edit/${app.id}`}
                       className="text-amber-300/80 hover:text-amber-200"
                     >
                       Finish publishing

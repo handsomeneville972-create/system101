@@ -8,7 +8,7 @@ Send from `noreply@system101.network` only after the domain is verified with the
 email provider and SPF, DKIM and DMARC are published.
 
 Brand: `De\`System` · site `https://system101.network` · support
-`support@001system.dev` · logo `https://system101.network/icon-512.png`.
+`support@system101.network` · logo `https://system101.network/icon-512.png`.
 
 ## Confirm signup
 

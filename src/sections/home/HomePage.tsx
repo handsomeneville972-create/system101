@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   deleteHomePost,
   loadMoreHomePosts,
 } from "@/lib/actions/home-posts";
 import type { HomePost } from "@/lib/home-feed";
+import type { ActiveAdCampaign } from "@/lib/data/app-ads";
+import { HomeVideoAdCard } from "@/components/ads/HomeVideoAdCard";
 import {
   applyPostEngagement,
   clearPostEngagement,
@@ -32,6 +34,7 @@ export type HomePageProps = {
   viewer: HomeViewer;
   initialFeed: HomePost[];
   initialCursor: string | null;
+  homeAd?: ActiveAdCampaign | null;
   onNavigate: (section: "profile" | "suggy") => void;
 };
 
@@ -62,6 +65,7 @@ export function HomePage({
   viewer,
   initialFeed,
   initialCursor,
+  homeAd = null,
 }: HomePageProps) {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
@@ -294,9 +298,10 @@ export function HomePage({
 
   const refresh = useCallback(() => router.refresh(), [router]);
 
-  const postList = useMemo(
-    () =>
-      posts.map((post) => (
+  const postList = useMemo(() => {
+    const adIndex = posts.length > 0 ? Math.min(1, posts.length - 1) : -1;
+    return posts.flatMap((post, index) => {
+      const card = (
         <SocialPostCard
           key={post.id}
           post={post}
@@ -305,9 +310,18 @@ export function HomePage({
           onOpen={handleOpenPost}
           onRefresh={refresh}
         />
-      )),
-    [handleDelete, handleOpenPost, posts, refresh, showToast],
-  );
+      );
+      if (homeAd && index === adIndex) {
+        return [
+          <Fragment key={`${post.id}-wrap`}>
+            {card}
+            <HomeVideoAdCard campaign={homeAd} variant="desktop" />
+          </Fragment>,
+        ];
+      }
+      return [card];
+    });
+  }, [handleDelete, handleOpenPost, homeAd, posts, refresh, showToast]);
 
   return (
     <div className="min-h-screen w-full">

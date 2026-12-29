@@ -6,6 +6,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireUser } from "@/lib/auth";
 import { INTERESTS } from "@/lib/domain";
+import { verifyMinimumAge } from "@/lib/age";
 import { actionRateLimit } from "@/lib/action-limit";
 import { checkUsername, usernameError } from "@/lib/username";
 import {
@@ -122,6 +123,22 @@ export async function completeOnboarding(
   });
   if (limited) return { error: limited };
 
+  const sb = await supabaseServer();
+  const { data: profileGate } = await sb
+    .from("profiles")
+    .select("age_gate_required, age_verified_at")
+    .eq("id", user.id)
+    .maybeSingle();
+  const requiresAgeVerification = Boolean(
+    profileGate?.age_gate_required && !profileGate?.age_verified_at,
+  );
+  let verifiedBirthDate: string | null = null;
+  if (requiresAgeVerification) {
+    const ageCheck = verifyMinimumAge(String(formData.get("birth_date") ?? ""));
+    if (!ageCheck.ok) return { error: ageCheck.error };
+    verifiedBirthDate = ageCheck.birthDate;
+  }
+
   const displayName = String(formData.get("display_name") ?? "").trim();
   const interest = String(formData.get("interest") ?? "").trim();
   const goals = String(formData.get("goals") ?? "").trim();
@@ -136,7 +153,6 @@ export async function completeOnboarding(
   }
   if (goals.length > 200) return { error: "Goals are too long." };
 
-  const sb = await supabaseServer();
   const { data, error } = await sb.rpc("set_username", {
     p_username: usernameCheck.username,
   });
@@ -174,6 +190,26 @@ export async function completeOnboarding(
     })
     .eq("id", user.id);
   if (profileError) return { error: profileError.message };
+
+  if (requiresAgeVerification && verifiedBirthDate) {
+    const verifiedAt = new Date().toISOString();
+    const admin = supabaseAdmin();
+    const { data: authUser } = await admin.auth.admin.getUserById(user.id);
+    const appMetadata = {
+      ...((authUser.user?.app_metadata ?? {}) as Record<string, unknown>),
+      birth_date: verifiedBirthDate,
+      age_verified_at: verifiedAt,
+    };
+    const { error: metaError } = await admin.auth.admin.updateUserById(user.id, {
+      app_metadata: appMetadata,
+    });
+    if (metaError) return { error: "Could not save age verification. Try again." };
+    const { error: gateError } = await admin
+      .from("profiles")
+      .update({ age_verified_at: verifiedAt })
+      .eq("id", user.id);
+    if (gateError) return { error: "Could not save age verification. Try again." };
+  }
 
   revalidatePath("/home");
   revalidatePath("/onboarding");

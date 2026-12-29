@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BadgeCheck,
   Ban,
   Bookmark,
   BookOpen,
@@ -34,6 +33,8 @@ import {
 import { toggleNetwork } from "@/lib/actions/connections";
 import { createHomePost } from "@/lib/actions/home-posts";
 import type { HomePost } from "@/lib/home-feed";
+import type { ActiveAdCampaign } from "@/lib/data/app-ads";
+import { HomeVideoAdCard } from "@/components/ads/HomeVideoAdCard";
 import { relativeTime } from "@/lib/home-feed";
 import {
   toggleHomePostLike,
@@ -100,6 +101,7 @@ export type MobileHomeProps = {
   signals: MobileHomeSignal[];
   unreadMessages: number;
   unreadNotifications: number;
+  homeAd?: ActiveAdCampaign | null;
 };
 
 type ToastState = {
@@ -208,6 +210,7 @@ function homePostToFeedPost(
 export function MobileHome(props: MobileHomeProps) {
   const {
     initialFeed,
+    homeAd = null,
     viewer,
     accounts,
     connections,
@@ -1018,14 +1021,15 @@ export function MobileHome(props: MobileHomeProps) {
 
             {screen === "home" && !loading && pillar === "Posts" ? (
               <div>
-                {visibleFeed.map((post) => {
+                {visibleFeed.map((post, feedIndex) => {
                   const repostCount =
                     repostCounts[post.id] ?? post.repostCount ?? 0;
                   const isLiked = liked.has(post.id);
                   const isReposted = reposted.has(post.id);
                   const isSaved = saved.has(post.id);
                   const isNetworked = networkingHandles.has(post.handle);
-                  return (
+                  const adIndex = visibleFeed.length > 0 ? Math.min(1, visibleFeed.length - 1) : -1;
+                  const article = (
                     <article
                       key={post.id}
                       id={`post-${post.id}`}
@@ -1286,6 +1290,15 @@ export function MobileHome(props: MobileHomeProps) {
                       </div>
                     </article>
                   );
+                  if (homeAd && feedIndex === adIndex) {
+                    return (
+                      <Fragment key={`${post.id}-wrap`}>
+                        {article}
+                        <HomeVideoAdCard campaign={homeAd} variant="mobile" />
+                      </Fragment>
+                    );
+                  }
+                  return article;
                 })}
                 {visibleFeed.length === 0 ? (
                   <MobileEmptyState icon={SquarePen} label="No posts to show" />

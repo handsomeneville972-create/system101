@@ -21,17 +21,24 @@ export async function POST(req: Request) {
   if (!body) return json({ error: "Invalid payload" }, 400);
   const campaignId = String(body.campaignId ?? "");
   const kind = body.kind === "click" ? "click" : body.kind === "impression" ? "impression" : "";
-  const placement = body.placement === "in-list" ? "in-list" : "in-list";
+  const placement = body.placement === "home-video" ? "home-video" : "in-list";
   if (!campaignId || !kind) return json({ error: "Missing campaign event" }, 400);
 
   const admin = supabaseAdmin();
   const { data: campaign } = await admin
     .from("app_ad_campaigns")
-    .select("id,status,starts_at,ends_at,destination_url")
+    .select("id,status,starts_at,ends_at,destination_url,placements,video_url")
     .eq("id", campaignId)
     .maybeSingle();
   if (!campaign || campaign.status !== "active") {
     return json({ error: "Campaign is not active" }, 404);
+  }
+  const allowedPlacements = (campaign.placements as string[] | null) ?? ["in-list"];
+  if (!allowedPlacements.includes(placement)) {
+    return json({ error: "Campaign is not enabled for this placement" }, 400);
+  }
+  if (placement === "home-video" && !campaign.video_url) {
+    return json({ error: "Campaign has no video" }, 400);
   }
   const now = Date.now();
   if (campaign.starts_at && Date.parse(campaign.starts_at) > now) {

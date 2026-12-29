@@ -74,13 +74,13 @@ export default async function AppPage({
       {app.status === "unpaid" ? (
         <div className="mx-auto max-w-5xl px-3 pt-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/30 bg-amber-200/10 px-4 py-3 text-[13px] text-amber-100">
-            <span className="font-bold">Awaiting payment.</span>
-            Only you can see this app until the one-time listing fee is paid.
+            <span className="font-bold">Draft listing.</span>
+            Only you can see this app until you edit and save it. App listings are free.
             <Link
-              href={`/apps/publish/checkout/${app.id}`}
+              href={`/apps/publish/edit/${app.id}`}
               className="ml-auto rounded-full bg-white px-4 py-1.5 text-[12px] font-bold text-zinc-950"
             >
-              Pay to go live
+              Edit and publish
             </Link>
           </div>
         </div>

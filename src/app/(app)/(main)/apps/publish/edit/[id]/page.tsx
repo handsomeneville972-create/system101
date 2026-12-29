@@ -13,11 +13,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-function feeLabel() {
-  const cents = Number(process.env.APP_LISTING_FEE_CENTS ?? 499);
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
 export default async function EditAppPage({
   params,
 }: {
@@ -64,10 +59,10 @@ export default async function EditAppPage({
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-6 text-zinc-400">
             {app.status === "live_under_review"
-              ? "Saving updates the live listing. It stays live to the public under review until approved, and you are never charged again."
+              ? "Saving updates the live listing. It stays live to the public under review until approved."
               : app.status === "approved"
-                ? "Saving updates the live listing. It stays live and you are never charged again."
-                : "This listing is still private and unpaid. Saving keeps it private until you pay the listing fee."}
+                ? "Saving updates the live listing. It stays live."
+                : "This is an older draft listing. Saving moves it live to the public under review."}
           </p>
         </div>
         {(app.status === "approved" || app.status === "live_under_review") ? (
@@ -82,7 +77,7 @@ export default async function EditAppPage({
       </div>
 
       <div className="mt-6">
-        <AppWizard existing={app} feeLabel={feeLabel()} />
+        <AppWizard existing={app} />
       </div>
     </div>
   );

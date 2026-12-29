@@ -305,7 +305,6 @@ export function AppsDirectory({
   campaigns,
   activeCampaigns,
   adSeed,
-  feeLabel,
   initialTab = "discover",
   initialQuery = "",
   initialAlt = "",
@@ -315,7 +314,6 @@ export function AppsDirectory({
   campaigns: AdCampaignRecord[];
   activeCampaigns: ActiveAdCampaign[];
   adSeed: number;
-  feeLabel: string;
   initialTab?: AppsTab;
   initialQuery?: string;
   initialAlt?: string;
@@ -1054,7 +1052,7 @@ export function AppsDirectory({
                       ? "Approved"
                       : app.status === "live_under_review"
                         ? "Live · Under review"
-                        : "Draft / Unpaid";
+                        : "Draft";
                   const publicHref = `/apps/${app.slug ?? app.id}${
                     app.status === "unpaid" ? "?preview=1" : ""
                   }`;
@@ -1094,14 +1092,6 @@ export function AppsDirectory({
                         ))}
                       </div>
                       <div className="mt-4 flex flex-wrap items-center gap-2">
-                        {app.status === "unpaid" ? (
-                          <Link
-                            href={`/apps/publish/checkout/${app.id}`}
-                            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-amber-200 px-4 py-2.5 text-[13px] font-bold text-zinc-950 hover:bg-amber-100"
-                          >
-                            Pay {feeLabel} to go live <ArrowRight size={14} aria-hidden />
-                          </Link>
-                        ) : null}
                         <Link
                           href={`/apps/publish/edit/${app.id}`}
                           className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-3)] px-4 py-2 text-[13px] font-bold text-zinc-100 hover:bg-zinc-700"
@@ -1144,12 +1134,12 @@ export function AppsDirectory({
             <div className="card p-4 sm:p-5">
               <h2 className="text-[20px] font-bold tracking-tight">Submit app</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-[var(--silver)]">
-                Upload your icon and 1–3 screenshots, enter your details, then pay the one-time{" "}
-                {feeLabel} listing fee from My Apps. Until paid it stays private in My Apps;
-                after payment it goes live to the public while under review.
+                Upload your icon and 1–3 screenshots, enter your details, and submit.
+                Listing an app is free. Basic and Pro include 1 listing; Plus includes up to 5.
+                Submissions go live to the public while under review.
               </p>
               <div className="mt-4">
-                <AppWizard feeLabel={feeLabel} />
+                <AppWizard />
               </div>
             </div>
           </div>
@@ -1235,11 +1225,13 @@ function AdvertiseView({
   campaigns: AdCampaignRecord[];
 }) {
   const [billing, setBilling] = useState<AdBilling>("monthly");
+  const [placement, setPlacement] = useState<"in-list" | "home-video">("in-list");
   const [selectedTier, setSelectedTier] = useState<AdTierId | null>(null);
   const [brandName, setBrandName] = useState("");
   const [pitch, setPitch] = useState("");
   const [cta, setCta] = useState("Learn more");
   const [destinationUrl, setDestinationUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -1247,6 +1239,10 @@ function AdvertiseView({
     if (!selectedTier) return;
     if (!brandName.trim() || !pitch.trim() || !/^https:\/\//i.test(destinationUrl.trim())) {
       setError("Enter brand name, pitch and a valid https:// destination URL.");
+      return;
+    }
+    if (placement === "home-video" && !/^https:\/\//i.test(videoUrl.trim())) {
+      setError("Enter a valid https:// video URL for the Home feed video ad.");
       return;
     }
     setBusy(true);
@@ -1262,6 +1258,8 @@ function AdvertiseView({
           pitch,
           cta,
           destinationUrl,
+          placement,
+          videoUrl,
         }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
@@ -1284,9 +1282,9 @@ function AdvertiseView({
     <div className="pb-10 pt-2">
       <div className="flex flex-wrap items-end gap-3 px-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[22px] font-bold tracking-tight">Advertise on De&apos;System Apps</h2>
+          <h2 className="text-[22px] font-bold tracking-tight">Advertise on De&apos;System</h2>
           <p className="mt-0.5 text-[13px] text-[var(--silver)]">
-            Sponsored placement in the Discover grid, clearly labelled as an ad.
+            Sponsored Apps directory placement or a Home feed video promotion, clearly labelled as an ad. Never shown in private chats.
           </p>
         </div>
         <div className="inline-flex rounded-full bg-[var(--surface-3)] p-1" role="group" aria-label="Billing period">
@@ -1304,6 +1302,26 @@ function AdvertiseView({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 px-1" role="group" aria-label="Ad placement">
+        {([
+          ["in-list", "Apps directory"],
+          ["home-video", "Home feed video"],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={placement === value}
+            onClick={() => { setPlacement(value); setError(""); }}
+            className={`rounded-full px-4 py-1.5 text-[12.5px] font-bold transition ${placement === value ? "bg-white text-zinc-950" : "border border-[var(--line)] text-[var(--silver)] hover:text-white"}`}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="text-[11.5px] text-[var(--muted)]">
+          {placement === "home-video" ? "Video plays in the Home feed for Basic members; hidden for Pro and Plus." : "Card appears in Discover results for Basic members; hidden for Pro and Plus."}
+        </span>
       </div>
 
       <div className="mt-4 grid gap-3 p-1 lg:grid-cols-3">
@@ -1408,6 +1426,27 @@ function AdvertiseView({
                 placeholder="https://example.com"
               />
             </label>
+            {placement === "home-video" ? (
+              <label className="text-[12px] font-semibold text-[var(--silver)] sm:col-span-2">
+                Video URL (HTTPS MP4/WebM)
+                <input
+                  value={videoUrl}
+                  onChange={(event) => setVideoUrl(event.target.value)}
+                  className={`${inputClass} mt-1.5`}
+                  placeholder="https://cdn.example.com/ad.mp4"
+                />
+                {/^https:\/\//i.test(videoUrl.trim()) ? (
+                  <video
+                    src={videoUrl.trim()}
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="mt-2 max-h-44 w-full rounded-xl border border-white/10 bg-black object-contain"
+                  />
+                ) : null}
+              </label>
+            ) : null}
           </div>
           {error ? (
             <p role="alert" className="mt-3 text-[13px] font-semibold text-red-300">
@@ -1470,7 +1509,7 @@ function AdvertiseView({
                 <p className="mt-2 text-[12px] font-semibold text-[var(--silver)]">
                   {campaign.tier[0].toUpperCase() + campaign.tier.slice(1)} · {campaign.billing} ·{" "}
                   {formatKes(campaign.price_kes_cents)} · Placement:{" "}
-                  {campaign.placements.map((placement) => placement === "in-list" ? "In-list" : placement).join(", ") || "In-list"}
+                  {campaign.placements.map((slot) => slot === "home-video" ? "Home feed video" : "Apps directory").join(", ") || "Apps directory"}
                 </p>
                 {campaign.ends_at ? (
                   <p className="mt-0.5 text-[12px] text-[var(--muted)]">

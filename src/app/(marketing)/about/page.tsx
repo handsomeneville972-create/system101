@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
-  description: `${SITE.name} is a members' network for builders, run by ${SITE.legalName}. Small rooms, visible decisions, and a place for the work you want to be known for.`,
+  description: `${SITE.name} is a members' network for builders. Small rooms, visible decisions, and a place for the work you want to be known for.`,
   path: "/about",
 });
 
@@ -63,10 +63,9 @@ export default function AboutPage() {
           directory of apps built by members.
         </p>
         <p>
-          It is built and operated by {SITE.legalName}, which also owns the
-          name. {SITE.name} began in {SITE.founded}. The rooms, the books, the
-          courses and the apps are all member work; the platform provides the
-          structure and stays out of the way.
+          {SITE.name} began in {SITE.founded}. The rooms, the books, the courses
+          and the apps are all member work; the platform provides the structure
+          and stays out of the way.
         </p>
       </div>
 
@@ -102,9 +101,9 @@ export default function AboutPage() {
       </h2>
       <div className="mt-4 space-y-4 text-base leading-7 text-zinc-400">
         <p>
-          {SITE.name} is a project of {SITE.legalName}. Accounts are free. Paid
+          {SITE.name} is a members' network for builders. Accounts are free. Paid
           ebooks are priced in US dollars with a $2.99 minimum, and authors keep
-          90% of each sale. App listings carry a one-time fee. Payments are
+          90% of each sale. App listings are free. Payments are
           processed by Paystack.
         </p>
         <p>

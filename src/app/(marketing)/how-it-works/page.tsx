@@ -40,13 +40,13 @@ const STEPS = [
   {
     number: "06",
     heading: "Get paid",
-    body: "Paid ebooks are priced in US dollars with a $2.99 minimum. Authors keep 90% of each sale and the platform keeps 10%. App listings carry a one-time fee. Paystack processes the payment; payouts are requested from your dashboard once your balance clears the payout minimum.",
+    body: "Paid ebooks are priced in US dollars with a $2.99 minimum. Authors keep 90% of each sale and the platform keeps 10%. App listings are free. Paystack processes payments; payouts are requested from your dashboard once your balance clears the payout minimum.",
   },
 ] as const;
 
 export default function HowItWorksPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
+    <div id="help" className="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
       <Breadcrumbs
         path="/how-it-works"
         items={[
@@ -131,7 +131,7 @@ export default function HowItWorksPage() {
           <p className="mt-2 text-sm leading-6 text-zinc-400">
             An account is free. Reading free ebooks and watching courses is
             free. Paid ebooks are set by the author, with a $2.99 minimum, and
-            the platform takes 10%. Listing an app carries a one-time fee shown
+            the platform takes 10%. Listing an app is free; paid promotion is shown
             at checkout. There is no subscription.
           </p>
         </section>

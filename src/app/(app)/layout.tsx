@@ -50,6 +50,14 @@ export default async function AppLayout({
     listAccountMenuOptions(user.id),
     getViewerEntitlements(user.id),
   ]);
+  if (
+    profile?.age_gate_required &&
+    !profile.age_verified_at &&
+    pathname !== "/onboarding" &&
+    !isPublicProfilePath(pathname)
+  ) {
+    redirect("/onboarding?age=1");
+  }
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
   const displayName =
     profile?.display_name?.trim() ||

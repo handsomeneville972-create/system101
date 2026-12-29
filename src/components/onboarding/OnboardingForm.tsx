@@ -22,6 +22,8 @@ function Submit() {
 
 export function OnboardingForm({
   profile,
+  requiresAgeVerification = false,
+  initialBirthDate = "",
 }: {
   profile: {
     display_name: string | null;
@@ -29,6 +31,8 @@ export function OnboardingForm({
     interest: string | null;
     goals: string | null;
   } | null;
+  requiresAgeVerification?: boolean;
+  initialBirthDate?: string;
 }) {
   const [state, action] = useActionState(completeOnboarding, initial);
 
@@ -58,6 +62,24 @@ export function OnboardingForm({
           </option>
         ))}
       </select>
+      {requiresAgeVerification ? (
+        <div>
+          <label className="block text-[12px] font-semibold text-zinc-300">
+            Date of birth
+            <input
+              type="date"
+              name="birth_date"
+              required
+              defaultValue={initialBirthDate}
+              autoComplete="bday"
+              className="mt-1.5 w-full rounded-md border hairline bg-black px-3 py-2 text-sm text-zinc-100"
+            />
+          </label>
+          <p className="mt-1 text-[11px] text-zinc-500">
+            You must be at least 13 years old to use De&apos;System.
+          </p>
+        </div>
+      ) : null}
       <textarea
         name="goals"
         defaultValue={profile?.goals ?? ""}

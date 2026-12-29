@@ -65,10 +65,8 @@ const LABEL = "block text-[12px] font-semibold text-[var(--silver)]";
 
 export function AppWizard({
   existing,
-  feeLabel,
 }: {
   existing?: AppOwnerRecord;
-  feeLabel: string;
 }) {
   const editing = !!existing;
   const [values, setValues] = useState<AppFormValues>(
@@ -721,8 +719,8 @@ export function AppWizard({
 
             <div className="rounded-2xl bg-black/30 px-4 py-3 text-[13px] leading-relaxed text-[var(--silver)]">
               {editing
-                ? "Saving keeps this listing private until paid unless it is already live."
-                : `After submitting, this app is visible only in My Apps until you pay the one-time ${feeLabel} fee. Once paid it goes live immediately.`}
+                ? "Saving updates this listing. Live listings stay live under review; editing is free."
+                : "After submitting, your app goes live to the public under review with an Under review badge. Listing an app is free."}
             </div>
           </div>
         ) : null}

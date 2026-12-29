@@ -39,12 +39,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
       <footer className="auth-footer">
         <span>
-          {SITE.name} · From {SITE.legalName}
+          {SITE.name}
         </span>
         <span className="auth-footer-links">
           <a href={`mailto:${SITE.email}`}>Support</a>
           <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
+          <Link href="/legal/terms">Terms</Link>
         </span>
       </footer>
     </div>

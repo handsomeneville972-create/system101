@@ -32,6 +32,40 @@ function isProtected(path: string) {
   return PROTECTED.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
+function isPublicProfilePath(path: string) {
+  return (
+    path === "/profile" ||
+    path.startsWith("/profile/") ||
+    /^\/(?:@|%40)[^/]+\/?$/i.test(path)
+  );
+}
+
+/**
+ * New accounts must confirm they meet the minimum age during onboarding.
+ * Enforce the gate in the proxy so the redirect is a real HTTP redirect before
+ * any authenticated page shell streams. Existing profiles default to false.
+ */
+async function ageGateRedirect(
+  request: NextRequest,
+  userId: string,
+  cookiesToSet: CookieToSet[],
+) {
+  const path = request.nextUrl.pathname;
+  if (path === "/onboarding" || isPublicProfilePath(path)) {
+    return null;
+  }
+  const { data, error } = await supabaseAdmin()
+    .from("profiles")
+    .select("age_gate_required, age_verified_at")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error || !data?.age_gate_required || data.age_verified_at) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = "/onboarding";
+  url.search = "?age=1";
+  return withCookies(NextResponse.redirect(url), cookiesToSet);
+}
+
 function hasAuthCookie(request: NextRequest) {
   return request.cookies
     .getAll()
@@ -319,6 +353,11 @@ export async function proxy(request: NextRequest) {
   request.headers.set(INTERNAL_AUTH_CHECKED, "1");
   request.headers.set(INTERNAL_USER_ID, userId);
   if (userEmail) request.headers.set(INTERNAL_USER_EMAIL, userEmail);
+
+  if (protectedRoute) {
+    const ageRedirect = await ageGateRedirect(request, userId, cookiesToSet);
+    if (ageRedirect) return ageRedirect;
+  }
 
   return withCookies(
     NextResponse.next({ request: { headers: request.headers } }),

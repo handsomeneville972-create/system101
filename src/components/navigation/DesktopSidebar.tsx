@@ -41,7 +41,7 @@ type DesktopSidebarProps = {
 };
 
 const LEGAL_LINKS = [
-  ["Terms", "/terms"],
+  ["Terms", "/legal/terms"],
   ["Privacy", "/privacy"],
   ["About", "/about"],
   ["Help", "/how-it-works"],

@@ -63,7 +63,7 @@ export default function ContactPage() {
           {SITE.email}
         </a>
         <p className="mt-3 text-sm leading-6 text-zinc-400">
-          {SITE.name} is a project of {SITE.legalName}. There is no public
+          {SITE.name} is a members' network for builders. There is no public
           phone line or walk-in address.
         </p>
       </div>

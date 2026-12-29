@@ -12,12 +12,12 @@ export function TrustPanel() {
             Who is behind it
           </p>
           <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance">
-            Built by {SITE.legalName}.
+            Built for builders.
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-6 text-zinc-400">
             {SITE.name} began in {SITE.founded} as a place for builders to find
             their people without shouting into another feed. It is built and
-            operated by {SITE.legalName}. The reading, the courses, the apps and
+            built for members. The reading, the courses, the apps and
             the rooms are all member work.
           </p>
           <div className="mt-6 flex flex-wrap gap-4 text-sm">
