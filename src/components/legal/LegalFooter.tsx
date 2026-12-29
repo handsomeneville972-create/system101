@@ -23,13 +23,14 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/about", label: "About", delay: 80 },
       { href: "/how-it-works", label: "Help", delay: 120 },
+      { href: "/faq", label: "FAQ", delay: 160 },
     ],
   },
   {
     title: "Support",
     links: [
-      { href: `mailto:${LEGAL_SUPPORT_EMAIL}`, label: LEGAL_SUPPORT_EMAIL, delay: 160 },
-      { href: "/how-it-works#help", label: "Help center", delay: 200 },
+      { href: `mailto:${LEGAL_SUPPORT_EMAIL}`, label: LEGAL_SUPPORT_EMAIL, delay: 200 },
+      { href: "/how-it-works#help", label: "Help center", delay: 240 },
     ],
   },
 ];

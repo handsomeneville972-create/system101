@@ -2,6 +2,7 @@ import {
   CircleHelp,
   FileText,
   Info,
+  List,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -9,7 +10,7 @@ import {
 export const LEGAL_SUPPORT_EMAIL = "support@system101.network";
 
 export type LegalNavItem = {
-  id: "terms" | "privacy" | "about" | "help";
+  id: "terms" | "privacy" | "about" | "help" | "faq";
   label: string;
   href: string;
   description: string;
@@ -44,5 +45,12 @@ export const LEGAL_NAV_ITEMS: LegalNavItem[] = [
     href: "/how-it-works",
     description: "How De'System works",
     icon: CircleHelp,
+  },
+  {
+    id: "faq",
+    label: "FAQ",
+    href: "/faq",
+    description: "Answers to common questions",
+    icon: List,
   },
 ];

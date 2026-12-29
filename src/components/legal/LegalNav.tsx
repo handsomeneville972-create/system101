@@ -59,6 +59,23 @@ function OctagonIcon({
           <path d="M8 7.1v4.5" />
           <circle cx="8" cy="4.55" r="0.95" fill="currentColor" stroke="none" />
         </svg>
+      ) : item.id === "faq" ? (
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="legal-nav-icon legal-nav-icon-faq"
+          aria-hidden="true"
+        >
+          <path d="M2.4 4.1h5.2M2.4 8h4.3M2.4 11.9h5.2" />
+          <path d="M10.7 5.1a1.8 1.8 0 1 1 2.4 2.4c-.9.4-1.1.8-1.1 1.5" />
+          <circle cx="12" cy="11.8" r="0.72" fill="currentColor" stroke="none" />
+        </svg>
       ) : (
         <Icon size={16} strokeWidth={1.65} className="legal-nav-icon" />
       )}
