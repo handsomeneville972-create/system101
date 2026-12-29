@@ -13,6 +13,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { appsByUploader, type AppListItem } from "@/lib/data/apps";
 import { listEbooks, type EbookListItem } from "@/lib/data/ebooks";
+import { premiumBadgeUserIds } from "@/lib/entitlements";
 
 export type ProfileGroup = {
   slug: string;
@@ -32,6 +33,9 @@ export type PublicProfile = {
   interest_label: string | null;
   bio: string | null;
   goals: string | null;
+  verified: boolean;
+  premium_badge: boolean;
+  profile_theme: string;
   genderDisplay: GenderDisplay;
   created_at: string;
   groups: ProfileGroup[];
@@ -141,12 +145,12 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
   const sb = await supabaseServer();
   const { data } = await sb
     .from("profiles")
-    .select("id, display_name, username, avatar_url, interest, bio, goals, created_at")
+    .select("id, display_name, username, avatar_url, interest, bio, goals, verified, profile_theme, created_at")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
 
-  const [{ data: memberships }, ebooks, apps, avatarUrl, meta] = await Promise.all([
+  const [{ data: memberships }, ebooks, apps, avatarUrl, meta, premiumIds] = await Promise.all([
     sb
       .from("group_members")
       .select("role, groups(id, slug, name, interest, active)")
@@ -155,6 +159,7 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
     appsByUploader(id, 6),
     signedAvatar(data.avatar_url ?? null),
     userProfileMeta(id),
+    premiumBadgeUserIds([id]),
   ]);
   const bannerUrl = await signedBannerUrl(meta.bannerPath);
 
@@ -167,6 +172,9 @@ export const profileById = cache(async (id: string): Promise<PublicProfile | nul
 
   return {
     id: data.id as string,
+    verified: Boolean(data.verified),
+    premium_badge: premiumIds.has(id),
+    profile_theme: (data.profile_theme as string | null) ?? "default",
     display_name: (data.display_name as string | null) ?? null,
     username: (data.username as string | null) ?? "",
     avatar_path: (data.avatar_url as string | null) ?? null,

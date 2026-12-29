@@ -9,11 +9,7 @@ import { isExternalAvatarUrl } from "@/lib/avatar-url";
 import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
 import { resolveStorageUrl } from "@/lib/media-signing";
 import type { GiphyPickInput } from "@/lib/giphy-types";
-import {
-  CHAT_MAX_BODY,
-  CHAT_MAX_IMAGE_BYTES,
-  isChatImageMime,
-} from "@/lib/chat";
+import { CHAT_MAX_BODY, isChatImageMime } from "@/lib/chat";
 import {
   directChatSnapshot,
   directMessagesAfter,
@@ -26,6 +22,7 @@ import {
 } from "@/lib/data/direct-messages";
 import type { ChatReplyPreview } from "@/lib/data/messages";
 import { getParentAccessByRoom, roomVisibleToAccess } from "@/lib/data/chat-rooms";
+import { attachmentMaxMb, getViewerEntitlements } from "@/lib/entitlements";
 
 export type StartDirectResult =
   | { ok: true; conversationId: string; username: string | null }
@@ -69,7 +66,6 @@ export type RefreshDirectChatResult =
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PDF_MAX_BYTES = 10 * 1024 * 1024;
 
 function friendly(error: { code?: string; message?: string } | null): string {
   const text = error?.message ?? "";
@@ -116,8 +112,10 @@ type CheckedAttachment =
 function checkAttachment(
   attachment: DirectAttachmentInput,
   conversationId: string,
-  userId: string
+  userId: string,
+  maxMb: number,
 ): CheckedAttachment {
+  const maxBytes = maxMb * 1024 * 1024;
   if (
     typeof attachment !== "object" ||
     typeof attachment.path !== "string" ||
@@ -142,9 +140,9 @@ function checkAttachment(
     if (
       !Number.isInteger(attachment.bytes) ||
       attachment.bytes <= 0 ||
-      attachment.bytes > PDF_MAX_BYTES
+      attachment.bytes > maxBytes
     ) {
-      return { ok: false, error: "PDFs must be 10 MB or smaller." };
+      return { ok: false, error: `Attachments must be ${maxMb} MB or smaller.` };
     }
   } else if (kind === "gif") {
     if (attachment.mime !== "image/gif") {
@@ -153,9 +151,9 @@ function checkAttachment(
     if (
       !Number.isInteger(attachment.bytes) ||
       attachment.bytes <= 0 ||
-      attachment.bytes > CHAT_MAX_IMAGE_BYTES
+      attachment.bytes > maxBytes
     ) {
-      return { ok: false, error: "Images must be 5 MB or smaller." };
+      return { ok: false, error: `Attachments must be ${maxMb} MB or smaller.` };
     }
     for (const side of [attachment.width, attachment.height]) {
       if (side !== null && (!Number.isInteger(side) || side <= 0 || side > 20_000)) {
@@ -172,9 +170,9 @@ function checkAttachment(
     if (
       !Number.isInteger(attachment.bytes) ||
       attachment.bytes <= 0 ||
-      attachment.bytes > CHAT_MAX_IMAGE_BYTES
+      attachment.bytes > maxBytes
     ) {
-      return { ok: false, error: "Images must be 5 MB or smaller." };
+      return { ok: false, error: `Attachments must be ${maxMb} MB or smaller.` };
     }
     for (const side of [attachment.width, attachment.height]) {
       if (side !== null && (!Number.isInteger(side) || side <= 0 || side > 20_000)) {
@@ -320,7 +318,13 @@ export async function sendDirectMessage(
 
   let checked: Extract<CheckedAttachment, { ok: true }> | null = null;
   if (attachment && !giphy) {
-    const result = checkAttachment(attachment, input.conversationId, user.id);
+    const entitlements = await getViewerEntitlements(user.id);
+    const result = checkAttachment(
+      attachment,
+      input.conversationId,
+      user.id,
+      attachmentMaxMb(entitlements),
+    );
     if (!result.ok) return { ok: false, error: result.error };
     checked = result;
   }

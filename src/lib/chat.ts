@@ -1,5 +1,5 @@
 export const CHAT_MAX_BODY = 4000;
-export const CHAT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const CHAT_MAX_IMAGE_BYTES = 200 * 1024 * 1024;
 export const CHAT_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",

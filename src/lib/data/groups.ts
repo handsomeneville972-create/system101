@@ -65,6 +65,8 @@ export type GroupDetail = {
   active: boolean;
   leader_id: string | null;
   members_can_add_members: boolean;
+  is_private: boolean;
+  price_cents: number;
   members: {
     user_id: string;
     role: string;
@@ -109,7 +111,7 @@ export const groupBySlug = cache(async (slug: string): Promise<GroupDetail | nul
   const [groupResult, user] = await Promise.all([
     sb
       .from("groups")
-      .select("id, slug, name, interest, rules, active, leader_id, members_can_add_members")
+      .select("id, slug, name, interest, rules, active, leader_id, members_can_add_members, is_private, price_cents")
       .eq("slug", slug)
       .maybeSingle(),
     getUser(),

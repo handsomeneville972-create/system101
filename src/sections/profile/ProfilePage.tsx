@@ -7,7 +7,7 @@ import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
 import type { ProfileGroup } from "@/lib/data/profiles";
 import type { NetworkPerson } from "@/lib/data/network";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
 import { parseGenderDisplay, type GenderDisplay } from "@/lib/gender";
 
 export type ProfileViewer = {
@@ -22,11 +22,15 @@ export type ProfileViewer = {
   goals: string;
   category: string;
   genderDisplay?: GenderDisplay;
+  verified?: boolean;
+  premiumBadge?: boolean;
+  profileTheme?: string;
 };
 
 export type ProfilePageProps = {
   viewer: ProfileViewer;
   posts: ProfilePost[];
+  reposts?: ProfileRepost[];
   apps: AppListItem[];
   books: EbookListItem[];
   groups: ProfileGroup[];
@@ -39,6 +43,7 @@ export type ProfilePageProps = {
 export function ProfilePage({
   viewer,
   posts,
+  reposts = [],
   apps,
   books,
   groups,
@@ -62,8 +67,12 @@ export function ProfilePage({
           bio: viewer.bio,
           category: viewer.category,
           genderDisplay,
+          verified: Boolean(viewer.verified),
+          premiumBadge: Boolean(viewer.premiumBadge),
+          profileTheme: viewer.profileTheme ?? "default",
         }}
         posts={posts}
+        reposts={reposts}
         apps={apps}
         books={books}
         groups={groups}
@@ -86,8 +95,12 @@ export function ProfilePage({
         bio: viewer.bio,
         category: viewer.category,
         genderDisplay,
+        verified: Boolean(viewer.verified),
+        premiumBadge: Boolean(viewer.premiumBadge),
+        profileTheme: viewer.profileTheme ?? "default",
       }}
       posts={posts}
+      reposts={reposts}
       apps={apps}
       books={books}
       groups={groups}

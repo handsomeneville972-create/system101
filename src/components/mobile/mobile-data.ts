@@ -26,6 +26,7 @@ export type FeedPost = {
   hue: string;
   initials: string;
   verified: boolean;
+  premiumBadge?: boolean;
   text: string;
   media?: FeedMedia;
   likes: number;

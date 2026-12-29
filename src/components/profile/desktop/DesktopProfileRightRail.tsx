@@ -22,13 +22,13 @@ export function DesktopProfileRightRail({
     <aside className="dp-rail" aria-label="Search and trending">
       <div className="dp-rail-inner no-scrollbar">
         <div className="dp-rail-stack">
-          <form action="/apps" className="dp-search">
+          <form action="/search" className="dp-search">
             <Search size={18} aria-hidden="true" />
             <input
               type="search"
               name="q"
-              aria-label="Search"
-              placeholder="Search"
+              aria-label="Search De'System"
+              placeholder="Search posts, people, apps"
             />
           </form>
 

@@ -8,7 +8,7 @@ import { isExternalChatMedia, isGiphyMediaUrl } from "@/lib/chat-media";
 import { resolveStorageUrl } from "@/lib/media-signing";
 import { validatePostMediaPaths } from "@/lib/post-media";
 import type { GiphyPickInput } from "@/lib/giphy-types";
-import { CHAT_MAX_BODY, CHAT_MAX_IMAGE_BYTES, isChatImageMime, type ChatImageMime } from "@/lib/chat";
+import { CHAT_MAX_BODY, isChatImageMime, type ChatImageMime } from "@/lib/chat";
 import { SUGGY_RULES } from "@/lib/suggy";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -27,10 +27,10 @@ import {
 } from "@/lib/data/group-chat";
 import type { ChatReplyPreview } from "@/lib/data/messages";
 import { getParentAccessByRoom, roomVisibleToAccess } from "@/lib/data/chat-rooms";
+import { attachmentMaxMb, getViewerEntitlements } from "@/lib/entitlements";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PDF_MAX_BYTES = 10 * 1024 * 1024;
 
 type DbError = { code?: string; message?: string } | null;
 
@@ -171,8 +171,10 @@ function checkAttachment(
   attachment: GroupAttachmentInput,
   conversationId: string,
   userId: string,
-  allowPdf: boolean
+  allowPdf: boolean,
+  maxMb: number,
 ): string | null {
+  const maxBytes = maxMb * 1024 * 1024;
   if (
     typeof attachment !== "object" ||
     typeof attachment.path !== "string" ||
@@ -187,9 +189,9 @@ function checkAttachment(
     if (
       !Number.isInteger(attachment.bytes) ||
       attachment.bytes <= 0 ||
-      attachment.bytes > PDF_MAX_BYTES
+      attachment.bytes > maxBytes
     ) {
-      return "PDFs must be 10 MB or smaller.";
+      return `Attachments must be ${maxMb} MB or smaller.`;
     }
   } else {
     if (!isChatImageMime(attachment.mime)) {
@@ -202,9 +204,9 @@ function checkAttachment(
     if (
       !Number.isInteger(attachment.bytes) ||
       attachment.bytes <= 0 ||
-      attachment.bytes > CHAT_MAX_IMAGE_BYTES
+      attachment.bytes > maxBytes
     ) {
-      return "Images must be 5 MB or smaller.";
+      return `Attachments must be ${maxMb} MB or smaller.`;
     }
     for (const side of [attachment.width, attachment.height]) {
       if (side !== null && (!Number.isInteger(side) || side <= 0 || side > 20_000)) {
@@ -308,11 +310,13 @@ export async function sendGroupMessage(
       .select("kind")
       .limit(1);
     if (kindProbe && isMissingColumn(kindProbe)) allowPdf = false;
+    const entitlements = await getViewerEntitlements(user.id);
     const attachmentError = checkAttachment(
       attachment,
       access.conversationId,
       user.id,
-      allowPdf
+      allowPdf,
+      attachmentMaxMb(entitlements),
     );
     if (attachmentError) return { ok: false, error: attachmentError };
     kind = attachment.kind;

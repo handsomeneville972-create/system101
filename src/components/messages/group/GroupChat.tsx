@@ -109,7 +109,7 @@ import type { GroupMenuAction, GroupSection } from "./group-types";
 import { signalHasEnded } from "./group-ui";
 
 const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
-const PDF_MAX_BYTES = 10 * 1024 * 1024;
+const PDF_MAX_BYTES = 200 * 1024 * 1024;
 const PINNED_MIN_KEY = "gc-pinned-minimized";
 const PINNED_MIN_EVENT = "gc:pinned-min";
 let pinnedMinFallback = false;
@@ -219,7 +219,7 @@ function validateAttachment(
       (!file.type && /\.pdf$/i.test(file.name));
     if (!isPdf) return { ok: false, error: "Choose a PDF file." };
     if (file.size > PDF_MAX_BYTES) {
-      return { ok: false, error: "PDFs must be 10 MB or smaller." };
+      return { ok: false, error: "That file is larger than the 200 MB limit." };
     }
     return {
       ok: true,
@@ -238,7 +238,7 @@ function validateAttachment(
       return { ok: false, error: "Choose a GIF file." };
     }
     if (file.size > CHAT_MAX_IMAGE_BYTES) {
-      return { ok: false, error: "Images must be 5 MB or smaller." };
+      return { ok: false, error: "That image is larger than the 200 MB limit." };
     }
     return { ok: true, file, mime: "image/gif", ext: "gif" };
   }
@@ -250,7 +250,7 @@ function validateAttachment(
     return { ok: false, error: "Choose a JPEG, PNG, or WebP image." };
   }
   if (file.size > CHAT_MAX_IMAGE_BYTES) {
-    return { ok: false, error: "Images must be 5 MB or smaller." };
+    return { ok: false, error: "That image is larger than the 200 MB limit." };
   }
   return {
     ok: true,
@@ -263,8 +263,8 @@ function validateAttachment(
 function uploadErrorMessage(message: string, kind: AttachFileKind): string {
   if (/exceeded|too large|maximum|413|payload/i.test(message)) {
     return kind === "pdf"
-      ? "PDFs must be 10 MB or smaller."
-      : "Images must be 5 MB or smaller.";
+      ? "That file is larger than the 200 MB limit."
+      : "That image is larger than the 200 MB limit.";
   }
   if (/mime|not supported|invalid|content type/i.test(message)) {
     return "Chat storage does not accept that file type yet.";

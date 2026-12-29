@@ -1,6 +1,7 @@
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUser } from "@/lib/auth";
 import { cachedSignedUrls } from "@/lib/media-signing";
+import { premiumBadgeUserIds } from "@/lib/entitlements";
 
 /**
  * Home feed data. Posts, likes, saves, reposts, replies and nested reply
@@ -18,6 +19,7 @@ import {
   type PostConversationData,
   type PostConversationReply,
   type ProfilePost,
+  type ProfileRepost,
   type ReplyPage,
 } from "@/lib/home-feed";
 
@@ -29,6 +31,7 @@ export type {
   PostConversationData,
   PostConversationReply,
   ProfilePost,
+  ProfileRepost,
   ReplyPage,
 } from "@/lib/home-feed";
 export {
@@ -48,6 +51,7 @@ type PostRow = {
   body: string;
   hashtags: string[] | null;
   media?: string[] | null;
+  video_asset_id?: string | null;
   created_at: string;
 };
 
@@ -58,6 +62,7 @@ type ReplyRow = {
   body: string;
   created_at: string;
   parent_reply_id?: string | null;
+  media?: string[] | null;
 };
 
 type ProfileRow = {
@@ -65,6 +70,7 @@ type ProfileRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  verified?: boolean | null;
 };
 
 const UUID_RE =
@@ -112,7 +118,12 @@ async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> 
   const paths = rows
     .map((row) => row.avatar_url)
     .filter((path): path is string => !!path);
-  const signed = paths.length > 0 ? await cachedSignedUrls("avatars", paths) : {};
+  const [signed, premium] = await Promise.all([
+    paths.length > 0
+      ? cachedSignedUrls("avatars", paths)
+      : Promise.resolve({} as Record<string, string>),
+    premiumBadgeUserIds(rows.map((row) => row.id)),
+  ]);
 
   return new Map(
     rows.map((row) => [
@@ -122,6 +133,8 @@ async function people(rows: ProfileRow[]): Promise<Map<string, HomeFeedPerson>> 
         name: row.display_name?.trim() || row.username || "Member",
         username: row.username,
         avatarUrl: row.avatar_url ? signed[row.avatar_url] ?? null : null,
+        verified: Boolean(row.verified),
+        premiumBadge: premium.has(row.id),
       },
     ]),
   );
@@ -147,7 +160,7 @@ async function hydratePosts(
     options.includeRepliesPreview
       ? sb
           .from("home_post_replies")
-          .select("id,post_id,author_id,body,created_at,parent_reply_id")
+          .select("id,post_id,author_id,body,created_at,parent_reply_id,media")
           .in("post_id", ids)
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
@@ -177,16 +190,55 @@ async function hydratePosts(
     profileIds.size > 0
       ? await sb
           .from("profiles")
-          .select("id,display_name,username,avatar_url")
+          .select("id,display_name,username,avatar_url,verified")
           .in("id", Array.from(profileIds))
       : { data: [] as ProfileRow[] };
 
-  const [directory, mediaFormat] = await Promise.all([
+  const videoIds = Array.from(
+    new Set(
+      rows
+        .map((row) => row.video_asset_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  );
+  const { data: videoData } =
+    videoIds.length > 0
+      ? await sb
+          .from("video_assets")
+          .select("id,path,duration_seconds,status,owner_id")
+          .in("id", videoIds)
+      : { data: [] as { id: string; path: string; duration_seconds: number | null; status: string; owner_id: string }[] };
+  const videoRows = (videoData ?? []) as {
+    id: string;
+    path: string;
+    duration_seconds: number | null;
+    status: string;
+    owner_id: string;
+  }[];
+  const videoPaths = videoRows
+    .filter((video) => video.status === "ready")
+    .map((video) => video.path);
+
+  const [directory, mediaFormat, videoUrls] = await Promise.all([
     people(rowsOrEmpty<ProfileRow>(profileResult)),
     mediaPaths.length > 0
       ? cachedSignedUrls("post-media", mediaPaths)
       : Promise.resolve({} as Record<string, string>),
+    videoPaths.length > 0
+      ? cachedSignedUrls("videos", videoPaths)
+      : Promise.resolve({} as Record<string, string>),
   ]);
+  const videoById = new Map(
+    videoRows
+      .filter((video) => video.status === "ready" && videoUrls[video.path])
+      .map((video) => [
+        video.id,
+        {
+          url: videoUrls[video.path],
+          durationSeconds: video.duration_seconds ?? null,
+        },
+      ]),
+  );
 
   const likeCounts = new Map<string, number>();
   const likedByMe = new Set<string>();
@@ -230,6 +282,7 @@ async function hydratePosts(
         .map((path) => mediaFormat[path])
         .filter((url): url is string => !!url)
         .slice(0, 4),
+      video: row.video_asset_id ? videoById.get(row.video_asset_id) ?? null : null,
       createdAt: row.created_at,
       author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
       likeCount: likeCounts.get(row.id) ?? 0,
@@ -256,13 +309,20 @@ async function hydrateReplies(
   const [profileResult, likeResult, childResult] = await Promise.all([
     sb
       .from("profiles")
-      .select("id,display_name,username,avatar_url")
+      .select("id,display_name,username,avatar_url,verified")
       .in("id", authorIds),
     sb.from("home_post_reply_likes").select("reply_id,user_id").in("reply_id", ids),
     sb.from("home_post_replies").select("parent_reply_id").in("parent_reply_id", ids),
   ]);
 
   const directory = await people(rowsOrEmpty<ProfileRow>(profileResult));
+  const mediaPaths = rows.flatMap((row) =>
+    Array.isArray(row.media) ? row.media.filter((v): v is string => typeof v === "string") : [],
+  );
+  const mediaSigned =
+    mediaPaths.length > 0
+      ? await cachedSignedUrls("post-media", mediaPaths)
+      : ({} as Record<string, string>);
   const likes = rowsOrEmpty<{ reply_id: string; user_id: string }>(likeResult);
   const children = rowsOrEmpty<{ parent_reply_id: string | null }>(childResult);
 
@@ -291,6 +351,9 @@ async function hydrateReplies(
     likeCount: likeCounts.get(row.id) ?? 0,
     likedByMe: likedByMe.has(row.id),
     childCount: childCounts.get(row.id) ?? 0,
+    media: (Array.isArray(row.media) ? row.media : [])
+      .map((path) => mediaSigned[path])
+      .filter((url): url is string => Boolean(url)),
   }));
 }
 
@@ -304,7 +367,7 @@ async function fetchReplyPage(
 ): Promise<ReplyPage> {
   let query = sb
     .from("home_post_replies")
-    .select("id,post_id,author_id,body,created_at,parent_reply_id")
+    .select("id,post_id,author_id,body,created_at,parent_reply_id,media")
     .eq("post_id", postId)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
@@ -337,7 +400,7 @@ export async function listHomePosts(
 
   let query = sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,created_at")
+    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
     .order("created_at", { ascending: false })
     .limit(limit + 1);
 
@@ -372,7 +435,7 @@ export async function homePostsByAuthor(
 
   const { data, error } = await sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,created_at")
+    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
     .eq("author_id", authorId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -386,6 +449,7 @@ export async function homePostsByAuthor(
     body: post.body,
     hashtags: post.hashtags,
     media: post.media,
+    video: post.video ?? null,
     createdAt: post.createdAt,
     likeCount: post.likeCount,
     likedByMe: post.likedByMe,
@@ -407,7 +471,7 @@ export async function getPostConversation(
 
   const { data: rootData, error: rootError } = await sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,created_at")
+    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
     .eq("id", postId)
     .maybeSingle();
   if (rootError || !rootData) return null;
@@ -418,7 +482,7 @@ export async function getPostConversation(
   if (focusReplyId && UUID_RE.test(focusReplyId)) {
     const { data: focusData } = await sb
       .from("home_post_replies")
-      .select("id,post_id,author_id,body,created_at,parent_reply_id")
+      .select("id,post_id,author_id,body,created_at,parent_reply_id,media")
       .eq("id", focusReplyId)
       .eq("post_id", postId)
       .maybeSingle();
@@ -430,7 +494,7 @@ export async function getPostConversation(
         seen.add(parentId);
         const { data: parentData } = await sb
           .from("home_post_replies")
-          .select("id,post_id,author_id,body,created_at,parent_reply_id")
+          .select("id,post_id,author_id,body,created_at,parent_reply_id,media")
           .eq("id", parentId)
           .eq("post_id", postId)
           .maybeSingle();
@@ -527,4 +591,92 @@ export async function homeFeedViewer(): Promise<HomeFeedPerson | null> {
 
   const directory = await people([row]);
   return directory.get(user.id) ?? null;
+}
+
+/** Search posts by body, hashtag or author name/handle. */
+export async function searchHomePosts(
+  query: string,
+  limit = 20,
+): Promise<HomePost[]> {
+  const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
+  const raw = query.trim().replace(/[(),]/g, " ").replace(/\s+/g, " ").slice(0, 80);
+  if (!user || !raw) return [];
+  const pattern = `%${raw}%`;
+  const { data: profileMatches } = await sb
+    .from("profiles")
+    .select("id")
+    .or(`display_name.ilike.${pattern},username.ilike.${pattern}`)
+    .limit(60);
+  const authorIds = ((profileMatches ?? []) as { id?: string }[])
+    .map((row) => String(row.id ?? ""))
+    .filter(Boolean);
+  const tag = raw.replace(/^#/, "").toLowerCase();
+  const results = await Promise.all([
+    sb
+      .from("home_posts")
+      .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+      .ilike("body", pattern)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    authorIds.length > 0
+      ? sb
+          .from("home_posts")
+          .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+          .in("author_id", authorIds)
+          .order("created_at", { ascending: false })
+          .limit(limit)
+      : Promise.resolve({ data: [] as PostRow[] }),
+    tag
+      ? sb
+          .from("home_posts")
+          .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+          .contains("hashtags", [tag])
+          .order("created_at", { ascending: false })
+          .limit(limit)
+      : Promise.resolve({ data: [] as PostRow[] }),
+  ]);
+  const merged = new Map<string, PostRow>();
+  for (const result of results) {
+    for (const row of rowsOrEmpty<PostRow>(result)) {
+      if (!merged.has(row.id)) merged.set(row.id, row);
+    }
+  }
+  const rows = Array.from(merged.values())
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, limit);
+  if (rows.length === 0) return [];
+  return hydratePosts(sb, rows, user.id, { includeRepliesPreview: true });
+}
+
+/** Posts reposted by a member, newest repost first. */
+export async function homeRepostsByUser(
+  userId: string,
+  limit = 20,
+): Promise<ProfileRepost[]> {
+  const [sb, viewer] = await Promise.all([supabaseServer(), getUser()]);
+  if (!viewer || !userId) return [];
+  const { data: repostRows, error } = await sb
+    .from("home_post_reposts")
+    .select("post_id, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error || !repostRows || repostRows.length === 0) return [];
+  const rows = repostRows as { post_id: string; created_at: string }[];
+  const ids = rows.map((row) => row.post_id);
+  const { data: postData } = await sb
+    .from("home_posts")
+    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .in("id", ids);
+  if (!postData || postData.length === 0) return [];
+  const hydrated = await hydratePosts(sb, postData as unknown as PostRow[], viewer.id, {
+    includeRepliesPreview: true,
+  });
+  const byId = new Map(hydrated.map((post) => [post.id, post]));
+  return rows
+    .map((row) => {
+      const post = byId.get(row.post_id);
+      return post ? { post, repostedAt: row.created_at } : null;
+    })
+    .filter((item): item is ProfileRepost => Boolean(item));
 }

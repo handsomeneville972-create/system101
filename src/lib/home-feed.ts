@@ -14,6 +14,8 @@ export type HomeFeedPerson = {
   name: string;
   username: string | null;
   avatarUrl: string | null;
+  verified?: boolean;
+  premiumBadge?: boolean;
 };
 
 export type HomePostReply = {
@@ -26,6 +28,12 @@ export type HomePostReply = {
   likeCount?: number;
   likedByMe?: boolean;
   childCount?: number;
+  media?: string[];
+};
+
+export type HomeVideo = {
+  url: string;
+  durationSeconds: number | null;
 };
 
 export type HomePost = {
@@ -33,6 +41,7 @@ export type HomePost = {
   body: string;
   hashtags: string[];
   media: string[];
+  video?: HomeVideo | null;
   createdAt: string;
   author: HomeFeedPerson;
   likeCount: number;
@@ -55,6 +64,7 @@ export type ProfilePost = {
   body: string;
   hashtags: string[];
   media: string[];
+  video?: HomeVideo | null;
   createdAt: string;
   likeCount?: number;
   likedByMe?: boolean;
@@ -111,6 +121,7 @@ export type PostConversationReply = {
   likeCount: number;
   likedByMe: boolean;
   childCount: number;
+  media: string[];
 };
 
 export type PostConversationData = {
@@ -130,4 +141,9 @@ export type PostConversationData = {
 export type ReplyPage = {
   items: PostConversationReply[];
   nextOffset: number | null;
+};
+
+export type ProfileRepost = {
+  post: HomePost;
+  repostedAt: string;
 };

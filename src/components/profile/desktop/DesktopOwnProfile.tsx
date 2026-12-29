@@ -7,8 +7,9 @@ import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
 import type { NetworkPerson } from "@/lib/data/network";
 import type { ProfileGroup } from "@/lib/data/profiles";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
 import type { GenderDisplay } from "@/lib/gender";
+import Link from "next/link";
 import { profilePath } from "@/lib/urls";
 import {
   DesktopNetworkDialog,
@@ -33,11 +34,15 @@ export type DesktopOwnProfileViewer = {
   bio: string;
   category: string;
   genderDisplay: GenderDisplay;
+  verified?: boolean;
+  premiumBadge?: boolean;
+  profileTheme?: string;
 };
 
 export function DesktopOwnProfile({
   viewer,
   posts,
+  reposts = [],
   apps,
   books,
   groups,
@@ -48,6 +53,7 @@ export function DesktopOwnProfile({
 }: {
   viewer: DesktopOwnProfileViewer;
   posts: ProfilePost[];
+  reposts?: ProfileRepost[];
   apps: AppListItem[];
   books: EbookListItem[];
   groups: ProfileGroup[];
@@ -131,17 +137,20 @@ export function DesktopOwnProfile({
 
   const tabs: DesktopProfileTabItem[] = [
     { id: "posts", label: "Posts", count: posts.length },
+    { id: "reposts", label: "Reposts", count: reposts.length },
     { id: "apps", label: "Apps", count: apps.length },
     { id: "books", label: "Books", count: books.length },
     { id: "groups", label: "Groups", count: groups.length },
   ];
 
   return (
-    <div className="dp-profile" data-dp-profile="own">
+    <div className="dp-profile" data-dp-profile="own" data-profile-theme={viewer.profileTheme ?? "default"}>
       <DesktopProfileHeader
         isOwn
         name={profile.displayName}
         username={profile.username}
+        verified={Boolean(viewer.verified)}
+        premiumBadge={Boolean(viewer.premiumBadge)}
         avatarUrl={viewer.avatarUrl}
         bannerUrl={viewer.bannerUrl}
         interestLabel={profile.category}
@@ -153,13 +162,18 @@ export function DesktopOwnProfile({
         onOpenNetwork={() => setSheet("network")}
         onOpenNetworking={() => setSheet("networking")}
         actions={
-          <button
-            type="button"
-            className="dp-action-pill"
-            onClick={() => setEditing(true)}
-          >
-            Edit profile
-          </button>
+          <div className="flex items-center gap-2">
+            <Link href="/subscription" className="dp-action-pill">
+              Subscription
+            </Link>
+            <button
+              type="button"
+              className="dp-action-pill"
+              onClick={() => setEditing(true)}
+            >
+              Edit profile
+            </button>
+          </div>
         }
       />
 
@@ -172,8 +186,12 @@ export function DesktopOwnProfile({
           name: profile.displayName,
           username: profile.username,
           avatarUrl: viewer.avatarUrl,
+          verified: Boolean(viewer.verified),
+          premiumBadge: Boolean(viewer.premiumBadge),
         }}
         posts={posts}
+        reposts={reposts}
+        reposterName={profile.displayName}
         apps={apps}
         books={books}
         groups={groups}

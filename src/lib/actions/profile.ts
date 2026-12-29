@@ -264,6 +264,13 @@ export async function prepareBannerUpload(input: {
 }): Promise<{ error: string } | AvatarTarget> {
   const user = await getUser();
   if (!user) return { error: "Please sign in first." };
+  {
+    const { getViewerEntitlements } = await import("@/lib/entitlements");
+    const ent = await getViewerEntitlements(user.id);
+    if (!ent.values.banner_customization) {
+      return { error: "Custom banners require Pro." };
+    }
+  }
   const limited = await actionRateLimit("profile.banner.prepare", user.id, {
     limit: 20,
     windowMs: 60 * 60_000,
@@ -282,6 +289,13 @@ export async function prepareBannerUpload(input: {
 export async function setBanner(formData: FormData): Promise<FormState> {
   const user = await getUser();
   if (!user) return { error: "Please sign in first." };
+  {
+    const { getViewerEntitlements } = await import("@/lib/entitlements");
+    const ent = await getViewerEntitlements(user.id);
+    if (!ent.values.banner_customization) {
+      return { error: "Custom banners require Pro." };
+    }
+  }
   const limited = await actionRateLimit("profile.banner.set", user.id, {
     limit: 20,
     windowMs: 60 * 60_000,
@@ -347,5 +361,37 @@ export async function removeBanner(): Promise<FormState> {
     await admin.storage.from("avatars").remove([oldPath]);
   }
   revalidateIdentity();
+  return { ok: true };
+}
+
+const PROFILE_THEMES = ["default", "ember", "forest", "violet", "ocean", "gold"] as const;
+
+export async function updateProfileTheme(theme: string): Promise<FormState> {
+  const user = await getUser();
+  if (!user) return { error: "Please sign in first." };
+  const next = String(theme ?? "default");
+  if (!(PROFILE_THEMES as readonly string[]).includes(next)) {
+    return { error: "Pick a valid profile theme." };
+  }
+  const limited = await actionRateLimit("profile.theme", user.id, {
+    limit: 20,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { error: limited };
+  if (next !== "default") {
+    const { getViewerEntitlements } = await import("@/lib/entitlements");
+    const ent = await getViewerEntitlements(user.id);
+    if (!ent.values.profile_themes) {
+      return { error: "Profile themes require Pro." };
+    }
+  }
+  const sb = await supabaseServer();
+  const { error } = await sb
+    .from("profiles")
+    .update({ profile_theme: next })
+    .eq("id", user.id);
+  if (error) return { error: error.message || "Could not save your profile theme." };
+  revalidateIdentity();
+  revalidatePath("/profile");
   return { ok: true };
 }

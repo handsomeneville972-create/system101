@@ -11,6 +11,7 @@ import { listAccountMenuOptions } from "@/lib/account-switcher";
 import { signedAvatar } from "@/lib/data/profiles";
 import { unreadMessageCount } from "@/lib/data/messages";
 import { unreadCount } from "@/lib/data/notifications";
+import { getViewerEntitlements, maxPostLength } from "@/lib/entitlements";
 
 export const instant = false;
 
@@ -42,11 +43,12 @@ export default async function AppLayout({
     redirect(`/auth/sign-in?next=${encodeURIComponent(pathname || "/home")}`);
   }
 
-  const [profile, messages, notifications, accounts] = await Promise.all([
+  const [profile, messages, notifications, accounts, entitlements] = await Promise.all([
     getProfile(),
     unreadMessageCount(),
     unreadCount(),
     listAccountMenuOptions(user.id),
+    getViewerEntitlements(user.id),
   ]);
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
   const displayName =
@@ -96,6 +98,8 @@ export default async function AppLayout({
           unreadNotifications={notifications}
         />
         <CreatePostDialog
+          canSchedule={Boolean(entitlements.values.scheduled_posts)}
+          maxLength={maxPostLength(entitlements)}
           viewer={{
             id: user.id,
             name: displayName,

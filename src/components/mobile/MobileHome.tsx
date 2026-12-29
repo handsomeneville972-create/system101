@@ -41,6 +41,7 @@ import {
   toggleHomePostSave,
 } from "@/lib/actions/home-posts";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import {
   getPostEngagement,
   updatePostEngagement,
@@ -178,7 +179,8 @@ function homePostToFeedPost(
     time: relativeTime(post.createdAt, Date.now()),
     hue: hueForName(post.author.username ?? authorName),
     initials: initialsOfName(authorName),
-    verified: false,
+    verified: Boolean(post.author.verified),
+    premiumBadge: Boolean(post.author.premiumBadge),
     text: post.body,
     media: firstMedia
       ? {
@@ -1099,15 +1101,8 @@ export function MobileHome(props: MobileHomeProps) {
                               {post.name}
                             </span>
                           )}
-                          {post.verified ? (
-                            <OctFrame size={20} className="text-white" label="Verified">
-                              <BadgeCheck
-                                size={14}
-                                className="fill-white text-black"
-                                aria-hidden="true"
-                              />
-                            </OctFrame>
-                          ) : null}
+                          {post.verified ? <VerifiedBadge size={15} /> : null}
+                          {post.premiumBadge ? <PremiumBadge compact /> : null}
                           <span className="min-w-0 truncate text-[15px] leading-tight text-[#71767b]">
                             {post.profileId ? (
                               <ProfilePreviewTrigger

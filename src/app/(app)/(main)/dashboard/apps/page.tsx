@@ -10,6 +10,7 @@ import { TrackedLinkBuilder } from "@/components/dashboard/TrackedLinkBuilder";
 import { TrendChart } from "@/components/dashboard/TrendChart";
 import { cn } from "@/lib/cn";
 import { getUser } from "@/lib/auth";
+import { getViewerEntitlements } from "@/lib/entitlements";
 import {
   analyticsFor,
   ctr,
@@ -77,6 +78,30 @@ export default async function DashboardApps({
 }) {
   const user = await getUser();
   if (!user) redirect("/auth/sign-in?next=/dashboard/apps");
+
+  const entitlements = await getViewerEntitlements(user.id);
+  if (!entitlements.values.app_listing_analytics) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-10">
+        <div className="card max-w-xl p-8">
+          <BarChart3 className="h-6 w-6 text-zinc-500" aria-hidden />
+          <h1 className="mt-3 text-2xl font-semibold">App listing analytics</h1>
+          <p className="mt-2 text-sm text-zinc-400">
+            Views, clicks and trends for your app listings are included with Pro. Plus adds
+            advanced analytics and CSV export.
+          </p>
+          <Link
+            href="/subscription"
+            className="btn-pill mt-5 inline-flex bg-white px-5 py-2 text-sm font-medium text-black"
+          >
+            View plans
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  const canExport = Boolean(entitlements.values.audience_analytics_export) ||
+    String(entitlements.values.analytics_level ?? "").toLowerCase() === "advanced";
 
   const query = await searchParams;
   const range = parseRange(query.range);
@@ -193,14 +218,23 @@ export default async function DashboardApps({
           </div>
         </div>
 
-        <Link
-          href={`/dashboard/apps/export?range=${range}${selectedId ? `&app=${selectedId}` : ""}`}
-          prefetch={false}
-          className="btn-pill inline-flex items-center gap-2 border hairline px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
-        >
-          <Download size={13} aria-hidden />
-          Export CSV
-        </Link>
+        {canExport ? (
+          <Link
+            href={`/dashboard/apps/export?range=${range}${selectedId ? `&app=${selectedId}` : ""}`}
+            prefetch={false}
+            className="btn-pill inline-flex items-center gap-2 border hairline px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5"
+          >
+            <Download size={13} aria-hidden />
+            Export CSV
+          </Link>
+        ) : (
+          <Link
+            href="/subscription"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200"
+          >
+            <Download size={13} aria-hidden /> Export CSV (Plus)
+          </Link>
+        )}
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

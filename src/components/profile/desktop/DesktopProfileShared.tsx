@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { GenderIcon } from "@/components/profile/GenderIcon";
+import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import {
   networkPillAriaLabel,
   type GenderDisplay,
@@ -167,6 +168,8 @@ export function DesktopProfileHeader({
   isOwn,
   name,
   username,
+  verified = false,
+  premiumBadge = false,
   avatarUrl,
   bannerUrl,
   interestLabel,
@@ -188,6 +191,8 @@ export function DesktopProfileHeader({
   isOwn: boolean;
   name: string;
   username: string;
+  verified?: boolean;
+  premiumBadge?: boolean;
   avatarUrl: string | null;
   bannerUrl: string | null;
   interestLabel: string;
@@ -300,7 +305,11 @@ export function DesktopProfileHeader({
       </div>
 
       <div className="dp-head">
-        <h1 className="dp-name">{name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="dp-name">{name}</h1>
+          {verified ? <VerifiedBadge size={19} /> : null}
+          {premiumBadge ? <PremiumBadge /> : null}
+        </div>
         <p className="dp-handle">@{username}</p>
 
         <div className="dp-pills-row">

@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getUser, getProfile } from "@/lib/auth";
@@ -7,6 +9,12 @@ import { actionRateLimit } from "@/lib/action-limit";
 import { cachedSignedUrls } from "@/lib/media-signing";
 import { validatePostMediaPaths } from "@/lib/post-media";
 import { signedAvatar } from "@/lib/data/profiles";
+import {
+  getViewerEntitlements,
+  maxPostLength,
+  videoMaxMb,
+  videoMaxSeconds,
+} from "@/lib/entitlements";
 import {
   HOME_FEED_PAGE_SIZE,
   HOME_POST_MAX_LENGTH,
@@ -46,24 +54,72 @@ function normalize(value: unknown): string {
     .trim();
 }
 
+const UUID_RE_HOME =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function validateVideoForPlan(
+  userId: string,
+  videoAssetId: string,
+): Promise<
+  | { ok: true; id: string; path: string; durationSeconds: number | null }
+  | { ok: false; error: string }
+> {
+  if (!UUID_RE_HOME.test(videoAssetId)) return { ok: false, error: "That video is not ready." };
+  const admin = supabaseAdmin();
+  const { data } = await admin
+    .from("video_assets")
+    .select("id,owner_id,path,status,duration_seconds,bytes")
+    .eq("id", videoAssetId)
+    .maybeSingle();
+  if (!data || data.owner_id !== userId || data.status !== "ready") {
+    return { ok: false, error: "That video is not ready." };
+  }
+  const ent = await getViewerEntitlements(userId);
+  const maxSeconds = videoMaxSeconds(ent);
+  const maxMb = videoMaxMb(ent);
+  if (
+    Number(data.duration_seconds ?? 0) > maxSeconds + 0.5 ||
+    Number(data.bytes ?? 0) > maxMb * 1024 * 1024
+  ) {
+    return {
+      ok: false,
+      error: `Your ${ent.plan.name} plan does not cover that video. Upgrade or upload a shorter video.`,
+    };
+  }
+  return {
+    ok: true,
+    id: data.id as string,
+    path: data.path as string,
+    durationSeconds: (data.duration_seconds as number | null) ?? null,
+  };
+}
+
 export async function createHomePost(
   body: string,
-  mediaPaths: string[] = []
+  mediaPaths: string[] = [],
+  videoAssetId?: string | null,
 ): Promise<CreateHomePostResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to post." };
+  const entitlements = await getViewerEntitlements(user.id);
+  const postLimit = maxPostLength(entitlements);
 
   const text = normalize(body);
-  if (text.length > HOME_POST_MAX_LENGTH) {
+  if (text.length > postLimit) {
     return {
       ok: false,
-      error: `Posts are limited to ${HOME_POST_MAX_LENGTH.toLocaleString()} characters.`,
+      error:
+        postLimit > HOME_POST_MAX_LENGTH
+          ? `Posts are limited to ${postLimit.toLocaleString()} characters.`
+          : `Posts are limited to ${postLimit.toLocaleString()} characters. Upgrade to Plus for long-form posts.`,
     };
   }
   const checkedMedia = validatePostMediaPaths(mediaPaths, user.id);
   if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
-  if (!text && checkedMedia.paths.length === 0) {
-    return { ok: false, error: "Write a post or add an image first." };
+  const video = videoAssetId ? await validateVideoForPlan(user.id, videoAssetId) : null;
+  if (video && !video.ok) return { ok: false, error: video.error };
+  if (!text && checkedMedia.paths.length === 0 && !video) {
+    return { ok: false, error: "Write a post or add media first." };
   }
 
   const limited = await actionRateLimit("home.post.create", user.id, {
@@ -80,8 +136,9 @@ export async function createHomePost(
       body: text,
       hashtags: extractHashtags(text),
       media: checkedMedia.paths,
+      video_asset_id: video ? video.id : null,
     })
-    .select("id,author_id,body,hashtags,media,created_at")
+    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
     .single();
 
   if (error || !data) {
@@ -95,10 +152,13 @@ export async function createHomePost(
     return { ok: false, error: "Could not post that. Try again." };
   }
 
-  const [profile, mediaFormat] = await Promise.all([
+  const [profile, mediaFormat, videoSigned] = await Promise.all([
     getProfile(),
     checkedMedia.paths.length > 0
       ? cachedSignedUrls("post-media", checkedMedia.paths)
+      : Promise.resolve({} as Record<string, string>),
+    video
+      ? cachedSignedUrls("videos", [video.path])
       : Promise.resolve({} as Record<string, string>),
   ]);
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
@@ -108,6 +168,7 @@ export async function createHomePost(
     body: string;
     hashtags: string[] | null;
     media: string[] | null;
+    video_asset_id?: string | null;
     created_at: string;
   };
 
@@ -120,6 +181,10 @@ export async function createHomePost(
       media: (row.media ?? [])
         .map((path) => mediaFormat[path])
         .filter((url): url is string => !!url),
+      video:
+        video && videoSigned[video.path]
+          ? { url: videoSigned[video.path], durationSeconds: video.durationSeconds }
+          : null,
       createdAt: row.created_at,
       author: {
         id: user.id,
@@ -237,13 +302,18 @@ export async function replyToHomePost(
   postId: string,
   body: string,
   parentReplyId?: string | null,
+  mediaPaths?: string[] | null,
 ): Promise<HomeReplyResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to reply." };
   if (!postId) return { ok: false, error: "Missing post." };
 
   const text = normalize(body);
-  if (!text) return { ok: false, error: "Write a reply first." };
+  const checkedMedia = validatePostMediaPaths(mediaPaths ?? [], user.id);
+  if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
+  if (!text && checkedMedia.paths.length === 0) {
+    return { ok: false, error: "Write a reply or add an image." };
+  }
   if (text.length > HOME_REPLY_MAX_LENGTH) {
     return {
       ok: false,
@@ -281,15 +351,24 @@ export async function replyToHomePost(
       author_id: user.id,
       body: text,
       parent_reply_id: parentId,
+      media: checkedMedia.paths,
     })
-    .select("id,body,created_at,parent_reply_id,post_id")
+    .select("id,body,created_at,parent_reply_id,post_id,media")
     .single();
   if (error || !data) {
     console.error("replyToHomePost", error?.message);
+    if (checkedMedia.paths.length > 0) {
+      await supabaseAdmin().storage.from("post-media").remove(checkedMedia.paths).catch(() => {});
+    }
     return { ok: false, error: "Could not post your reply." };
   }
 
-  const profile = await getProfile();
+  const [profile, mediaSigned] = await Promise.all([
+    getProfile(),
+    checkedMedia.paths.length > 0
+      ? cachedSignedUrls("post-media", checkedMedia.paths)
+      : Promise.resolve({} as Record<string, string>),
+  ]);
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
   const row = data as {
     id: string;
@@ -297,6 +376,7 @@ export async function replyToHomePost(
     created_at: string;
     parent_reply_id?: string | null;
     post_id?: string;
+    media?: string[] | null;
   };
   return {
     ok: true,
@@ -307,6 +387,9 @@ export async function replyToHomePost(
       likeCount: 0,
       likedByMe: false,
       childCount: 0,
+      media: (row.media ?? checkedMedia.paths)
+        .map((path) => mediaSigned[path])
+        .filter((url): url is string => Boolean(url)),
       body: row.body,
       createdAt: row.created_at,
       author: {
@@ -410,4 +493,116 @@ export async function loadMoreHomeReplies(
   } catch {
     return { ok: false, error: "Could not load replies." };
   }
+}
+
+export async function editHomePost(
+  postId: string,
+  body: string,
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!postId || !UUID_RE_HOME.test(postId)) return { ok: false, error: "Post not found." };
+  const limited = await actionRateLimit("home.post.edit", user.id, {
+    limit: 30,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+  const entitlements = await getViewerEntitlements(user.id);
+  if (!entitlements.values.edit_history) {
+    return { ok: false, error: "Editing posts requires Pro." };
+  }
+  const text = normalize(body);
+  const limit = maxPostLength(entitlements);
+  if (text.length > limit) {
+    return { ok: false, error: `Posts are limited to ${limit.toLocaleString()} characters.` };
+  }
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("edit_home_post", {
+    p_post: postId,
+    p_body: text,
+    p_hashtags: extractHashtags(text),
+  });
+  if (error) {
+    return {
+      ok: false,
+      error: error.message?.replace(/^.*?:\s*/, "") || "Could not edit that post.",
+    };
+  }
+  revalidatePath(`/post/${postId}`);
+  revalidatePath("/home");
+  revalidatePath("/profile");
+  return { ok: true };
+}
+
+export async function scheduleHomePost(
+  body: string,
+  scheduledForIso: string,
+  mediaPaths: string[] = [],
+  videoAssetId?: string | null,
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  const entitlements = await getViewerEntitlements(user.id);
+  if (!entitlements.values.scheduled_posts) {
+    return { ok: false, error: "Scheduled posts require Pro." };
+  }
+  const when = new Date(scheduledForIso);
+  if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now() + 60_000) {
+    return { ok: false, error: "Choose a future time." };
+  }
+  const text = normalize(body);
+  const limit = maxPostLength(entitlements);
+  if (text.length > limit) {
+    return { ok: false, error: `Posts are limited to ${limit.toLocaleString()} characters.` };
+  }
+  const checkedMedia = validatePostMediaPaths(mediaPaths, user.id);
+  if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
+  const video = videoAssetId ? await validateVideoForPlan(user.id, videoAssetId) : null;
+  if (video && !video.ok) return { ok: false, error: video.error };
+  if (!text && checkedMedia.paths.length === 0 && !video) {
+    return { ok: false, error: "Write a post or add media first." };
+  }
+  const limited = await actionRateLimit("home.post.schedule", user.id, {
+    limit: 20,
+    windowMs: 60 * 60_000,
+  });
+  if (limited) return { ok: false, error: limited };
+  const sb = await supabaseServer();
+  const { error } = await sb.from("scheduled_posts").insert({
+    author_id: user.id,
+    body: text,
+    hashtags: extractHashtags(text),
+    media: checkedMedia.paths,
+    video_asset_id: video ? video.id : null,
+    scheduled_for: when.toISOString(),
+    status: "scheduled",
+  });
+  if (error) {
+    return {
+      ok: false,
+      error: error.message?.replace(/^.*?:\s*/, "") || "Could not schedule that post.",
+    };
+  }
+  revalidatePath("/home");
+  return { ok: true };
+}
+
+export async function cancelScheduledPost(
+  scheduledPostId: string,
+): Promise<HomeFeedActionResult> {
+  const user = await getUser();
+  if (!user) return { ok: false, error: "Please sign in." };
+  if (!scheduledPostId || !UUID_RE_HOME.test(scheduledPostId)) {
+    return { ok: false, error: "Scheduled post not found." };
+  }
+  const sb = await supabaseServer();
+  const { error } = await sb
+    .from("scheduled_posts")
+    .update({ status: "canceled", updated_at: new Date().toISOString() })
+    .eq("id", scheduledPostId)
+    .eq("author_id", user.id)
+    .eq("status", "scheduled");
+  if (error) return { ok: false, error: "Could not cancel that scheduled post." };
+  revalidatePath("/home");
+  return { ok: true };
 }

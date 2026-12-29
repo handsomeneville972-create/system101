@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ProfileRichText } from "@/components/social/ProfileRichText";
+import { PremiumBadge } from "@/components/social/UserBadges";
 import {
   ProfilePreviewContext,
   type ProfilePreviewContextValue,
@@ -212,9 +213,10 @@ function PreviewContent({
             <BadgeCheck
               size={17}
               className="sp-preview-verified"
-              aria-label="Verified"
+              aria-label="Verified account"
             />
           ) : null}
+          {data.premiumBadge ? <PremiumBadge compact /> : null}
         </div>
         {data.username ? (
           <p className="sp-preview-handle">@{data.username}</p>

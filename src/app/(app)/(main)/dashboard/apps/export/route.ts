@@ -4,6 +4,7 @@ import {
   RANGE_DAYS,
 } from "@/lib/data/analytics";
 import { getUser } from "@/lib/auth";
+import { getViewerEntitlements } from "@/lib/entitlements";
 import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import { tooManyRequests } from "@/lib/http";
 
@@ -17,6 +18,15 @@ export async function GET(req: Request) {
 
   const limited = rateLimit(`export.apps:${user.id}`, RATE_LIMITS.export);
   if (!limited.ok) return tooManyRequests(limited);
+  const entitlements = await getViewerEntitlements(user.id);
+  const canExport = Boolean(entitlements.values.audience_analytics_export) ||
+    String(entitlements.values.analytics_level ?? "").toLowerCase() === "advanced";
+  if (!canExport) {
+    return new Response("Advanced analytics export requires Plus.", {
+      status: 403,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
 
   const url = new URL(req.url);
   const range = parseRange(url.searchParams.get("range") ?? undefined);

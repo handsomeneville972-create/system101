@@ -29,19 +29,19 @@ const PANEL_COPY: Record<
   pdf: {
     title: "Share a PDF",
     accept: "application/pdf,.pdf",
-    hint: "PDF up to 10 MB. Only group members can open it.",
+    hint: "PDF up to your plan limit (10 MB Basic, 50 MB Pro, 200 MB Plus).",
     cta: "Choose PDF",
   },
   images: {
     title: "Share an image",
     accept: "image/jpeg,image/png,image/webp",
-    hint: "JPEG, PNG or WebP up to 5 MB.",
+    hint: "JPEG, PNG or WebP up to your plan limit.",
     cta: "Choose image",
   },
   gif: {
     title: "Share a GIF",
     accept: "image/gif,.gif",
-    hint: "An animated GIF up to 5 MB.",
+    hint: "An animated GIF up to your plan limit.",
     cta: "Choose GIF",
   },
 };

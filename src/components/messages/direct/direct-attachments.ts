@@ -4,7 +4,7 @@ import {
 } from "@/lib/chat";
 import type { AttachFileKind } from "../group/AttachSheet";
 
-export const DIRECT_PDF_MAX_BYTES = 10 * 1024 * 1024;
+export const DIRECT_PDF_MAX_BYTES = 200 * 1024 * 1024;
 export const DIRECT_PDF_MAX_FILENAME = 180;
 
 export type DirectAttachmentValidation =
@@ -31,7 +31,7 @@ export function validateDirectAttachment(
       (!file.type && /\.pdf$/i.test(file.name));
     if (!isPdf) return { ok: false, error: "Choose a PDF file." };
     if (file.size > DIRECT_PDF_MAX_BYTES) {
-      return { ok: false, error: "PDFs must be 10 MB or smaller." };
+      return { ok: false, error: "That file is larger than the 200 MB limit." };
     }
     const filename = (file.name || "document.pdf").trim().slice(0, DIRECT_PDF_MAX_FILENAME);
     const normalized =
@@ -53,7 +53,7 @@ export function validateDirectAttachment(
       return { ok: false, error: "Choose a GIF file." };
     }
     if (file.size > CHAT_MAX_IMAGE_BYTES) {
-      return { ok: false, error: "Images must be 5 MB or smaller." };
+      return { ok: false, error: "That file is larger than the 200 MB limit." };
     }
     return {
       ok: true,
@@ -73,7 +73,7 @@ export function validateDirectAttachment(
     return { ok: false, error: "Choose a JPEG, PNG, or WebP image." };
   }
   if (file.size > CHAT_MAX_IMAGE_BYTES) {
-    return { ok: false, error: "Images must be 5 MB or smaller." };
+    return { ok: false, error: "That file is larger than the 200 MB limit." };
   }
   return {
     ok: true,
@@ -93,8 +93,8 @@ export function directUploadErrorMessage(
 ): string {
   if (/exceeded|too large|maximum|413|payload/i.test(message)) {
     return kind === "pdf"
-      ? "PDFs must be 10 MB or smaller."
-      : "Images must be 5 MB or smaller.";
+      ? "That file is larger than the 200 MB limit."
+      : "That image is larger than the 200 MB limit.";
   }
   if (/mime|not supported|invalid|content type/i.test(message)) {
     return "Chat storage does not accept that file type yet.";

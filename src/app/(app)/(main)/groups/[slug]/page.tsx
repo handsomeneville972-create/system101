@@ -17,6 +17,7 @@ import { InviteLinks } from "@/components/groups/InviteLinks";
 import { UsernameInvites } from "@/components/groups/UsernameInvites";
 import { InviteResponse } from "@/components/groups/InviteResponse";
 import { GroupSettings } from "@/components/groups/GroupSettings";
+import { getViewerEntitlements } from "@/lib/entitlements";
 import { GroupMembers } from "@/components/groups/GroupMembers";
 import { LeaveGroup } from "@/components/groups/LeaveGroup";
 import { CancelJoinRequest } from "@/components/groups/CancelJoinRequest";
@@ -158,6 +159,9 @@ export default async function GroupPage({
                   name={group.name}
                   rules={group.rules}
                   membersCanAdd={group.members_can_add_members}
+                  isPrivate={group.is_private}
+                  priceCents={group.price_cents}
+                  canUsePrivatePaid={Boolean((await getViewerEntitlements((await getUser())?.id)).values.private_paid_guilds)}
                 />
               </div>
             </div>

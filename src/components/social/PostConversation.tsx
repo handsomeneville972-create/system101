@@ -14,14 +14,18 @@ import {
   ChevronDown,
   ChevronUp,
   Heart,
+  ImagePlus,
   Loader2,
   MessageCircle,
   Send,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { MediaUploader } from "@/components/media/MediaUploader";
+import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { SocialPostCard, formatPostDate } from "@/components/social/SocialPostCard";
 import {
   loadMoreHomeReplies,
@@ -115,6 +119,9 @@ export function PostConversation({
   const [loadErrors, setLoadErrors] = useState<Record<string, string>>({});
   const [replyingTo, setReplyingTo] = useState<ReplyingTarget | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [replyMediaPaths, setReplyMediaPaths] = useState<string[]>([]);
+  const [replyMediaOpen, setReplyMediaOpen] = useState(false);
+  const [replyMediaBusy, setReplyMediaBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -338,7 +345,7 @@ export function PostConversation({
 
   const submitReply = useCallback(async () => {
     const text = replyText.trim();
-    if (!text || sending) return;
+    if ((!text && replyMediaPaths.length === 0) || sending || replyMediaBusy) return;
     if (text.length > HOME_REPLY_MAX_LENGTH) {
       setComposerError(
         `Replies are limited to ${HOME_REPLY_MAX_LENGTH.toLocaleString()} characters.`,
@@ -350,7 +357,7 @@ export function PostConversation({
     const parentTarget = replyingTo;
     const parentReplyId = parentTarget?.id ?? focalReplyId ?? null;
     try {
-      const result = await replyToHomePost(postId, text, parentReplyId);
+      const result = await replyToHomePost(postId, text, parentReplyId, replyMediaPaths);
       if (!result.ok) {
         setComposerError(result.error ?? "Could not post your reply.");
         return;
@@ -371,6 +378,7 @@ export function PostConversation({
         likeCount: 0,
         likedByMe: false,
         childCount: 0,
+        media: created.media ?? [],
       };
       const parentKey = parentTarget?.id ?? "focal";
       setReplyMap((previous) => {
@@ -429,6 +437,8 @@ export function PostConversation({
       updatePostEngagement(postId, { replyCount: nextReplyCount });
       setReplyText("");
       setReplyingTo(null);
+      setReplyMediaPaths([]);
+      setReplyMediaOpen(false);
       showToast("Reply posted");
       if (textareaRef.current) textareaRef.current.style.height = "";
     } catch {
@@ -436,7 +446,7 @@ export function PostConversation({
     } finally {
       setSending(false);
     }
-  }, [focalReplyId, postId, replyText, replyingTo, rootPost.replyCount, sending, showToast, viewer]);
+  }, [focalReplyId, postId, replyMediaBusy, replyMediaPaths, replyText, replyingTo, rootPost.replyCount, sending, showToast, viewer]);
 
   const handleBack = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -516,6 +526,8 @@ export function PostConversation({
             >
               {reply.author.name}
             </ProfilePreviewTrigger>
+            {reply.author.verified ? <VerifiedBadge size={14} /> : null}
+            {reply.author.premiumBadge ? <PremiumBadge compact /> : null}
             {reply.author.username ? (
               <ProfilePreviewTrigger
                 profileId={reply.author.id}
@@ -555,6 +567,15 @@ export function PostConversation({
           >
             <LinkifiedText text={reply.body} />
           </p>
+          {reply.media && reply.media.length > 0 ? (
+            <div className="mt-2" data-no-post-open onClick={(event) => event.stopPropagation()}>
+              <PostMediaGrid
+                media={reply.media}
+                alt={`${reply.author.name} reply image`}
+                title={`Reply by ${reply.author.name}`}
+              />
+            </div>
+          ) : null}
           <div className="sp-thread-actions">
             <button
               type="button"
@@ -692,7 +713,7 @@ export function PostConversation({
     const profileId = isPost ? item.post.author.id : item.reply.author.id;
     const body = isPost ? item.post.body : item.reply.body;
     const createdAt = isPost ? item.post.createdAt : item.reply.createdAt;
-    const media = isPost ? item.post.media : [];
+    const media = isPost ? item.post.media : item.reply.media ?? [];
     const href = isPost
       ? postPath(postId)
       : `${postPath(postId)}?reply=${item.reply.id}`;
@@ -731,6 +752,10 @@ export function PostConversation({
             >
               {name}
             </ProfilePreviewTrigger>
+            {isPost && item.post.author.verified ? <VerifiedBadge size={13} /> : null}
+            {!isPost && item.reply.author.verified ? <VerifiedBadge size={13} /> : null}
+            {isPost && item.post.author.premiumBadge ? <PremiumBadge compact /> : null}
+            {!isPost && item.reply.author.premiumBadge ? <PremiumBadge compact /> : null}
             {username ? (
               <ProfilePreviewTrigger
                 profileId={profileId}
@@ -860,6 +885,8 @@ export function PostConversation({
                   >
                     {focalReply.author.name}
                   </ProfilePreviewTrigger>
+                  {focalReply.author.verified ? <VerifiedBadge size={15} /> : null}
+                  {focalReply.author.premiumBadge ? <PremiumBadge compact /> : null}
                   {focalReply.author.username ? (
                     <ProfilePreviewTrigger
                       profileId={focalReply.author.id}
@@ -875,9 +902,20 @@ export function PostConversation({
                     </ProfilePreviewTrigger>
                   ) : null}
                 </div>
-                <p className="sp-detail-text">
-                  <LinkifiedText text={focalReply.body} />
-                </p>
+                {focalReply.body.trim() ? (
+                  <p className="sp-detail-text">
+                    <LinkifiedText text={focalReply.body} />
+                  </p>
+                ) : null}
+                {focalReply.media && focalReply.media.length > 0 ? (
+                  <div className="sp-detail-media" data-no-post-open>
+                    <PostMediaGrid
+                      media={focalReply.media}
+                      alt={`${focalReply.author.name} reply image`}
+                      title={`Reply by ${focalReply.author.name}`}
+                    />
+                  </div>
+                ) : null}
                 <p className="sp-detail-time" suppressHydrationWarning>
                   <time dateTime={focalReply.createdAt}>
                     {formatPostDate(focalReply.createdAt)}
@@ -997,17 +1035,45 @@ export function PostConversation({
                 {composerError}
               </p>
             ) : null}
+            {replyMediaOpen ? (
+              <div className="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] p-2.5">
+                <MediaUploader
+                  userId={viewer.id}
+                  onChange={setReplyMediaPaths}
+                  onBusyChange={setReplyMediaBusy}
+                  variant="strip"
+                  max={4}
+                  label="Add image"
+                  disabled={sending}
+                />
+              </div>
+            ) : null}
             <div className="sp-composer-footer">
-              <span
-                className={`sp-composer-count${count > HOME_REPLY_MAX_LENGTH ? " is-over" : ""}`}
-              >
-                {count}/{HOME_REPLY_MAX_LENGTH}
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Attach images to reply"
+                  aria-expanded={replyMediaOpen}
+                  title="Add images (up to 4)"
+                  onClick={() => setReplyMediaOpen((open) => !open)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-300 transition hover:bg-white/[0.08] hover:text-white"
+                >
+                  <ImagePlus size={18} aria-hidden="true" />
+                </button>
+                <span
+                  className={`sp-composer-count${count > HOME_REPLY_MAX_LENGTH ? " is-over" : ""}`}
+                >
+                  {count}/{HOME_REPLY_MAX_LENGTH}
+                </span>
+              </div>
               <button
                 type="button"
                 className="sp-composer-submit"
                 disabled={
-                  sending || count === 0 || count > HOME_REPLY_MAX_LENGTH
+                  sending ||
+                  replyMediaBusy ||
+                  (count === 0 && replyMediaPaths.length === 0) ||
+                  count > HOME_REPLY_MAX_LENGTH
                 }
                 onClick={() => void submitReply()}
               >

@@ -16,6 +16,7 @@ import {
   githubRepoSlug,
 } from "@/lib/github";
 import { APP_LIMITS, UPLOAD_LIMITS } from "@/lib/app-fields";
+import { appListingsLimit, getViewerEntitlements } from "@/lib/entitlements";
 import {
   readAppForm,
   slugifyTitle,
@@ -248,6 +249,20 @@ export async function createApp(formData: FormData): Promise<FormState> {
   if (limited) return { error: limited };
   if (formData.get("rights") !== "on") {
     return { error: "You must confirm you own the rights to this app." };
+  }
+  const entitlements = await getViewerEntitlements(user.id);
+  const listingLimit = appListingsLimit(entitlements);
+  const { count: listingCount } = await supabaseAdmin()
+    .from("apps")
+    .select("id", { count: "exact", head: true })
+    .eq("uploader_id", user.id);
+  if ((listingCount ?? 0) >= listingLimit) {
+    return {
+      error:
+        listingLimit === 1
+          ? "Your plan includes 1 app listing. Plus members can publish multiple listings."
+          : `Your ${entitlements.plan.name} plan includes ${listingLimit} app listings.`,
+    };
   }
 
   const parsed = validateAppValues(readAppForm(formData));

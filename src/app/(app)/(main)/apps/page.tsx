@@ -7,6 +7,7 @@ import { listActiveCampaigns, listMyCampaigns } from "@/lib/data/app-ads";
 import { ensureFreshGithubCaches } from "@/lib/apps-github";
 import { AppsDirectory, type AppsTab } from "@/components/apps/AppsDirectory";
 import { pageMetadata } from "@/lib/seo";
+import { getViewerEntitlements } from "@/lib/entitlements";
 
 export const instant = false;
 
@@ -42,12 +43,14 @@ export default async function AppsDirectoryPage({
   const initialQuery = typeof query.q === "string" ? query.q : "";
   const initialAlt = typeof query.alt === "string" ? query.alt : "";
 
-  const [apps, myApps, campaigns, activeCampaigns] = await Promise.all([
+  const [apps, myApps, campaigns, activeCampaigns, entitlements] = await Promise.all([
     listAppsForViewer(),
     listMyApps(),
     listMyCampaigns(),
     listActiveCampaigns(),
+    getViewerEntitlements(user.id),
   ]);
+  const visibleCampaigns = entitlements.values.ad_free ? [] : activeCampaigns;
 
   after(async () => {
     await ensureFreshGithubCaches();
@@ -61,7 +64,7 @@ export default async function AppsDirectoryPage({
       apps={apps}
       myApps={myApps}
       campaigns={campaigns}
-      activeCampaigns={activeCampaigns}
+      activeCampaigns={visibleCampaigns}
       // Server-side daily rotation seed for weighted sponsored slots.
       // eslint-disable-next-line react-hooks/purity
       adSeed={Math.floor(Date.now() / 86_400_000)}

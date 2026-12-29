@@ -1,16 +1,32 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Image as ImageIcon, Loader2, Send } from "lucide-react";
+import { CalendarClock, Image as ImageIcon, Loader2, Send, Video, X } from "lucide-react";
 import {
   MediaUploader,
   type MediaUploaderHandle,
 } from "@/components/media/MediaUploader";
 import { Avatar } from "@/components/ui/avatar";
+import { supabaseBrowser } from "@/lib/supabase-browser";
+import {
+  discardVideoAsset,
+  finalizeVideoUpload,
+  prepareVideoUpload,
+} from "@/lib/actions/videos";
 import type { HomeProfileDetail } from "./homeData";
+
+type UploadedVideo = {
+  assetId: string;
+  path: string;
+  name: string;
+  durationSeconds: number;
+};
 
 export function Composer({
   onPost,
+  onSchedule,
+  canSchedule = false,
+  maxLength = 1200,
   showToast,
   onOpenProfile,
   userId,
@@ -21,8 +37,18 @@ export function Composer({
   onPost: (
     text: string,
     tags: string,
-    mediaPaths?: string[]
+    mediaPaths?: string[],
+    videoAssetId?: string | null,
   ) => Promise<boolean | void> | boolean | void;
+  onSchedule?: (
+    text: string,
+    tags: string,
+    mediaPaths: string[],
+    videoAssetId: string | null,
+    scheduledForIso: string,
+  ) => Promise<boolean | void> | boolean | void;
+  canSchedule?: boolean;
+  maxLength?: number;
   showToast: (message: string) => void;
   onOpenProfile?: (detail: HomeProfileDetail) => void;
   /** Signed-in member id used for post-media uploads. */
@@ -36,7 +62,12 @@ export function Composer({
   const [uploading, setUploading] = useState(false);
   const [uploaderKey, setUploaderKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [video, setVideo] = useState<UploadedVideo | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const uploaderRef = useRef<MediaUploaderHandle>(null);
   const showPhotoTray = mediaPaths.length > 0 || uploading;
 
@@ -52,14 +83,80 @@ export function Composer({
     uploaderRef.current?.openPicker();
   };
 
+  const pickVideo = () => {
+    if (!userId) {
+      showToast("Sign in to upload videos");
+      return;
+    }
+    if (videoBusy || uploading) {
+      showToast("Wait for the current upload to finish");
+      return;
+    }
+    videoInputRef.current?.click();
+  };
+
+  const uploadVideo = async (file: File) => {
+    if (!userId || videoBusy) return;
+    setVideoBusy(true);
+    try {
+      const prepared = await prepareVideoUpload({
+        fileName: file.name,
+        fileSize: file.size,
+      });
+      if (!prepared.ok) {
+        showToast(prepared.error);
+        return;
+      }
+      const sb = supabaseBrowser();
+      const { error: uploadError } = await sb.storage
+        .from("videos")
+        .uploadToSignedUrl(prepared.path, prepared.token, file, {
+          contentType: "video/mp4",
+        });
+      if (uploadError) {
+        await discardVideoAsset(prepared.assetId).catch(() => {});
+        showToast("Could not upload that video. Try again.");
+        return;
+      }
+      const finalized = await finalizeVideoUpload(prepared.assetId);
+      if (!finalized.ok) {
+        showToast(finalized.error);
+        return;
+      }
+      if (video) await discardVideoAsset(video.assetId).catch(() => {});
+      setVideo({
+        assetId: finalized.asset.id,
+        path: finalized.asset.path,
+        name: file.name,
+        durationSeconds: finalized.asset.durationSeconds,
+      });
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Could not upload that video.");
+    } finally {
+      setVideoBusy(false);
+      if (videoInputRef.current) videoInputRef.current.value = "";
+    }
+  };
+
+  const removeVideo = async () => {
+    if (!video || videoBusy) return;
+    const existing = video;
+    setVideo(null);
+    await discardVideoAsset(existing.assetId).catch(() => {});
+  };
+
   const submit = async () => {
     if (submitting) return;
-    if (uploading) {
-      showToast("Wait for photos to finish uploading");
+    if (uploading || videoBusy) {
+      showToast("Wait for the upload to finish");
       return;
     }
     const value = text.trim();
-    if (!value && mediaPaths.length === 0) {
+    if (value.length > maxLength) {
+      showToast(`Posts are limited to ${maxLength.toLocaleString()} characters.`);
+      return;
+    }
+    if (!value && mediaPaths.length === 0 && !video) {
       showToast("Write a post first");
       return;
     }
@@ -67,7 +164,10 @@ export function Composer({
     setSubmitting(true);
     let ok = true;
     try {
-      const result = await onPost(value, tags, mediaPaths);
+      const result =
+        scheduleOpen && scheduleAt && onSchedule
+          ? await onSchedule(value, tags, mediaPaths, video?.assetId ?? null, new Date(scheduleAt).toISOString())
+          : await onPost(value, tags, mediaPaths, video?.assetId ?? null);
       if (result === false) ok = false;
     } catch {
       ok = false;
@@ -76,7 +176,10 @@ export function Composer({
     if (!ok) return;
     setText("");
     setMediaPaths([]);
+    setVideo(null);
     setUploading(false);
+    setScheduleAt("");
+    setScheduleOpen(false);
     setUploaderKey((value) => value + 1);
     if (inputRef.current) inputRef.current.style.height = "";
   };
@@ -117,7 +220,6 @@ export function Composer({
         />
       </div>
 
-      {/* Up to 4 photos upload straight to post-media through the shared uploader. */}
       <div className={showPhotoTray ? "mt-2 sm:ml-[56px]" : "hidden"}>
         <MediaUploader
           key={uploaderKey}
@@ -132,7 +234,59 @@ export function Composer({
         />
       </div>
 
-      <div className="relative mt-2 flex items-center gap-1.5 border-t border-[var(--line)] pt-3">
+      {video ? (
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 sm:ml-[56px]">
+          <span className="flex min-w-0 items-center gap-2 text-[12.5px] text-zinc-200">
+            <Video size={15} aria-hidden />
+            <span className="truncate">{video.name}</span>
+            <span className="shrink-0 text-zinc-500">
+              {Math.max(1, Math.round(video.durationSeconds / 60))} min
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label="Remove video"
+            onClick={() => void removeVideo()}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+          >
+            <X size={15} aria-hidden />
+          </button>
+        </div>
+      ) : null}
+
+      {scheduleOpen && canSchedule ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[12.5px] text-zinc-300 sm:ml-[56px]">
+          <CalendarClock size={15} aria-hidden />
+          <label htmlFor="ds-schedule-at">Publish at</label>
+          <input
+            id="ds-schedule-at"
+            type="datetime-local"
+            value={scheduleAt}
+            onChange={(event) => setScheduleAt(event.target.value)}
+            className="rounded-lg border border-white/15 bg-black px-2 py-1 text-[12.5px] text-white"
+          />
+          <button
+            type="button"
+            onClick={() => setScheduleOpen(false)}
+            className="ml-auto text-[12px] font-semibold text-zinc-400 hover:text-white"
+          >
+            Post now
+          </button>
+        </div>
+      ) : null}
+
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/mp4,video/mp4v,.mp4,.m4v"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void uploadVideo(file);
+        }}
+      />
+
+      <div className="relative mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--line)] pt-3">
         <button
           type="button"
           aria-label="Attach image"
@@ -144,12 +298,45 @@ export function Composer({
         </button>
         <button
           type="button"
-          onClick={() => void submit()}
-          disabled={submitting}
-          aria-busy={submitting || undefined}
-          className="post-btn ml-auto inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
+          aria-label="Attach video"
+          title="Add a video"
+          onClick={pickVideo}
+          disabled={videoBusy || submitting}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-200 transition hover:bg-[var(--surface-3)] disabled:opacity-50"
         >
-          Post{" "}
+          {videoBusy ? (
+            <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Video size={18} aria-hidden="true" />
+          )}
+        </button>
+        {canSchedule && onSchedule ? (
+          <button
+            type="button"
+            aria-label="Schedule post"
+            title="Schedule this post"
+            aria-pressed={scheduleOpen}
+            onClick={() => setScheduleOpen((open) => !open)}
+            className={
+              scheduleOpen
+                ? "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white"
+                : "inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-200 transition hover:bg-[var(--surface-3)]"
+            }
+          >
+            <CalendarClock size={18} aria-hidden="true" />
+          </button>
+        ) : null}
+        <span className="ml-auto text-[11px] tabular-nums text-zinc-500">
+          {text.trim().length.toLocaleString()}/{maxLength.toLocaleString()}
+        </span>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={submitting || videoBusy || uploading}
+          aria-busy={submitting || undefined}
+          className="post-btn inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
+        >
+          {scheduleOpen && scheduleAt && onSchedule ? "Schedule" : "Post"}{" "}
           {submitting ? (
             <Loader2 size={15} className="animate-spin" aria-hidden="true" />
           ) : (

@@ -8,6 +8,13 @@ import { parseJson, readBody, tooManyRequests } from "@/lib/http";
 import { logSlow } from "@/lib/monitoring";
 import { campaignEndsAt, type AdBilling } from "@/lib/app-ads";
 import { completeCardSetup } from "@/lib/payments";
+import {
+  applySubscriptionPayment,
+  handleSubscriptionRenewalCharge,
+  handleSubscriptionWebhookEvent,
+  subscriptionGraceDays,
+} from "@/lib/subscription-billing";
+import { invalidateEntitlementCache } from "@/lib/entitlements";
 
 type ChargeData = {
   id?: number;
@@ -24,6 +31,19 @@ type ChargeData = {
   metadata?: Record<string, unknown>;
   transaction?: { reference?: string };
   transaction_reference?: string;
+  authorization?: {
+    reusable?: boolean;
+    authorization_code?: string;
+    brand?: string;
+    card_type?: string;
+    last4?: string;
+    exp_month?: string;
+    exp_year?: string;
+  } | null;
+  plan?: { plan_code?: string; name?: string } | string | null;
+  subscription_code?: string | null;
+  invoice?: { subscription_code?: string | null } | null;
+  email_token?: string | null;
 };
 
 type PaystackEvent = { event: string; data: ChargeData };
@@ -76,7 +96,7 @@ export async function POST(req: Request) {
 
       const { data: payment, error: payError } = await admin
         .from("payments")
-        .select("id,amount_cents,currency,status,kind,buyer_id")
+        .select("id,amount_cents,currency,status,kind,buyer_id,subscription_id,invoice_id")
         .eq("reference", reference)
         .maybeSingle();
       if (payError) {
@@ -91,7 +111,20 @@ export async function POST(req: Request) {
       // stops retrying. A settled payment may still be missing its publish
       // side effect, so duplicate charge.success deliveries are allowed
       // through to repair it.
-      if (!payment || (payment.status !== "pending" && payment.status !== "success")) break;
+      if (!payment) {
+        try {
+          const handled = await handleSubscriptionRenewalCharge(d);
+          if (handled) break;
+        } catch (subErr) {
+          console.error("paystack subscription renewal handling failed:", subErr);
+          return NextResponse.json(
+            { error: "Subscription renewal failed" },
+            { status: 500, headers: NO_STORE }
+          );
+        }
+        break;
+      }
+      if (payment.status !== "pending" && payment.status !== "success") break;
       if (
         !currency ||
         currency !== payment.currency ||
@@ -141,6 +174,26 @@ export async function POST(req: Request) {
         d.metadata && typeof d.metadata === "object" ? d.metadata : {};
       const paymentKind = String(meta.kind ?? payment.kind ?? "");
 
+      if (
+        paymentKind === "subscription" ||
+        paymentKind === "subscription_upgrade" ||
+        paymentKind === "subscription_renewal"
+      ) {
+        const activation = await applySubscriptionPayment({
+          reference,
+          amountCents: amount,
+          currency,
+          status: String(d.status ?? "success"),
+          paidAt: paidAt ?? new Date().toISOString(),
+          receiptNumber: d.receipt_number ?? null,
+          channel: d.channel ?? null,
+          authorization: d.authorization ?? null,
+          gatewayResponse: d.gateway_response ?? d.message ?? null,
+        });
+        if (!activation.ok) {
+          console.error("paystack subscription activation failed:", activation.error);
+        }
+      }
       if (paymentKind === "card_setup") {
         // Ensure the reusable card is stored even when the shopper never
         // returns to the callback route.
@@ -268,6 +321,28 @@ export async function POST(req: Request) {
           { status: 500, headers: NO_STORE }
         );
       }
+      {
+        const { data: failedPayment } = await admin
+          .from("payments")
+          .select("id, kind, subscription_id")
+          .eq("reference", reference)
+          .maybeSingle();
+        if (failedPayment?.subscription_id && failedPayment.kind === "subscription_renewal") {
+          const grace = new Date(Date.now() + subscriptionGraceDays() * 86_400_000).toISOString();
+          await admin
+            .from("user_subscriptions")
+            .update({ status: "past_due", grace_until: grace, updated_at: new Date().toISOString() })
+            .eq("id", failedPayment.subscription_id);
+          const { data: subRow } = await admin
+            .from("user_subscriptions")
+            .select("user_id")
+            .eq("id", failedPayment.subscription_id)
+            .maybeSingle();
+          if (subRow?.user_id) invalidateEntitlementCache(String(subRow.user_id));
+        } else if (!failedPayment) {
+          await handleSubscriptionWebhookEvent("invoice.payment_failed", d).catch(() => {});
+        }
+      }
       break;
     }
     case "charge.refunded":
@@ -275,6 +350,11 @@ export async function POST(req: Request) {
       const refundRef =
         reference || String(d.transaction?.reference ?? d.transaction_reference ?? "");
       if (!refundRef) break;
+      const { data: refundedPayment } = await admin
+        .from("payments")
+        .select("id, buyer_id, subscription_id, invoice_id, kind")
+        .eq("reference", refundRef)
+        .maybeSingle();
       const { error } = await admin
         .from("payments")
         .update({ status: "refunded" })
@@ -284,6 +364,46 @@ export async function POST(req: Request) {
         console.error("paystack webhook refund update failed:", error.message);
         return NextResponse.json(
           { error: "Database error" },
+          { status: 500, headers: NO_STORE }
+        );
+      }
+      if (refundedPayment?.subscription_id || refundedPayment?.invoice_id) {
+        if (refundedPayment.invoice_id) {
+          await admin
+            .from("invoices")
+            .update({ status: "void", updated_at: new Date().toISOString() })
+            .eq("id", refundedPayment.invoice_id);
+        }
+        if (refundedPayment.subscription_id) {
+          await admin
+            .from("user_subscriptions")
+            .update({ status: "expired", updated_at: new Date().toISOString() })
+            .eq("id", refundedPayment.subscription_id);
+        }
+        if (refundedPayment.buyer_id) {
+          await admin.from("audit_log").insert({
+            actor_id: refundedPayment.buyer_id,
+            action: "subscription.refunded",
+            metadata: { reference: refundRef },
+          });
+          invalidateEntitlementCache(String(refundedPayment.buyer_id));
+        }
+      }
+      break;
+    }
+    case "subscription.create":
+    case "subscription.enable":
+    case "subscription.disable":
+    case "subscription.not_renew":
+    case "invoice.create":
+    case "invoice.update":
+    case "invoice.payment_failed": {
+      try {
+        await handleSubscriptionWebhookEvent(event.event, d);
+      } catch (subErr) {
+        console.error("paystack subscription webhook failed:", subErr);
+        return NextResponse.json(
+          { error: "Subscription webhook failed" },
           { status: 500, headers: NO_STORE }
         );
       }

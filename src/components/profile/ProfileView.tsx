@@ -5,13 +5,14 @@ import { MobileVisitorProfile } from "@/components/profile/mobile/MobileVisitorP
 import { DesktopVisitorProfile } from "@/components/profile/desktop/DesktopVisitorProfile";
 import type { PublicProfile } from "@/lib/data/profiles";
 import type { NetworkPerson } from "@/lib/data/network";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
 
 export function ProfileView({
   profile,
   isOwn,
   networked = false,
   posts = [],
+  reposts = [],
   networkConnections = [],
   networkingPeople = [],
   networkCount = 0,
@@ -23,6 +24,7 @@ export function ProfileView({
   networked?: boolean;
   /** Recent Home posts by this member (empty for signed-out visitors). */
   posts?: ProfilePost[];
+  reposts?: ProfileRepost[];
   networkConnections?: NetworkPerson[];
   networkingPeople?: NetworkPerson[];
   networkCount?: number;
@@ -35,6 +37,7 @@ export function ProfileView({
       <MobileVisitorProfile
         profile={profile}
         posts={posts}
+        reposts={reposts}
         networkConnections={networkConnections}
         networkingPeople={networkingPeople}
         networkCount={networkCount}
@@ -48,6 +51,7 @@ export function ProfileView({
     <DesktopVisitorProfile
       profile={profile}
       posts={posts}
+      reposts={reposts}
       networkConnections={networkConnections}
       networkingPeople={networkingPeople}
       networkCount={networkCount}

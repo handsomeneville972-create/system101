@@ -21,8 +21,17 @@
     {
       "source": "/downloads/version.json",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/subscriptions",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

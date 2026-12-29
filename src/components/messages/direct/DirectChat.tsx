@@ -2125,7 +2125,7 @@ export function DirectChat({
             onEmoji={handleSheetEmoji}
             busyLabel={attachBusyLabel}
             error={attachError}
-            pdfHint="PDF up to 10 MB. Only the two of you can open it."
+            pdfHint="PDF up to your plan limit (10 MB Basic, 50 MB Pro, 200 MB Plus)."
             initialTab={attachTab}
           />
         ) : null}
@@ -2571,7 +2571,7 @@ export function DirectChat({
           onEmoji={handleSheetEmoji}
           busyLabel={attachBusyLabel}
           error={attachError}
-          pdfHint="PDF up to 10 MB. Only the two of you can open it."
+          pdfHint="PDF up to your plan limit (10 MB Basic, 50 MB Pro, 200 MB Plus)."
         />
       )}
 

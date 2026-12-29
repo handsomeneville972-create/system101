@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { updateUserPreferences } from "@/lib/actions/settings";
+import { updateProfileTheme } from "@/lib/actions/profile";
 import {
   DEFAULT_PREFERENCES,
   type UserPreferences,
@@ -50,14 +51,29 @@ function Toggle({
   );
 }
 
+const PROFILE_THEME_OPTIONS = [
+  { id: "default", label: "Default" },
+  { id: "ember", label: "Ember" },
+  { id: "forest", label: "Forest" },
+  { id: "violet", label: "Violet" },
+  { id: "ocean", label: "Ocean" },
+  { id: "gold", label: "Gold" },
+];
+
 export function SettingsAppearanceSection({
   initial,
+  profileTheme = "default",
+  canUseProfileThemes = false,
   onToast,
 }: {
   initial: UserPreferences;
+  profileTheme?: string;
+  canUseProfileThemes?: boolean;
   onToast: (message: string) => void;
 }) {
   const [prefs, setPrefs] = useState<UserPreferences>(initial);
+  const [theme, setTheme] = useState(profileTheme);
+  const [themeSaving, setThemeSaving] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -84,8 +100,61 @@ export function SettingsAppearanceSection({
     void save({ ...prefs, ...partial });
   };
 
+  const saveProfileTheme = async (next: string) => {
+    if (themeSaving) return;
+    const previous = theme;
+    setTheme(next);
+    setThemeSaving(true);
+    try {
+      const result = await updateProfileTheme(next);
+      if (result.error) {
+        setTheme(previous);
+        onToast(result.error);
+        return;
+      }
+      onToast(next === "default" ? "Profile theme reset" : "Profile theme saved");
+    } finally {
+      setThemeSaving(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      <section className="rounded-[20px] border border-[var(--line)] bg-[#0a0a0a] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-bold tracking-tight">Profile theme</h2>
+            <p className="mt-1 text-[13px] text-[var(--muted)]">
+              {canUseProfileThemes
+                ? "Choose an accent theme for your profile header."
+                : "Profile themes are included with Pro and Plus."}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {PROFILE_THEME_OPTIONS.map((option) => {
+            const selected = theme === option.id;
+            const locked = !canUseProfileThemes && option.id !== "default";
+            return (
+              <button
+                key={option.id}
+                type="button"
+                disabled={themeSaving || locked}
+                aria-pressed={selected}
+                onClick={() => void saveProfileTheme(option.id)}
+                className={
+                  selected
+                    ? "rounded-full bg-white px-4 py-2 text-[12.5px] font-extrabold text-zinc-950"
+                    : "rounded-full border border-[var(--line-strong)] bg-[var(--surface-3)] px-4 py-2 text-[12.5px] font-bold text-zinc-200 disabled:opacity-40"
+                }
+              >
+                {option.label}
+                {locked ? " · Pro" : ""}
+              </button>
+            );
+          })}
+        </div>
+      </section>
       <section className="rounded-[20px] border border-[var(--line)] bg-[#0a0a0a] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

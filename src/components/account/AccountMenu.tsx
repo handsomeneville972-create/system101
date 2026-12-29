@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowLeft, ChevronRight, LogOut, Plus, Repeat, UserRound } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ChevronRight, Crown, LogOut, Plus, Repeat, UserRound } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { addAccount, signOut, switchAccount } from "@/lib/actions/auth";
@@ -160,6 +161,13 @@ function AccountMenuContent({
             <Repeat size={16} aria-hidden /> Switch account
           </button>
         ) : null}
+        <Link
+          href="/subscription"
+          onClick={() => onDone?.()}
+          className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[13px] font-semibold text-zinc-100 transition hover:bg-neutral-900"
+        >
+          <Crown size={16} aria-hidden /> Subscription
+        </Link>
         <form action={signOut}>
           <button
             type="submit"

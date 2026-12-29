@@ -12,7 +12,8 @@ type GiphySurface = "gifs" | "stickers";
 
 /** Curated collection terms. The app never offers a free-text search. */
 const CATEGORIES = {
-  funny: "funny",
+  business: "business",
+  life: "lifestyle",
   reactions: "reaction",
   celebration: "celebration",
   love: "love",
@@ -96,7 +97,9 @@ export async function GET(request: Request) {
   const rawSurface = params.get("surface");
   const surface: GiphySurface = rawSurface === "stickers" ? "stickers" : "gifs";
   const rawCategory = params.get("category") ?? "";
-  const category = (Object.keys(CATEGORIES) as CategoryKey[]).find((item) => item === rawCategory);
+  const category =
+    (Object.keys(CATEGORIES) as CategoryKey[]).find((item) => item === rawCategory) ??
+    "business";
   const offset = Math.max(0, Math.min(4999, Number(params.get("offset")) || 0));
 
   const search = new URLSearchParams({
@@ -108,7 +111,7 @@ export async function GET(request: Request) {
   });
 
   let endpoint: string;
-  if (category && surface === "gifs") {
+  if (surface === "gifs") {
     search.set("q", CATEGORIES[category]);
     endpoint = "https://api.giphy.com/v1/gifs/search";
   } else {

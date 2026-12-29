@@ -13,6 +13,8 @@ const PROTECTED = [
   "/groups/new",
   "/onboarding",
   "/settings",
+  "/subscription",
+  "/search",
   "/admin",
   "/ebooku",
   "/decourse/upload",

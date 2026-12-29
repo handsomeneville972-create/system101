@@ -19,11 +19,22 @@ export type BookmarkPost = {
   createdAt: string;
 };
 
+export type BookmarkFolder = { id: string; name: string };
+export type ShelfCollection = {
+  id: string;
+  name: string;
+  description: string | null;
+  bookIds: string[];
+};
+
 export type BookmarksData = {
   apps: AppListItem[];
   suggys: BookmarkSuggy[];
   posts: BookmarkPost[];
   books: EbookListItem[];
+  folders: BookmarkFolder[];
+  folderMap: Record<string, string | null>;
+  collections: ShelfCollection[];
 };
 
 function isMissingTable(error: { code?: string; message?: string } | null): boolean {
@@ -38,10 +49,27 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
 
 export async function listBookmarks(): Promise<BookmarksData> {
   const user = await getUser();
-  if (!user) return { apps: [], suggys: [], posts: [], books: [] };
+  if (!user)
+    return {
+      apps: [],
+      suggys: [],
+      posts: [],
+      books: [],
+      folders: [],
+      folderMap: {},
+      collections: [],
+    };
 
   const sb = await supabaseServer();
-  const [appsAll, suggySavesRes, postSavesRes, bookSavesRes] = await Promise.all([
+  const [
+    appsAll,
+    suggySavesRes,
+    postSavesRes,
+    bookSavesRes,
+    foldersRes,
+    collectionsRes,
+    appSavesRes,
+  ] = await Promise.all([
     listAppsForViewer(),
     sb
       .from("suggy_saves")
@@ -50,15 +78,66 @@ export async function listBookmarks(): Promise<BookmarksData> {
       .order("created_at", { ascending: false }),
     sb
       .from("home_post_saves")
-      .select("post_id,created_at")
+      .select("post_id,created_at,folder_id")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
     sb
       .from("ebook_saves")
-      .select("ebook_id,created_at")
+      .select("ebook_id,created_at,folder_id")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
+    sb
+      .from("bookmark_folders")
+      .select("id,name")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+    sb
+      .from("ebook_collections")
+      .select("id,name,description")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+    sb
+      .from("app_saves")
+      .select("app_id,folder_id")
+      .eq("user_id", user.id),
   ]);
+  const folders: BookmarkFolder[] = foldersRes.error
+    ? []
+    : (((foldersRes.data ?? []) as { id: string; name: string }[]).map((row) => ({
+        id: row.id,
+        name: row.name,
+      })));
+  const folderMap: Record<string, string | null> = {};
+  for (const row of (appSavesRes.data ?? []) as { app_id: string; folder_id?: string | null }[]) {
+    folderMap[`app:${row.app_id}`] = row.folder_id ?? null;
+  }
+  const collectionRows = collectionsRes.error
+    ? []
+    : ((collectionsRes.data ?? []) as {
+        id: string;
+        name: string;
+        description: string | null;
+      }[]);
+  const collectionIds = collectionRows.map((row) => row.id);
+  const { data: collectionItemRows } =
+    collectionIds.length > 0
+      ? await sb
+          .from("ebook_collection_items")
+          .select("collection_id,ebook_id")
+          .in("collection_id", collectionIds)
+      : { data: [] };
+  const collectionItems = new Map<string, string[]>();
+  for (const item of (collectionItemRows ?? []) as { collection_id: string; ebook_id: string }[]) {
+    const list = collectionItems.get(item.collection_id) ?? [];
+    list.push(item.ebook_id);
+    collectionItems.set(item.collection_id, list);
+  }
+  const collections: ShelfCollection[] = collectionRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    bookIds: collectionItems.get(row.id) ?? [],
+  }));
 
   const apps = appsAll.filter((app) => app.saved);
 
@@ -108,7 +187,12 @@ export async function listBookmarks(): Promise<BookmarksData> {
   const postSaveRows =
     postSavesRes.error || isMissingTable(postSavesRes.error)
       ? []
-      : ((postSavesRes.data ?? []) as { post_id: string; created_at: string }[]);
+      : ((postSavesRes.data ?? []) as {
+          post_id: string;
+          created_at: string;
+          folder_id?: string | null;
+        }[]);
+  for (const row of postSaveRows) folderMap[`post:${row.post_id}`] = row.folder_id ?? null;
   const postIds = postSaveRows.map((row) => row.post_id);
   let posts: BookmarkPost[] = [];
   if (postIds.length > 0) {
@@ -148,7 +232,12 @@ export async function listBookmarks(): Promise<BookmarksData> {
   const bookSaveRows =
     bookSavesRes.error || isMissingTable(bookSavesRes.error)
       ? []
-      : ((bookSavesRes.data ?? []) as { ebook_id: string; created_at: string }[]);
+      : ((bookSavesRes.data ?? []) as {
+          ebook_id: string;
+          created_at: string;
+          folder_id?: string | null;
+        }[]);
+  for (const row of bookSaveRows) folderMap[`book:${row.ebook_id}`] = row.folder_id ?? null;
   let books: EbookListItem[] = [];
   if (bookSaveRows.length > 0) {
     const all = await listEbooks("all", 250);
@@ -156,5 +245,5 @@ export async function listBookmarks(): Promise<BookmarksData> {
     books = all.filter((book) => savedIds.has(book.id));
   }
 
-  return { apps, suggys, posts, books };
+  return { apps, suggys, posts, books, folders, folderMap, collections };
 }

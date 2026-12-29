@@ -18,6 +18,7 @@ import {
 import { listMyCampaigns } from "@/lib/data/app-ads";
 import { readPaymentConfig } from "@/lib/paystack";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { getViewerEntitlements } from "@/lib/entitlements";
 import { SettingsRoute } from "@/sections/settings/SettingsRoute";
 
 export const instant = false;
@@ -52,6 +53,8 @@ export default async function SettingsRoutePage() {
     earnings,
     campaigns,
     appsCount,
+    themeRow,
+    entitlements,
   ] = await Promise.all([
     unreadMessageCount(),
     unreadCount(),
@@ -66,6 +69,12 @@ export default async function SettingsRoutePage() {
       .from("apps")
       .select("id", { count: "exact", head: true })
       .eq("uploader_id", user.id),
+    supabaseAdmin()
+      .from("profiles")
+      .select("profile_theme")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getViewerEntitlements(user.id),
   ]);
 
   return (
@@ -75,6 +84,8 @@ export default async function SettingsRoutePage() {
       accounts={accounts}
       badges={{ messages, notifications }}
       preferences={preferences}
+      profileTheme={String((themeRow.data as { profile_theme?: string } | null)?.profile_theme ?? "default")}
+      canUseProfileThemes={Boolean(entitlements.values.profile_themes)}
       paymentMethods={paymentMethods}
       payments={payments}
       cardSetupAmountCents={cardSetupAmount()}

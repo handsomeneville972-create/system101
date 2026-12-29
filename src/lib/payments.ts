@@ -145,3 +145,47 @@ export async function completeCardSetup(
 }
 
 export { metadataObject };
+
+/** Store a reusable Paystack card authorization (encrypted) for a member. */
+export async function storeCardAuthorization(
+  userId: string,
+  auth: {
+    reusable?: boolean;
+    authorization_code?: string;
+    brand?: string;
+    card_type?: string;
+    last4?: string;
+    exp_month?: string;
+    exp_year?: string;
+  } | null | undefined,
+): Promise<void> {
+  if (!userId || !auth?.reusable || !auth.authorization_code) return;
+  const admin = supabaseAdmin();
+  const refHash = keyedHash(auth.authorization_code);
+  const { data: existing } = await admin
+    .from("payment_methods")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("provider_ref_hash", refHash)
+    .maybeSingle();
+  if (existing) return;
+  const brand = String(auth.brand || auth.card_type || "Card").trim().slice(0, 40);
+  const last4 = auth.last4 ? String(auth.last4).slice(-4) : null;
+  const expMonth = Number(auth.exp_month) || null;
+  const expYear = Number(auth.exp_year) || null;
+  const { count } = await admin
+    .from("payment_methods")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  await admin.from("payment_methods").insert({
+    user_id: userId,
+    provider: "paystack",
+    provider_ref_hash: refHash,
+    provider_ref_encrypted: encryptSecret(auth.authorization_code),
+    brand,
+    last4,
+    exp_month: expMonth,
+    exp_year: expYear,
+    is_default: !count,
+  });
+}

@@ -51,6 +51,8 @@ export type SettingsPageProps = {
   accounts?: AccountMenuAccount[];
   viewer?: SettingsViewer;
   preferences: UserPreferences;
+  profileTheme?: string;
+  canUseProfileThemes?: boolean;
   paymentMethods: PaymentMethodItem[];
   payments: PaymentHistoryItem[];
   cardSetupAmountCents: number;
@@ -96,6 +98,8 @@ export default function SettingsPage({
   accounts,
   viewer,
   preferences,
+  profileTheme = "default",
+  canUseProfileThemes = false,
   paymentMethods,
   payments,
   cardSetupAmountCents,
@@ -347,6 +351,8 @@ export default function SettingsPage({
           minimumCents={minimumCents}
           campaigns={campaigns}
           preferences={preferences}
+          profileTheme={profileTheme}
+          canUseProfileThemes={canUseProfileThemes}
           onLegal={openLegal}
           onToast={showToast}
         />

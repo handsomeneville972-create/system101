@@ -370,3 +370,38 @@ export async function disableSubscription(input: {
     "subscription_disable"
   );
 }
+
+export async function enableSubscription(input: {
+  subscriptionCode: string;
+  token: string;
+}) {
+  assertRecurringEnabled();
+  return paystackJson<{ status: boolean }>(
+    "/subscription/enable",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        code: input.subscriptionCode,
+        token: input.token,
+      }),
+    },
+    "subscription_enable"
+  );
+}
+
+export async function refundTransaction(input: {
+  reference: string;
+  amountCents?: number;
+}) {
+  return paystackJson<{ status: string; transaction?: { reference?: string } }>(
+    "/refund",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        transaction: input.reference,
+        ...(input.amountCents ? { amount: input.amountCents } : {}),
+      }),
+    },
+    "refund"
+  );
+}

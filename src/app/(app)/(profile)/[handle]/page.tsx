@@ -4,7 +4,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { profileName } from "@/lib/profile-name";
 import { getUser } from "@/lib/auth";
-import { homePostsByAuthor } from "@/lib/data/home-posts";
+import { homePostsByAuthor, homeRepostsByUser } from "@/lib/data/home-posts";
 import { networkedWith, profileNetwork } from "@/lib/data/network";
 import { profileFromHandle } from "@/lib/data/profiles";
 import { clampDescription, pageMetadata } from "@/lib/seo";
@@ -70,9 +70,10 @@ export default async function PublicProfilePage({
 
   const isOwn = user?.id === profile.id;
   if (isOwn) redirect("/profile");
-  const [networked, posts, network] = await Promise.all([
+  const [networked, posts, reposts, network] = await Promise.all([
     !isOwn && user ? networkedWith(profile.id) : Promise.resolve(false),
     user ? homePostsByAuthor(profile.id) : Promise.resolve([]),
+    user ? homeRepostsByUser(profile.id) : Promise.resolve([]),
     profileNetwork(profile.id),
   ]);
 
@@ -84,6 +85,7 @@ export default async function PublicProfilePage({
         isOwn={isOwn}
         networked={networked}
         posts={posts}
+        reposts={reposts}
         networkConnections={network.connections}
         networkingPeople={network.networking}
         networkCount={network.connectionCount}

@@ -17,6 +17,7 @@ import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
 import { deleteHomePost } from "@/lib/actions/home-posts";
 import { relativeTime, type ProfilePost } from "@/lib/home-feed";
@@ -49,6 +50,8 @@ export function MobileProfilePost({
     name: string;
     username: string;
     avatarUrl: string | null;
+    verified?: boolean;
+    premiumBadge?: boolean;
   };
   isOwn: boolean;
   showToast: (message: string) => void;
@@ -155,6 +158,8 @@ export function MobileProfilePost({
             >
               {author.name}
             </ProfilePreviewTrigger>
+            {author.verified ? <VerifiedBadge size={14} /> : null}
+            {author.premiumBadge ? <PremiumBadge compact /> : null}
             <span className="mp-post-meta">
               <ProfilePreviewTrigger
                 profileId={author.id}

@@ -52,7 +52,7 @@ export function RightRail({
       className="hidden lg:block w-[350px] shrink-0 pl-7 py-3"
     >
       <div className="sticky top-0 flex flex-col gap-4">
-        <form action="/apps" className="relative">
+        <form action="/search" className="relative">
           <Search
             size={18}
             className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500"
@@ -61,8 +61,8 @@ export function RightRail({
           <input
             type="search"
             name="q"
-            aria-label="Search apps"
-            placeholder="Search"
+            aria-label="Search De'System"
+            placeholder="Search posts, people, apps"
             className="h-11 w-full rounded-full border border-neutral-800 bg-neutral-950 pl-11 pr-4 text-[15px] text-zinc-100 outline-none placeholder:text-neutral-500 focus:border-sky-500"
           />
         </form>

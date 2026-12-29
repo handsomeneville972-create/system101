@@ -8,6 +8,7 @@ import { getUser } from "@/lib/auth";
 import { INTERESTS } from "@/lib/domain";
 import { TAGS } from "@/lib/cache";
 import { actionRateLimit } from "@/lib/action-limit";
+import { getViewerEntitlements, guildsLimit } from "@/lib/entitlements";
 
 export type FormState = { error?: string; ok?: boolean };
 
@@ -18,6 +19,20 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
+}
+
+async function guildLimitError(userId: string): Promise<string | null> {
+  const ent = await getViewerEntitlements(userId);
+  const limit = guildsLimit(ent);
+  const sb = await supabaseServer();
+  const { count } = await sb
+    .from("groups")
+    .select("id", { count: "exact", head: true })
+    .eq("leader_id", userId);
+  if ((count ?? 0) >= limit) {
+    return `Guild limit reached (${limit}) for your ${ent.plan.name} plan. Upgrade for more.`;
+  }
+  return null;
 }
 
 export type CreatedGroup = {
@@ -42,6 +57,8 @@ export async function createGroupInline(input: {
     windowMs: 10 * 60_000,
   });
   if (limited) return { error: limited };
+  const guildError = await guildLimitError(user.id);
+  if (guildError) return { error: guildError };
 
   const name = String(input.name ?? "").trim();
   const interest = String(input.interest ?? "").trim();
@@ -85,6 +102,8 @@ export async function createGroup(_prev: FormState, formData: FormData): Promise
     windowMs: 10 * 60_000,
   });
   if (limited) return { error: limited };
+  const guildError = await guildLimitError(user.id);
+  if (guildError) return { error: guildError };
   const sb = await supabaseServer();
 
   const name = String(formData.get("name") ?? "").trim();
@@ -599,6 +618,12 @@ export async function updateGroup(_prev: FormState, formData: FormData): Promise
   const name = String(formData.get("name") ?? "").trim();
   const rules = String(formData.get("rules") ?? "").trim();
   const membersCanAdd = formData.get("members_can_add_members") === "on";
+  const isPrivate = formData.get("is_private") === "on";
+  const priceRaw = String(formData.get("price_cents") ?? "").trim();
+  const priceCents = priceRaw ? Math.round(Number(priceRaw)) : 0;
+  if (!Number.isFinite(priceCents) || priceCents < 0 || priceCents > 100000) {
+    return { error: "Enter a valid price." };
+  }
 
   if (!name) return { error: "Name is required." };
   if (name.length > 80) return { error: "Name is too long." };
@@ -606,10 +631,17 @@ export async function updateGroup(_prev: FormState, formData: FormData): Promise
 
   const { data: group } = await sb
     .from("groups")
-    .select("leader_id")
+    .select("leader_id, is_private, price_cents")
     .eq("id", groupId)
     .maybeSingle();
   if (!group || group.leader_id !== user.id) return { error: "Leader only." };
+  const nextPrivate = isPrivate || priceCents > 0;
+  if (
+    (nextPrivate !== Boolean(group.is_private) || priceCents !== Number(group.price_cents ?? 0)) &&
+    !(await getViewerEntitlements(user.id)).values.private_paid_guilds
+  ) {
+    return { error: "Private and paid Guilds require Plus." };
+  }
 
   const { error } = await sb
     .from("groups")
@@ -617,6 +649,8 @@ export async function updateGroup(_prev: FormState, formData: FormData): Promise
       name,
       rules: rules || null,
       members_can_add_members: membersCanAdd,
+      is_private: nextPrivate,
+      price_cents: priceCents,
     })
     .eq("id", groupId)
     .eq("leader_id", user.id);

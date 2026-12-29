@@ -80,7 +80,7 @@ export function GiphyPicker({
   error?: string | null;
 }) {
   const [tab, setTab] = useState<Tab>("recent");
-  const [category, setCategory] = useState<(typeof GIPHY_CATEGORIES)[number]["key"]>("funny");
+  const [category, setCategory] = useState<(typeof GIPHY_CATEGORIES)[number]["key"]>("business");
   const [items, setItems] = useState<GiphyMedia[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState(0);

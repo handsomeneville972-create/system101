@@ -26,7 +26,8 @@ export type GiphyPickInput = {
 
 /** Curated GIF collections. There is no free-text search. */
 export const GIPHY_CATEGORIES = [
-  { key: "funny", label: "Funny" },
+  { key: "business", label: "Business" },
+  { key: "life", label: "Life" },
   { key: "reactions", label: "Reactions" },
   { key: "celebration", label: "Celebration" },
   { key: "love", label: "Love" },

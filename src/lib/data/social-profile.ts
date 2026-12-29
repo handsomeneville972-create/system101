@@ -4,6 +4,7 @@ import { interestLabel } from "@/lib/domain";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { signedAvatar, signedBannerForUser } from "@/lib/data/profiles";
+import { premiumBadgeUserIds } from "@/lib/entitlements";
 import type { ProfilePreviewData } from "@/lib/social";
 
 const UUID_RE =
@@ -16,6 +17,7 @@ type ProfileRow = {
   avatar_url: string | null;
   bio: string | null;
   interest: string | null;
+  verified: boolean | null;
 };
 
 export async function profilePreviewData(
@@ -27,7 +29,7 @@ export async function profilePreviewData(
 
   const { data: profileData, error: profileError } = await admin
     .from("profiles")
-    .select("id,display_name,username,avatar_url,bio,interest")
+    .select("id,display_name,username,avatar_url,bio,interest,verified")
     .eq("id", profileId)
     .maybeSingle();
   if (profileError || !profileData) return null;
@@ -43,6 +45,7 @@ export async function profilePreviewData(
     blockResult,
     avatarUrl,
     bannerUrl,
+    premiumBadges,
   ] = await Promise.all([
     admin
       .from("follows")
@@ -77,6 +80,7 @@ export async function profilePreviewData(
       : Promise.resolve({ data: [] }),
     signedAvatar(profile.avatar_url ?? null),
     signedBannerForUser(profile.id),
+    premiumBadgeUserIds([profile.id]),
   ]);
 
   const followers =
@@ -130,6 +134,7 @@ export async function profilePreviewData(
     isSelf,
     canMessage: Boolean(viewer && !isSelf && profile.username && !messageBlocked),
     messageBlocked,
-    verified: false,
+    verified: Boolean(profile.verified),
+    premiumBadge: premiumBadges.has(profile.id),
   };
 }

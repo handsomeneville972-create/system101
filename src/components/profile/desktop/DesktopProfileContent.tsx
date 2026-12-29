@@ -3,7 +3,8 @@
 import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
 import type { ProfileGroup } from "@/lib/data/profiles";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
+import { ProfileRepostsList } from "@/components/profile/ProfileRepostsList";
 import { DesktopProfilePost } from "./DesktopProfilePost";
 import {
   DesktopAppsList,
@@ -16,6 +17,8 @@ export function DesktopProfileContent({
   activeTab,
   author,
   posts,
+  reposts = [],
+  reposterName = "",
   apps,
   books,
   groups,
@@ -28,8 +31,12 @@ export function DesktopProfileContent({
     name: string;
     username: string;
     avatarUrl: string | null;
+    verified?: boolean;
+    premiumBadge?: boolean;
   };
   posts: ProfilePost[];
+  reposts?: ProfileRepost[];
+  reposterName?: string;
   apps: AppListItem[];
   books: EbookListItem[];
   groups: ProfileGroup[];
@@ -61,6 +68,19 @@ export function DesktopProfileContent({
             />
           ))
         )}
+      </div>
+    );
+  }
+
+  if (activeTab === "reposts") {
+    return (
+      <div id="dp-panel-reposts" role="tabpanel" aria-labelledby="dp-tab-reposts">
+        <ProfileRepostsList
+          reposts={reposts}
+          reposterName={reposterName}
+          showToast={showToast}
+          variant="desktop"
+        />
       </div>
     );
   }

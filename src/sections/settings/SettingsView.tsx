@@ -67,6 +67,8 @@ export function SettingsView({
   minimumCents,
   campaigns,
   preferences,
+  profileTheme = "default",
+  canUseProfileThemes = false,
   onLegal,
   onToast,
 }: {
@@ -90,6 +92,8 @@ export function SettingsView({
   minimumCents: number;
   campaigns: AdCampaignRecord[];
   preferences: UserPreferences;
+  profileTheme?: string;
+  canUseProfileThemes?: boolean;
   onLegal: (kind: LegalKind) => void;
   onToast: (message: string) => void;
 }) {
@@ -144,7 +148,12 @@ export function SettingsView({
         );
       case "Appearance":
         return (
-          <SettingsAppearanceSection initial={preferences} onToast={onToast} />
+          <SettingsAppearanceSection
+            initial={preferences}
+            profileTheme={profileTheme}
+            canUseProfileThemes={canUseProfileThemes}
+            onToast={onToast}
+          />
         );
       case "Data & Legal":
         return (

@@ -2,6 +2,7 @@
 
 import { getUser } from "@/lib/auth";
 import { actionRateLimit } from "@/lib/action-limit";
+import { getViewerEntitlements, roomsLimit } from "@/lib/entitlements";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   CHAT_ROOM_LIMIT,
@@ -293,9 +294,11 @@ async function insertRoom(input: {
   systemMeta: Record<string, unknown>;
 }): Promise<{ ok: true; room: RoomRow } | Fail> {
   const admin = supabaseAdmin();
+  const entitlements = await getViewerEntitlements(input.actorId);
+  const limit = roomsLimit(entitlements);
   const liveCount = await countLiveRooms(input.access);
-  if (liveCount >= CHAT_ROOM_LIMIT) {
-    return fail(`Room limit reached (${CHAT_ROOM_LIMIT}). Delete a room before creating another.`);
+  if (liveCount >= limit) {
+    return fail(`Room limit reached (${limit}) for your ${entitlements.plan.name} plan. Delete a room or upgrade for more.`);
   }
   const dup = await duplicateRoom(input.access, input.emoji, input.name);
   if (dup) {
@@ -1260,6 +1263,12 @@ export async function searchChatMessagesAction(input: {
   const user = await viewer();
   if (!user) return fail("Please sign in first.");
   if (!isUuid(input.parentId)) return fail("Chat not found.");
+  if (input.allRooms) {
+    const ent = await getViewerEntitlements(user.id);
+    if (!ent.values.advanced_search) {
+      return fail("Searching across all rooms requires Pro.");
+    }
+  }
   const query = (input.query ?? "").trim().toLowerCase();
   if (query.length < 2) return { ok: true, results: [], scopedRoom: null };
   const access = await getRoomParentAccess(input.parentType, input.parentId, user.id);

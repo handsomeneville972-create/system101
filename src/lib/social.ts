@@ -15,6 +15,7 @@ export type ProfilePreviewData = {
   canMessage: boolean;
   messageBlocked: boolean;
   verified: boolean;
+  premiumBadge: boolean;
 };
 
 export const PROFILE_PREVIEW_CACHE_TTL_MS = 5 * 60_000;

@@ -20,7 +20,9 @@ import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
+import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
+import { editHomePost } from "@/lib/actions/home-posts";
 import { copySocialLink, copySocialText, shareSocialLink } from "@/lib/social-share";
 import { relativeTime, type HomePost } from "@/lib/home-feed";
 import { postPath, profilePath } from "@/lib/urls";
@@ -54,6 +56,7 @@ export function SocialPostCard({
   onOpen,
   onReply,
   onRefresh,
+  repostedBy,
 }: {
   post: HomePost;
   variant?: "feed" | "detail";
@@ -62,9 +65,13 @@ export function SocialPostCard({
   onOpen?: (post: HomePost) => void;
   onReply?: (post: HomePost) => void;
   onRefresh?: () => void;
+  repostedBy?: string | null;
 }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editText, setEditText] = useState(post.body);
+  const [editBusy, setEditBusy] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -108,6 +115,23 @@ export function SocialPostCard({
     if (isInteractiveTarget(event.target)) return;
     if (window.getSelection()?.toString()) return;
     openPost();
+  };
+
+  const saveEdit = async () => {
+    if (editBusy) return;
+    setEditBusy(true);
+    try {
+      const result = await editHomePost(post.id, editText);
+      if (!result.ok) {
+        showToast(result.error ?? "Could not edit that post.");
+        return;
+      }
+      setEditing(false);
+      showToast("Post updated");
+      router.refresh();
+    } finally {
+      setEditBusy(false);
+    }
   };
 
   const copyText = async () => {
@@ -201,6 +225,20 @@ export function SocialPostCard({
       >
         <Share2 size={15} aria-hidden="true" /> Share
       </button>
+      {post.isMine ? (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setMenuOpen(false);
+            setEditText(post.body);
+            setEditing(true);
+          }}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-zinc-200 hover:bg-white/10"
+        >
+          Edit post
+        </button>
+      ) : null}
       {post.isMine && onDelete ? (
         <button
           type="button"
@@ -224,6 +262,8 @@ export function SocialPostCard({
         <div className="sp-detail-main">
           <div className="sp-detail-byline">
             {nameNode}
+            {post.author.verified ? <VerifiedBadge size={15} /> : null}
+            {post.author.premiumBadge ? <PremiumBadge compact /> : null}
             {handle ? (
               <ProfilePreviewTrigger
                 profileId={post.author.id}
@@ -253,7 +293,25 @@ export function SocialPostCard({
             </div>
           </div>
 
-          {post.body.trim() ? (
+          {editing ? (
+            <div className="mt-2 rounded-2xl border border-white/12 bg-white/[0.03] p-2.5" data-no-post-open onClick={(event) => event.stopPropagation()}>
+              <textarea
+                value={editText}
+                onChange={(event) => setEditText(event.target.value)}
+                rows={4}
+                aria-label="Edit post text"
+                className="w-full resize-y rounded-xl border border-white/10 bg-black px-3 py-2 text-[14px] leading-relaxed text-white outline-none focus:border-white/30"
+              />
+              <div className="mt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setEditing(false)} className="rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-bold text-zinc-300 hover:bg-white/10">
+                  Cancel
+                </button>
+                <button type="button" disabled={editBusy} onClick={() => void saveEdit()} className="rounded-full bg-white px-4 py-1.5 text-[12px] font-extrabold text-zinc-950 disabled:opacity-50">
+                  {editBusy ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </div>
+          ) : post.body.trim() ? (
             <p className="sp-detail-text">
               <LinkifiedText text={post.body} />
             </p>
@@ -277,6 +335,18 @@ export function SocialPostCard({
                 media={post.media}
                 alt={`${post.author.name} post image`}
                 title={`${post.author.name}'s post`}
+              />
+            </div>
+          ) : null}
+          {post.video?.url ? (
+            <div className="sp-detail-media" onClick={(event) => event.stopPropagation()} data-no-post-open>
+              <video
+                src={post.video.url}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`Video by ${post.author.name}`}
+                className="max-h-[560px] w-full rounded-2xl border border-white/10 bg-black object-contain"
               />
             </div>
           ) : null}
@@ -387,11 +457,18 @@ export function SocialPostCard({
       data-post-id={post.id}
       onClick={handleArticleClick}
     >
+      {repostedBy ? (
+        <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[var(--muted)]">
+          <Repeat2 size={13} aria-hidden="true" /> {repostedBy} reposted
+        </p>
+      ) : null}
       <div className="flex items-start gap-3">
         {authorAvatar}
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-2">
+          <p className="flex flex-wrap items-center gap-x-2">
             {nameNode}
+            {post.author.verified ? <VerifiedBadge size={15} /> : null}
+            {post.author.premiumBadge ? <PremiumBadge compact /> : null}
             <span className="truncate text-[13px] text-[var(--muted)]">
               {handle ? (
                 <>
@@ -435,7 +512,25 @@ export function SocialPostCard({
         </div>
       </div>
 
-      {post.body.trim() ? (
+      {editing ? (
+        <div className="mt-3 rounded-2xl border border-white/12 bg-white/[0.03] p-2.5" data-no-post-open onClick={(event) => event.stopPropagation()}>
+          <textarea
+            value={editText}
+            onChange={(event) => setEditText(event.target.value)}
+            rows={4}
+            aria-label="Edit post text"
+            className="w-full resize-y rounded-xl border border-white/10 bg-black px-3 py-2 text-[14px] leading-relaxed text-white outline-none focus:border-white/30"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <button type="button" onClick={() => setEditing(false)} className="rounded-full border border-white/15 px-3.5 py-1.5 text-[12px] font-bold text-zinc-300 hover:bg-white/10">
+              Cancel
+            </button>
+            <button type="button" disabled={editBusy} onClick={() => void saveEdit()} className="rounded-full bg-white px-4 py-1.5 text-[12px] font-extrabold text-zinc-950 disabled:opacity-50">
+              {editBusy ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      ) : post.body.trim() ? (
         <p className="sp-post-body mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-100 [overflow-wrap:anywhere]">
           <LinkifiedText text={post.body} />
         </p>
@@ -457,6 +552,18 @@ export function SocialPostCard({
             media={post.media}
             alt={`${post.author.name} post image`}
             title={`${post.author.name}'s post`}
+          />
+        </div>
+      ) : null}
+      {post.video?.url ? (
+        <div className="mt-3.5" onClick={(event) => event.stopPropagation()} data-no-post-open>
+          <video
+            src={post.video.url}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={`Video by ${post.author.name}`}
+            className="max-h-[520px] w-full rounded-2xl border border-white/10 bg-black object-contain"
           />
         </div>
       ) : null}

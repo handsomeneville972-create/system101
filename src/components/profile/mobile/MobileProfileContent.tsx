@@ -3,7 +3,8 @@
 import type { AppListItem } from "@/lib/data/apps";
 import type { EbookListItem } from "@/lib/data/ebooks";
 import type { ProfileGroup } from "@/lib/data/profiles";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
+import { ProfileRepostsList } from "@/components/profile/ProfileRepostsList";
 import { MobileProfilePost } from "./MobileProfilePost";
 import {
   MobileAppsList,
@@ -16,6 +17,8 @@ export function MobileProfileContent({
   activeTab,
   author,
   posts,
+  reposts = [],
+  reposterName = "",
   apps,
   books,
   groups,
@@ -28,8 +31,12 @@ export function MobileProfileContent({
     name: string;
     username: string;
     avatarUrl: string | null;
+    verified?: boolean;
+    premiumBadge?: boolean;
   };
   posts: ProfilePost[];
+  reposts?: ProfileRepost[];
+  reposterName?: string;
   apps: AppListItem[];
   books: EbookListItem[];
   groups: ProfileGroup[];
@@ -52,6 +59,18 @@ export function MobileProfileContent({
             />
           ))
         )}
+      </div>
+    );
+  }
+  if (activeTab === "reposts") {
+    return (
+      <div id="mp-panel-reposts" role="tabpanel" aria-labelledby="mp-tab-reposts">
+        <ProfileRepostsList
+          reposts={reposts}
+          reposterName={reposterName}
+          showToast={showToast}
+          variant="mobile"
+        />
       </div>
     );
   }

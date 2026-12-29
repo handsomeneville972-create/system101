@@ -67,7 +67,7 @@ export async function resolveStorageUrl(
   return urls[path] ?? null;
 }
 
-type CacheableBucket = "avatars" | "post-media";
+type CacheableBucket = "avatars" | "post-media" | "videos";
 
 /**
  * Batch-resolve Storage paths with a short cross-request cache that always
@@ -79,7 +79,13 @@ export async function cachedSignedUrls(
 ): Promise<Record<string, string>> {
   "use cache";
   cacheLife({ stale: 60, revalidate: 300, expire: 2400 });
-  cacheTag(bucket === "avatars" ? TAGS.avatars : TAGS.postMedia);
+  cacheTag(
+    bucket === "avatars"
+      ? TAGS.avatars
+      : bucket === "videos"
+        ? TAGS.postMedia
+        : TAGS.postMedia,
+  );
 
   const unique = Array.from(new Set(paths.filter(Boolean)));
   const result: Record<string, string> = {};

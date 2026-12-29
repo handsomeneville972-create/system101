@@ -14,7 +14,7 @@ import { toggleNetwork } from "@/lib/actions/connections";
 import { startDirectConversation } from "@/lib/actions/direct-messages";
 import type { PublicProfile } from "@/lib/data/profiles";
 import type { NetworkPerson } from "@/lib/data/network";
-import type { ProfilePost } from "@/lib/home-feed";
+import type { ProfilePost, ProfileRepost } from "@/lib/home-feed";
 import { profilePath, shareUrl } from "@/lib/urls";
 import {
   MobileNetworkSheet,
@@ -30,6 +30,7 @@ import { MobileProfileContent } from "./MobileProfileContent";
 export function MobileVisitorProfile({
   profile,
   posts,
+  reposts = [],
   networkConnections,
   networkingPeople,
   networkCount: initialNetworkCount,
@@ -38,6 +39,7 @@ export function MobileVisitorProfile({
 }: {
   profile: PublicProfile;
   posts: ProfilePost[];
+  reposts?: ProfileRepost[];
   networkConnections: NetworkPerson[];
   networkingPeople: NetworkPerson[];
   networkCount: number;
@@ -155,17 +157,20 @@ export function MobileVisitorProfile({
 
   const tabs: MobileProfileTabItem[] = [
     { id: "posts", label: "Posts", count: posts.length },
+    { id: "reposts", label: "Reposts", count: reposts.length },
     { id: "apps", label: "Apps", count: profile.apps.length },
     { id: "books", label: "Books", count: profile.ebooks.length },
     { id: "groups", label: "Groups", count: profile.groups.length },
   ];
 
   return (
-    <div className="mp-root" data-mp-profile="visitor">
+    <div className="mp-root" data-mp-profile="visitor" data-profile-theme={profile.profile_theme || "default"}>
       <MobileProfileHeader
         isOwn={false}
         name={name}
         username={username}
+        verified={Boolean(profile.verified)}
+        premiumBadge={Boolean(profile.premium_badge)}
         avatarUrl={profile.avatar_url}
         bannerUrl={profile.banner_url}
         interestLabel={profile.interest_label ?? "Member"}
@@ -250,8 +255,12 @@ export function MobileVisitorProfile({
           name,
           username,
           avatarUrl: profile.avatar_url,
+          verified: Boolean(profile.verified),
+          premiumBadge: Boolean(profile.premium_badge),
         }}
         posts={posts}
+        reposts={reposts}
+        reposterName={name}
         apps={profile.apps}
         books={profile.ebooks}
         groups={profile.groups}

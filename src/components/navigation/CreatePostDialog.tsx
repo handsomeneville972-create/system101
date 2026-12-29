@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { createHomePost } from "@/lib/actions/home-posts";
+import { createHomePost, scheduleHomePost } from "@/lib/actions/home-posts";
 import { Composer } from "@/sections/home/Composer";
 
 export type CreatePostViewer = {
@@ -13,7 +13,15 @@ export type CreatePostViewer = {
   avatarUrl: string | null;
 };
 
-export function CreatePostDialog({ viewer }: { viewer: CreatePostViewer }) {
+export function CreatePostDialog({
+  viewer,
+  canSchedule = false,
+  maxLength = 1200,
+}: {
+  viewer: CreatePostViewer;
+  canSchedule?: boolean;
+  maxLength?: number;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -74,8 +82,21 @@ export function CreatePostDialog({ viewer }: { viewer: CreatePostViewer }) {
           </button>
         </div>
         <Composer
-          onPost={async (text, _tags, mediaPaths = []) => {
-            const result = await createHomePost(text, mediaPaths);
+          canSchedule={canSchedule}
+          maxLength={maxLength}
+          onSchedule={async (text, _tags, mediaPaths = [], videoAssetId = null, scheduledForIso: string) => {
+            const result = await scheduleHomePost(text, scheduledForIso, mediaPaths, videoAssetId);
+            if (!result.ok) {
+              showToast(result.error ?? "Could not schedule that post.");
+              return false;
+            }
+            showToast("Post scheduled");
+            setOpen(false);
+            router.refresh();
+            return true;
+          }}
+          onPost={async (text, _tags, mediaPaths = [], videoAssetId = null) => {
+            const result = await createHomePost(text, mediaPaths, videoAssetId);
             if (!result.ok) {
               showToast(result.error);
               return false;
