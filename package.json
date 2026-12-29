@@ -14,6 +14,7 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/cli": "^9.2.0",
     "@capacitor/core": "^9.2.0",
+    "@huggingface/transformers": "^4.4.0",
     "@livekit/components-react": "^2.9.26",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.45.0",

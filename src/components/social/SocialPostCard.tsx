@@ -13,6 +13,7 @@ import {
   Repeat2,
   Send,
   Share2,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -445,6 +446,15 @@ export function SocialPostCard({
             >
               <Send size={19} strokeWidth={1.75} aria-hidden="true" />
             </button>
+            <Link
+              href={`/keenlea?context=${path}`}
+              className="sp-detail-action"
+              aria-label="Ask Keenlea about this post"
+              title="Ask Keenlea about this post (local model)"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Sparkles size={19} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </article>
@@ -650,6 +660,15 @@ export function SocialPostCard({
             <Send size={16} aria-hidden="true" />
             <span>Share</span>
           </button>
+          <Link
+            href={`/keenlea?context=${path}`}
+            aria-label="Ask Keenlea about this post"
+            onClick={(event) => event.stopPropagation()}
+            className="sp-post-action"
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            <span>Keenlea</span>
+          </Link>
           {onRefresh ? (
             <button
               type="button"

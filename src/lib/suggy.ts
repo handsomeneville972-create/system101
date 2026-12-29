@@ -21,6 +21,7 @@ export type SuggyPerson = {
   name: string;
   username: string | null;
   avatarUrl: string | null;
+  verified?: boolean;
 };
 
 export type SuggyListItem = {
@@ -252,6 +253,6 @@ export function filterAndSortSignals(
 }
 
 export function signalShareUrl(id: string): string {
-  if (typeof window === "undefined") return `/suggy#signal-${id}`;
-  return `${window.location.origin}/suggy#signal-${id}`;
+  if (typeof window === "undefined") return `/suggy/${id}`;
+  return `${window.location.origin}/suggy/${id}`;
 }

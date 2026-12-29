@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { SuggyFeed } from "@/components/suggy/suggy-feed";
+import { SignalsFeed } from "@/components/signals/SignalsFeed";
 import { myGroups } from "@/lib/data/groups";
 import { listSuggyPage, suggyViewerProfile } from "@/lib/data/suggy";
 import { pageMetadata } from "@/lib/seo";
@@ -14,30 +14,40 @@ export const metadata: Metadata = pageMetadata({
   path: "/suggy",
 });
 
-async function loadSuggy() {
+type SuggyPageProps = {
+  searchParams: Promise<{ tag?: string }>;
+};
+
+async function loadSuggy(searchParams: SuggyPageProps["searchParams"]) {
   // Viewer votes, saves and the clock make this a per-request render.
   await connection();
-  const [page, viewer, memberships] = await Promise.all([
+  const [page, viewer, memberships, query] = await Promise.all([
     listSuggyPage(),
     suggyViewerProfile(),
     myGroups(),
+    searchParams,
   ]);
   const groups = memberships.flatMap(({ group }) =>
     group ? [{ id: group.id, name: group.name, slug: group.slug }] : []
   );
-  return { page, viewer, groups, now: Date.now() };
+  const tag = String(query.tag ?? "").trim().replace(/^#+/, "");
+  const initialQuery = tag ? `#${tag}` : "";
+  return { page, viewer, groups, initialQuery, now: Date.now() };
 }
 
-export default async function Suggy() {
-  const { page, viewer, groups, now } = await loadSuggy();
+export default async function Suggy({ searchParams }: SuggyPageProps) {
+  const { page, viewer, groups, initialQuery, now } = await loadSuggy(
+    searchParams
+  );
 
   return (
-    <SuggyFeed
+    <SignalsFeed
       initialItems={page.items}
       initialCursor={page.nextCursor}
       viewer={viewer}
       groups={groups}
       now={now}
+      initialQuery={initialQuery}
     />
   );
 }

@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-29",
+  "models": [
+    {
+      "id": "qwen3.5-0.8b-text-q4f16",
+      "name": "Qwen 3.5 0.8B Instruct (text)",
+      "publisher": "Qwen / onnx-community",
+      "architecture": "Qwen3.5 (text-only)",
+      "parameters": "0.8B",
+      "quantisation": "Q4 with fp16 activations (ONNX model_q4f16)",
+      "format": "ONNX",
+      "modalities": ["text"],
+      "languages": ["en", "multilingual (not verified on this device)"],
+      "contextWindow": 32768,
+      "recommendedContextWindow": 2048,
+      "memoryEstimateBytes": 1040187392,
+      "memoryEstimateNote": "Weights 489,175,412 B + estimated KV cache for 2,048 tokens (100,663,296 B) + 256 MiB runtime overhead + 128 MiB safety margin. Estimate only; the model supports a much larger context than this app window.",
+      "downloadBytes": 489175412,
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE",
+      "source": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX",
+      "revision": "25cdf33f386b487a25f3d743e86442517bdb77ff",
+      "description": "Qwen 3.5 text model for browser use. Better instruction following and writing quality than the 135M starter model, and small enough for an 8 GB desktop in WebAssembly.",
+      "runtime": {
+        "provider": "browser-transformers",
+        "task": "text-generation",
+        "modelId": "onnx-community/Qwen3.5-0.8B-Text-ONNX",
+        "revision": "25cdf33f386b487a25f3d743e86442517bdb77ff",
+        "dtype": "q4f16",
+        "device": "wasm"
+      },
+      "files": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/config.json",
+          "bytes": 1989,
+          "sha256": "46fdb58a1817864df3cb39bc494e6fa6aa36f29277daec13b63d2a407a312f52",
+          "contentType": "application/json"
+        },
+        {
+          "path": "generation_config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/generation_config.json",
+          "bytes": 120,
+          "sha256": "a33e6e9d6ec02519266a2b1d6eb573cb2bd83e46a021a6d59ab605f86aecaf3a",
+          "contentType": "application/json"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/tokenizer_config.json",
+          "bytes": 10027,
+          "sha256": "f4561156698bf189bb995e1b88ea8e2060583234bf5f151972ee4e1faf47d086",
+          "contentType": "application/json"
+        },
+        {
+          "path": "chat_template.jinja",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/chat_template.jinja",
+          "bytes": 7755,
+          "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+          "contentType": "text/plain"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/tokenizer.json",
+          "bytes": 19226111,
+          "sha256": "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b",
+          "contentType": "application/json"
+        },
+        {
+          "path": "onnx/model_q4f16.onnx",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/onnx/model_q4f16.onnx",
+          "bytes": 597442,
+          "sha256": "955bb412842e4d3dc1eb71a2ae60c3243a3db5d6e746a23f437028189599fcc0",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "path": "onnx/model_q4f16.onnx_data",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-Text-ONNX/resolve/25cdf33f386b487a25f3d743e86442517bdb77ff/onnx/model_q4f16.onnx_data",
+          "bytes": 469331968,
+          "sha256": "74b281b74489172937c36cbc3755d33cedd55a1f681fc77426ac9c0bf153d528",
+          "contentType": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": "smollm2-135m-q8",
+      "name": "SmolLM2 135M Instruct",
+      "publisher": "HuggingFaceTB",
+      "architecture": "Llama (SmolLM2)",
+      "parameters": "135M",
+      "quantisation": "Q8 dynamic int8 (ONNX model_quantized)",
+      "format": "ONNX",
+      "modalities": ["text"],
+      "languages": ["en (limited small model; not verified multilingual)"],
+      "contextWindow": 8192,
+      "recommendedContextWindow": 2048,
+      "memoryEstimateBytes": 634173005,
+      "memoryEstimateNote": "Weights 137,147,981 B + estimated KV cache for 2,048 tokens (94,371,840 B) + 256 MiB runtime overhead + 128 MiB safety margin. Estimate only; verify on your device.",
+      "downloadBytes": 139257949,
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/main/LICENSE",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
+      "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+      "description": "Smallest starter model for low-memory browsers. Fast, but weak at longer reasoning and writing.",
+      "runtime": {
+        "provider": "browser-transformers",
+        "task": "text-generation",
+        "modelId": "HuggingFaceTB/SmolLM2-135M-Instruct",
+        "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+        "dtype": "q8",
+        "device": "wasm"
+      },
+      "files": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json",
+          "bytes": 861,
+          "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
+          "contentType": "application/json"
+        },
+        {
+          "path": "generation_config.json",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/generation_config.json",
+          "bytes": 132,
+          "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013",
+          "contentType": "application/json"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer.json",
+          "bytes": 2104556,
+          "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+          "contentType": "application/json"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer_config.json",
+          "bytes": 3764,
+          "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df",
+          "contentType": "application/json"
+        },
+        {
+          "path": "special_tokens_map.json",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/special_tokens_map.json",
+          "bytes": 655,
+          "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52",
+          "contentType": "application/json"
+        },
+        {
+          "path": "onnx/model_quantized.onnx",
+          "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/onnx/model_quantized.onnx",
+          "bytes": 137147981,
+          "sha256": "ecc1a19eece6494e2963cf74f78ace35916e8d0b803168ddd41db00979f18e39",
+          "contentType": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-4b-q4",
+      "name": "Qwen 3.5 4B Instruct",
+      "publisher": "Qwen / onnx-community",
+      "architecture": "Qwen3.5 (multimodal build, used here for text)",
+      "parameters": "4B",
+      "quantisation": "Q4 (ONNX decoder + embeddings, external data)",
+      "format": "ONNX",
+      "modalities": ["text"],
+      "languages": ["en", "multilingual (not verified on this device)"],
+      "contextWindow": 32768,
+      "recommendedContextWindow": 2048,
+      "memoryEstimateBytes": 3997319837,
+      "memoryEstimateNote": "Weights 3,124,688,901 B + KV cache for 2,048 tokens (268,435,456 B) + 384 MiB runtime overhead + 192 MiB safety margin. Needs a desktop with 16 GB RAM or more; an 8 GB machine is refused by the resource check. Download is about 2.9 GB.",
+      "downloadBytes": 3128358901,
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE",
+      "source": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX",
+      "revision": "23ac3352f288351eddcdf141b32f4f66587f7e2d",
+      "description": "Larger Qwen 3.5 model for strong writing and reasoning. It needs a 16 GB desktop, a fast connection and several minutes of CPU time per answer in the browser.",
+      "runtime": {
+        "provider": "browser-transformers",
+        "task": "text-generation",
+        "modelId": "onnx-community/Qwen3.5-4B-ONNX",
+        "revision": "23ac3352f288351eddcdf141b32f4f66587f7e2d",
+        "dtype": "q4",
+        "device": "wasm"
+      },
+      "files": [
+        {
+          "path": "config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/config.json",
+          "bytes": 3198,
+          "sha256": "c6f9834460177e3821e035900320fa24bd11ad1c9f14bfe2e78e4398e38c4937",
+          "contentType": "application/json"
+        },
+        {
+          "path": "generation_config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/generation_config.json",
+          "bytes": 248,
+          "sha256": "dc0cbe66543f310896469b7b1448af792f403293a1080baaf04d586c57b23e48",
+          "contentType": "application/json"
+        },
+        {
+          "path": "tokenizer_config.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/tokenizer_config.json",
+          "bytes": 10070,
+          "sha256": "2653056d02b8cf4452fa17e0048ec1d1504a2650d719ea0f928e0d216921f993",
+          "contentType": "application/json"
+        },
+        {
+          "path": "tokenizer.json",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/tokenizer.json",
+          "bytes": 19226111,
+          "sha256": "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b",
+          "contentType": "application/json"
+        },
+        {
+          "path": "onnx/decoder_model_merged_q4.onnx",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/onnx/decoder_model_merged_q4.onnx",
+          "bytes": 1206737,
+          "sha256": "731f0569c84ea71a756abfe090f3b472050ecda7ad35a78fb553dc530a60315b",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "path": "onnx/decoder_model_merged_q4.onnx_data",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/onnx/decoder_model_merged_q4.onnx_data",
+          "bytes": 2093368320,
+          "sha256": "c884a7c467f508568008bbaed3a90a77103f2dbc0643bd2625f8c483864c9726",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "path": "onnx/decoder_model_merged_q4.onnx_data_1",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/onnx/decoder_model_merged_q4.onnx_data_1",
+          "bytes": 607298560,
+          "sha256": "8239304d972b0ee1661b8be4b90ccf5937073a281f62fc1917d793b1fb873f3c",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "path": "onnx/embed_tokens_q4.onnx",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/onnx/embed_tokens_q4.onnx",
+          "bytes": 857,
+          "sha256": "b72feb6947db92d643f70abc6a4d3e5398a9535470a97685e3b1ab3b05047146",
+          "contentType": "application/octet-stream"
+        },
+        {
+          "path": "onnx/embed_tokens_q4.onnx_data",
+          "url": "https://huggingface.co/onnx-community/Qwen3.5-4B-ONNX/resolve/23ac3352f288351eddcdf141b32f4f66587f7e2d/onnx/embed_tokens_q4.onnx_data",
+          "bytes": 407244800,
+          "sha256": "aeb939a0c9a5d54c9f3ce77db340132780692c02e602b80a0cefb6ec8a9728be",
+          "contentType": "application/octet-stream"
+        }
+      ]
+    }
+  ]
+}

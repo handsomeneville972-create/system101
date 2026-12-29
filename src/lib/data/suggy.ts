@@ -235,6 +235,7 @@ type ProfileRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  verified?: boolean | null;
 };
 
 type DbError = { code?: string; message?: string } | null;
@@ -290,6 +291,7 @@ function personOf(
       fallbackName,
     username: profile?.username ?? null,
     avatarUrl: profile ? null : null,
+    verified: Boolean(profile?.verified),
   };
 }
 
@@ -298,7 +300,8 @@ type ServerClient = Awaited<ReturnType<typeof supabaseServer>>;
 async function loadSignalRows(
   sb: ServerClient,
   limit: number,
-  cursor: string | null
+  cursor: string | null,
+  signalId: string | null = null
 ): Promise<{ rows: SignalRow[]; extended: boolean }> {
   const attempts = extendedSchema === false ? [false] : extendedSchema === true ? [true] : [true, false];
 
@@ -311,7 +314,8 @@ async function loadSignalRows(
       .order("created_at", { ascending: false })
       .limit(limit + 1);
 
-    if (cursor) query = query.lt("created_at", cursor);
+    if (signalId) query = query.eq("id", signalId);
+    else if (cursor) query = query.lt("created_at", cursor);
 
     const { data, error } = await query;
     if (!error) {
@@ -334,16 +338,17 @@ async function loadSignalRows(
  */
 export async function listSuggyPage(
   cursor: string | null = null,
-  limit = SUGGY_RULES.pageSize
+  limit: number = SUGGY_RULES.pageSize,
+  signalId: string | null = null
 ): Promise<SuggyPage> {
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
-  const { rows: rawRows, extended } = await loadSignalRows(sb, limit, cursor);
+  const { rows: rawRows, extended } = await loadSignalRows(sb, limit, cursor, signalId);
 
   if (rawRows.length === 0) return { items: [], nextCursor: null };
 
   const rows = rawRows.slice(0, limit);
   const nextCursor =
-    rawRows.length > limit ? rows[rows.length - 1]?.created_at ?? null : null;
+    !signalId && rawRows.length > limit ? rows[rows.length - 1]?.created_at ?? null : null;
 
   const ids = rows.map((row) => row.id);
   const groupIds = Array.from(new Set(rows.map((row) => row.group_id)));
@@ -426,7 +431,7 @@ export async function listSuggyPage(
     profileIds.size > 0
       ? await sb
           .from("profiles")
-          .select("id,display_name,username,avatar_url")
+          .select("id,display_name,username,avatar_url,verified")
           .in("id", Array.from(profileIds))
       : { data: [] as ProfileRow[] };
 
@@ -557,6 +562,15 @@ export async function listSuggyPage(
     .filter((signal): signal is SuggySignal => signal !== null);
 
   return { items, nextCursor };
+}
+
+/** Direct-load one passed signal for /suggy/[id]. */
+export async function getSuggySignalById(id: string): Promise<SuggySignal | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return null;
+  }
+  const page = await listSuggyPage(null, 1, id);
+  return page.items[0] ?? null;
 }
 
 /** Viewer details used by the page header and the reply composer. */

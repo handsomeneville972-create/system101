@@ -11,6 +11,7 @@ import { SITE } from "@/lib/site";
 import { PolyhedronGeometry } from "@/components/legal/PolyhedronGeometry";
 import { ConcentricOctagons } from "@/components/legal/ConcentricOctagons";
 import { TopographicContours } from "@/components/legal/TopographicContours";
+import { TraceryWindow } from "@/components/legal/TraceryWindow";
 
 const OCTAGON_POINTS = "15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15";
 
@@ -120,7 +121,7 @@ export function LegalNav({
   geometry = "polyhedron",
 }: {
   activeId?: LegalNavItem["id"];
-  geometry?: "polyhedron" | "octagons" | "contours";
+  geometry?: "polyhedron" | "octagons" | "contours" | "tracery";
 }) {
   const [reduced, setReduced] = useState(false);
 
@@ -180,6 +181,8 @@ export function LegalNav({
               <ConcentricOctagons />
             ) : geometry === "contours" ? (
               <TopographicContours />
+            ) : geometry === "tracery" ? (
+              <TraceryWindow />
             ) : (
               <PolyhedronGeometry />
             )}

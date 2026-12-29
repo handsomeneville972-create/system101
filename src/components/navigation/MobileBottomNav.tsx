@@ -53,6 +53,8 @@ export function MobileBottomNav({
   if (isGroupChatPath(pathname)) return null;
   // Post conversations keep a focused continuous reading surface.
   if (pathname?.startsWith("/posts/")) return null;
+  // Keenlea is a full-screen local workspace with its own history drawer.
+  if (pathname === "/keenlea" || pathname?.startsWith("/keenlea/")) return null;
   if (groupParam) return null;
   if (inlineConversationOpen) return null;
 

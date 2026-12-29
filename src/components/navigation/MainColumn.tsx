@@ -14,7 +14,9 @@ function isWideRoute(pathname: string | null): boolean {
       (pathname === "/messages" ||
         pathname.startsWith("/messages/") ||
         pathname === "/groups" ||
-        pathname.startsWith("/groups/")),
+        pathname.startsWith("/groups/") ||
+        pathname === "/keenlea" ||
+        pathname.startsWith("/keenlea/")),
   );
 }
 
@@ -27,7 +29,9 @@ function isFullHeightWorkspace(pathname: string | null): boolean {
     pathname &&
       (pathname === "/groups" ||
         pathname.startsWith("/groups/") ||
-        pathname.startsWith("/messages/dm/")),
+        pathname.startsWith("/messages/dm/") ||
+        pathname === "/keenlea" ||
+        pathname.startsWith("/keenlea/")),
   );
 }
 

@@ -14,7 +14,9 @@ export function WorkspaceFrame({ children }: { children: ReactNode }) {
       (pathname === "/messages" ||
         pathname.startsWith("/messages/") ||
         pathname === "/groups" ||
-        pathname.startsWith("/groups/")),
+        pathname.startsWith("/groups/") ||
+        pathname === "/keenlea" ||
+        pathname.startsWith("/keenlea/")),
   );
   return (
     <div

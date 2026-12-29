@@ -20,6 +20,7 @@ const PROTECTED = [
   "/decourse/upload",
   "/dashboard",
   "/apps",
+  "/keenlea",
 ];
 
 const INTERNAL_USER_ID = "x-ds-user-id";
