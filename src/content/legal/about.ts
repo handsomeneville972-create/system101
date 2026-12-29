@@ -53,7 +53,7 @@ export const aboutDocument = {
   title: "About",
   description:
     "What De'System is: Signals, Guilds, Rooms, Shelf, Apps, Local AI, plans, safety and contact.",
-  version: "1.0",
+  version: "2.4",
   lastUpdated: "29 December 2026",
   intro:
     "Welcome to De'System. A network where Signals pass by community vote, Guilds organise people, and Local AI is included on every plan to run on your device.",
@@ -123,7 +123,7 @@ export const aboutDocument = {
           "The pass rate is yes votes divided by all cast yes and no votes, rounded to a whole percentage. The Signals showcase displays passed Signals only; rejected Signals remain visible to the Guild.",
         ),
         p(
-          "Supporting material helps voters understand a proposal: up to four images and structured list items in the description. Research, Demo and Documents bundle labels and larger bundle allowances are plan features for Pro and Plus; limits apply and supporting material does not change a Signal's rank or pass result.",
+          "Supporting material helps voters understand a proposal: up to four images and structured list items in the description. Research, Demo and Documents bundle labels and larger bundle allowances are available plan features on Pro and Plus; limits apply and supporting material does not change a Signal's rank or pass result.",
         ),
         p(
           "Paid plans never buy extra votes, extra vote weight, a higher pass rate, priority ranking or a guaranteed pass.",
@@ -208,7 +208,7 @@ export const aboutDocument = {
         "Basic is free; Pro and Plus add limits and tools, never vote weight or a pass.",
       blocks: [
         p(
-          "De'System has three plans: Basic (free), Pro and Plus. Default prices are $149 per month or $1,490 per year for Pro and $349 per month or $3,490 per year for Plus; prices and limits can be changed by platform administrators. The price shown at checkout applies.",
+          "De'System has three plans: Basic ($0), Pro ($4.60 per month or $45.84 per year) and Plus ($10.76 per month or $107.40 per year); prices and limits can be changed by platform administrators. The price shown at checkout applies.",
         ),
         table(
           "Basic, Pro and Plus at a glance",
@@ -216,21 +216,21 @@ export const aboutDocument = {
           [
             [
               "Basic",
-              "Free",
+              "$0",
               "2 minutes / 100 MB",
               "Home feed and Apps directory; never chats",
               "1 vote",
             ],
             [
               "Pro",
-              "$149/mo or $1,490/yr",
+              "$4.60/mo or $45.84/yr",
               "10 minutes / 500 MB",
               "None (ad-free)",
               "1 vote",
             ],
             [
               "Plus",
-              "$349/mo or $3,490/yr",
+              "$10.76/mo or $107.40/yr",
               "60 minutes / 2 GB",
               "None (ad-free)",
               "1 vote",
