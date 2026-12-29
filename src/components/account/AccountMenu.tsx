@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Crown, FileText, LogOut, Plus, Repeat, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronRight, Crown, FileText, Info, LogOut, Plus, Repeat, ShieldCheck, UserRound } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { OctIcon } from "@/components/shell/oct-icon";
 import { addAccount, signOut, switchAccount } from "@/lib/actions/auth";
@@ -174,6 +174,20 @@ function AccountMenuContent({
           className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[13px] font-semibold text-zinc-100 transition hover:bg-neutral-900"
         >
           <FileText size={16} aria-hidden /> Terms
+        </Link>
+        <Link
+          href="/privacy"
+          onClick={() => onDone?.()}
+          className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[13px] font-semibold text-zinc-100 transition hover:bg-neutral-900"
+        >
+          <ShieldCheck size={16} aria-hidden /> Privacy
+        </Link>
+        <Link
+          href="/about"
+          onClick={() => onDone?.()}
+          className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[13px] font-semibold text-zinc-100 transition hover:bg-neutral-900"
+        >
+          <Info size={16} aria-hidden /> About
         </Link>
         <form action={signOut}>
           <button

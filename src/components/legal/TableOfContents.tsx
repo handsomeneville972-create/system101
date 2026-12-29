@@ -8,6 +8,7 @@ import {
   prefersReducedMotion,
   scrollToLegalSection,
 } from "@/lib/legal/animation";
+import { CompassRose } from "@/components/legal/CompassRose";
 import { OctagonConstruction } from "@/components/legal/OctagonConstruction";
 import { VaultDial } from "@/components/legal/VaultDial";
 
@@ -63,7 +64,7 @@ export function TableOfContents({
   variant?: "desktop" | "mobile";
   lastUpdated?: string;
   searchPlaceholder?: string;
-  brandVariant?: "terms" | "privacy";
+  brandVariant?: "terms" | "privacy" | "about";
 }) {
   const [query, setQuery] = useState("");
   const activeId = useActiveSection(items);
@@ -83,6 +84,11 @@ export function TableOfContents({
     () => items.filter((item) => typeof item.number === "number").length,
     [items],
   );
+
+  const activeIndex = useMemo(() => {
+    const index = items.findIndex((item) => item.id === activeId);
+    return Math.max(0, index);
+  }, [activeId, items]);
 
   const moveIndicator = useCallback((targetId: string, immediate = false) => {
     const list = listRef.current;
@@ -229,7 +235,7 @@ export function TableOfContents({
         {search}
         <details className="legal-toc-mobile" ref={detailsRef}>
           <summary className="legal-toc-mobile-summary">
-            <span>On this page</span>
+            <span>On this page</span>{" "}
             <span className="legal-toc-mobile-count">{sectionCount} sections</span>
           </summary>
           <nav aria-label="On this page" className="legal-toc-mobile-body">
@@ -276,7 +282,10 @@ export function TableOfContents({
         ) : null}
       </section>
 
-      <section className="legal-brand-card" aria-label="About De'System">
+      <section
+        className={`legal-brand-card legal-brand-card--${brandVariant}`}
+        aria-label="About De'System"
+      >
         <div className="legal-brand-card-copy">
           <h2 className="legal-brand-card-title">De&apos;System</h2>
           <p>
@@ -285,6 +294,14 @@ export function TableOfContents({
                 Your data, your network.
                 <br />
                 No sale. No tracking.
+              </>
+            ) : brandVariant === "about" ? (
+              <>
+                Fair votes.
+                <br />
+                Organised guilds.
+                <br />
+                Your network.
               </>
             ) : (
               <>
@@ -296,7 +313,13 @@ export function TableOfContents({
           </p>
         </div>
         <div className="legal-brand-card-geometry" aria-hidden="true">
-          {brandVariant === "privacy" ? <VaultDial /> : <OctagonConstruction />}
+          {brandVariant === "privacy" ? (
+            <VaultDial />
+          ) : brandVariant === "about" ? (
+            <CompassRose activeIndex={activeIndex} />
+          ) : (
+            <OctagonConstruction />
+          )}
         </div>
       </section>
 

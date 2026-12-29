@@ -5,11 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { UserRound } from "lucide-react";
-import { LEGAL_MOTION, prefersReducedMotion } from "@/lib/legal/animation";
+import { LEGAL_MOTION, prefersReducedMotion, staggerDelay } from "@/lib/legal/animation";
 import { LEGAL_NAV_ITEMS, type LegalNavItem } from "@/lib/legal/legal-nav";
 import { SITE } from "@/lib/site";
 import { PolyhedronGeometry } from "@/components/legal/PolyhedronGeometry";
 import { ConcentricOctagons } from "@/components/legal/ConcentricOctagons";
+import { TopographicContours } from "@/components/legal/TopographicContours";
 
 const OCTAGON_POINTS = "15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15";
 
@@ -43,7 +44,24 @@ function OctagonIcon({
           strokeWidth="1.25"
         />
       </motion.svg>
-      <Icon size={16} strokeWidth={1.65} className="legal-nav-icon" />
+      {item.id === "about" ? (
+        <svg
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          className="legal-nav-icon legal-nav-icon-about"
+          aria-hidden="true"
+        >
+          <path d="M8 7.1v4.5" />
+          <circle cx="8" cy="4.55" r="0.95" fill="currentColor" stroke="none" />
+        </svg>
+      ) : (
+        <Icon size={16} strokeWidth={1.65} className="legal-nav-icon" />
+      )}
     </span>
   );
 }
@@ -52,14 +70,16 @@ function NavRow({
   item,
   active,
   reduced,
+  index,
 }: {
   item: LegalNavItem;
   active: boolean;
   reduced: boolean;
+  index: number;
 }) {
   const [hovered, setHovered] = useState(false);
   return (
-    <li>
+    <li style={{ animationDelay: `${staggerDelay(index)}ms` }}>
       <Link
         href={item.href}
         aria-current={active ? "page" : undefined}
@@ -83,7 +103,7 @@ export function LegalNav({
   geometry = "polyhedron",
 }: {
   activeId?: LegalNavItem["id"];
-  geometry?: "polyhedron" | "octagons";
+  geometry?: "polyhedron" | "octagons" | "contours";
 }) {
   const [reduced, setReduced] = useState(false);
 
@@ -120,26 +140,33 @@ export function LegalNav({
           <span className="legal-brand-wordmark">{SITE.name}</span>
         </Link>
 
-        <Link href="/settings" className="legal-account-compact" aria-label="Account and settings">
-          <UserRound size={14} strokeWidth={1.7} aria-hidden="true" />
-          <span>Account</span>
-        </Link>
-
-        <p className="legal-nav-kicker">Legal &amp; help</p>
         <ul className="legal-nav-list">
-          {LEGAL_NAV_ITEMS.map((item) => (
+          {LEGAL_NAV_ITEMS.map((item, index) => (
             <NavRow
               key={item.id}
               item={item}
               active={item.id === activeId}
               reduced={reduced}
+              index={index}
             />
           ))}
         </ul>
 
         <div className="legal-nav-footer-space" aria-hidden="true" />
-        <div className="legal-nav-polyhedron" aria-hidden="true">
-          {geometry === "octagons" ? <ConcentricOctagons /> : <PolyhedronGeometry />}
+        <div className="legal-nav-bottom">
+          <Link href="/settings" className="legal-account-compact" aria-label="Account and settings">
+            <UserRound size={14} strokeWidth={1.7} aria-hidden="true" />
+            <span>Account</span>
+          </Link>
+          <div className="legal-nav-polyhedron" aria-hidden="true">
+            {geometry === "octagons" ? (
+              <ConcentricOctagons />
+            ) : geometry === "contours" ? (
+              <TopographicContours />
+            ) : (
+              <PolyhedronGeometry />
+            )}
+          </div>
         </div>
       </div>
     </nav>

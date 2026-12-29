@@ -31,7 +31,13 @@ export async function LegalShell({
         <aside className="legal-sidebar-left legal-mobile-header">
           <LegalNav
             activeId={activeId}
-            geometry={activeId === "privacy" ? "octagons" : "polyhedron"}
+            geometry={
+              activeId === "privacy"
+                ? "octagons"
+                : activeId === "about"
+                  ? "contours"
+                  : "polyhedron"
+            }
           />
         </aside>
         <div className="legal-body">
@@ -43,7 +49,13 @@ export async function LegalShell({
                 variant="desktop"
                 lastUpdated={lastUpdated}
                 searchPlaceholder={searchPlaceholder}
-                brandVariant={activeId === "privacy" ? "privacy" : "terms"}
+                brandVariant={
+                  activeId === "privacy"
+                    ? "privacy"
+                    : activeId === "about"
+                      ? "about"
+                      : "terms"
+                }
               />
             </aside>
           </div>
@@ -52,8 +64,20 @@ export async function LegalShell({
               version={version}
               lastUpdated={lastUpdated}
               year={year}
-              variant={activeId === "privacy" ? "privacy" : "terms"}
-              documentLabel={activeId === "privacy" ? "Privacy" : "Terms"}
+              variant={
+                activeId === "privacy"
+                  ? "privacy"
+                  : activeId === "about"
+                    ? "about"
+                    : "terms"
+              }
+              documentLabel={
+                activeId === "privacy"
+                  ? "Privacy"
+                  : activeId === "about"
+                    ? "About"
+                    : "Terms"
+              }
             />
           </div>
         </div>

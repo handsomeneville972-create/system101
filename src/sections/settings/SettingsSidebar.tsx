@@ -207,11 +207,19 @@ function SidebarBottom({
                 ["About", "about"],
                 ["Help", "help"],
               ] as const
-            ).map(([label, kind]) =>
-              kind === "terms" ? (
+            ).map(([label, kind]) => {
+              const route =
+                kind === "terms"
+                  ? "/legal/terms"
+                  : kind === "privacy"
+                    ? "/privacy"
+                    : kind === "about"
+                      ? "/about"
+                      : null;
+              return route ? (
                 <Link
                   key={kind}
-                  href="/legal/terms"
+                  href={route}
                   onClick={onClose}
                   className="text-[11px] font-medium leading-4 text-[var(--muted)] transition hover:text-zinc-200"
                 >
@@ -229,8 +237,8 @@ function SidebarBottom({
                 >
                   {label}
                 </button>
-              ),
-            )}
+              );
+            })}
           </nav>
           <p className="mt-1.5 text-[11px] leading-4 text-zinc-600">
             © 2026 De&apos;System

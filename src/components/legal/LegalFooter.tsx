@@ -6,8 +6,7 @@ import Link from "next/link";
 import { LEGAL_SUPPORT_EMAIL } from "@/lib/legal/legal-nav";
 import { SITE } from "@/lib/site";
 import { BackToTopButton } from "@/components/legal/BackToTopButton";
-import { HoneycombField } from "@/components/legal/HoneycombField";
-import { ConcentricOctagons } from "@/components/legal/ConcentricOctagons";
+import { TopographicContours } from "@/components/legal/TopographicContours";
 
 type FooterLink = { href: string; label: string; delay: number };
 
@@ -39,13 +38,12 @@ export function LegalFooter({
   version,
   lastUpdated,
   year,
-  variant = "terms",
   documentLabel = "Terms",
 }: {
   version: string;
   lastUpdated: string;
   year: number;
-  variant?: "terms" | "privacy";
+  variant?: "terms" | "privacy" | "about";
   documentLabel?: string;
 }) {
   const footerRef = useRef<HTMLElement | null>(null);
@@ -101,7 +99,7 @@ export function LegalFooter({
       <div className="legal-footer-grid">
         <div className="legal-footer-brand">
           <div className="legal-footer-geometry" aria-hidden="true">
-            {variant === "privacy" ? <ConcentricOctagons /> : <HoneycombField />}
+            <TopographicContours />
           </div>
           <Link href="/" className="legal-footer-brand-link" aria-label={`${SITE.name} home`}>
             <Image
@@ -114,9 +112,7 @@ export function LegalFooter({
             <span className="legal-footer-wordmark">{SITE.name}</span>
           </Link>
           <p className="legal-footer-tagline">
-            {variant === "privacy"
-              ? "Your data, your network. No sale. No tracking."
-              : "Your network, your rules. Fair votes. Your content."}
+            Fair votes. Organised guilds. Your network.
           </p>
         </div>
 
@@ -130,9 +126,15 @@ export function LegalFooter({
                   className="legal-footer-link-wrap"
                   style={{ transitionDelay: `${link.delay}ms` }}
                 >
-                  <a href={link.href} className="legal-footer-link">
-                    <span>{link.label}</span>
-                  </a>
+                  {link.href.startsWith("mailto:") ? (
+                    <a href={link.href} className="legal-footer-link">
+                      <span>{link.label}</span>
+                    </a>
+                  ) : (
+                    <Link href={link.href} className="legal-footer-link">
+                      <span>{link.label}</span>
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -145,7 +147,7 @@ export function LegalFooter({
           © {year} {SITE.name}
         </p>
         <p className="legal-footer-meta">
-          {documentLabel} version {version} · Last updated {lastUpdated}
+          {documentLabel} version {version} {"\u00b7"} Last updated {lastUpdated}
         </p>
         <div className="legal-footer-top">
           <BackToTopButton />

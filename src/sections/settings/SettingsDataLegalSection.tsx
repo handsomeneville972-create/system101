@@ -130,10 +130,18 @@ export function SettingsDataLegalSection({
                 <ChevronRight size={16} className="shrink-0 text-[var(--muted)]" aria-hidden />
               </>
             );
-            return kind === "terms" ? (
+            const route =
+              kind === "terms"
+                ? "/legal/terms"
+                : kind === "privacy"
+                  ? "/privacy"
+                  : kind === "about"
+                    ? "/about"
+                    : null;
+            return route ? (
               <Link
                 key={kind}
-                href="/legal/terms"
+                href={route}
                 className="flex w-full items-center gap-3 py-3.5 text-left transition hover:opacity-85"
               >
                 {body}
