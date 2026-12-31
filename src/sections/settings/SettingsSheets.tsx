@@ -42,9 +42,9 @@ export const LEGAL_CONTENT: Record<
   help: {
     title: "Help",
     body: [
-      "Create a Signal from the Home composer or the Signals page, push it to one group, and it is pinned in that Group Chat for voting. At an 80% pass rate it joins the Signals showcase.",
-      "Find groups by interest in Guilds, message people from Online members or your Network sheet, and upload community apps from Apps or your profile.",
-      "Everything about your account — profile, payments, payouts, ads, security, appearance, and data — lives in Settings at the bottom of the sidebar.",
+      "The Help page at /help has answers for getting started, account and login, Signals and voting, Guilds and Rooms, Shelf, Apps and plans, and reporting.",
+      "A Signal passes when 80% of the votes cast say yes after the voting window closes. Plans change limits and tools, never the weight of your vote.",
+      "For anything the answers do not cover, email support@system101.network. Never share your password or payment PIN with anyone.",
     ],
   },
   copyright: {

@@ -121,7 +121,7 @@ export function Pillars() {
           </div>
 
           <Link
-            href="/how-it-works"
+            href="/help"
             className="group mt-auto inline-flex items-center gap-1.5 pt-6 text-sm text-zinc-200"
           >
             Read the protocol

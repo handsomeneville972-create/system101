@@ -2,7 +2,7 @@ import {
   CircleHelp,
   FileText,
   Info,
-  List,
+  MessageCircleQuestion,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -42,15 +42,15 @@ export const LEGAL_NAV_ITEMS: LegalNavItem[] = [
   {
     id: "help",
     label: "Help",
-    href: "/how-it-works",
-    description: "How De'System works",
+    href: "/help",
+    description: "Answers, guides and support",
     icon: CircleHelp,
   },
   {
     id: "faq",
     label: "FAQ",
     href: "/faq",
-    description: "Answers to common questions",
-    icon: List,
+    description: "Quick answers to common questions",
+    icon: MessageCircleQuestion,
   },
 ];

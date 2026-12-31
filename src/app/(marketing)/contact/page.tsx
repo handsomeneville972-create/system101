@@ -95,10 +95,10 @@ export default function ContactPage() {
       <p className="mt-10 text-sm leading-6 text-zinc-400">
         Before you write, the{" "}
         <Link
-          href="/how-it-works"
+          href="/help"
           className="text-zinc-300 underline underline-offset-4 hover:text-white"
         >
-          How it works
+          Help
         </Link>{" "}
         page covers rooms, voting windows and payouts. The{" "}
         <Link

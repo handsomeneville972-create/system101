@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, LockKeyhole, Users } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { leaveGroup } from "@/lib/actions/groups";
@@ -8,8 +10,21 @@ import { groupChatData } from "@/lib/data/group-chat";
 import { groupChatSummaries } from "@/lib/data/direct-messages";
 import { myGroups } from "@/lib/data/groups";
 import { supabaseServer } from "@/lib/supabase-server";
-import { GroupChat } from "@/components/messages/group/GroupChat";
 import { GroupsList, type GroupListRow } from "@/components/messages/group/GroupsList";
+
+const GroupChat = dynamic(
+  () => import("@/components/messages/group/GroupChat").then((mod) => mod.GroupChat),
+  {
+    loading: () => (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-16 w-full rounded-2xl" />
+        <Skeleton className="min-h-0 flex-1 w-full rounded-2xl" />
+        <Skeleton className="h-11 w-full rounded-full" />
+      </div>
+    ),
+  },
+);
 import { Honeycomb, WebGraphic } from "@/components/messages/messages-ui";
 
 export const instant = false;

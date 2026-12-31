@@ -12,6 +12,7 @@ import { PolyhedronGeometry } from "@/components/legal/PolyhedronGeometry";
 import { ConcentricOctagons } from "@/components/legal/ConcentricOctagons";
 import { TopographicContours } from "@/components/legal/TopographicContours";
 import { TraceryWindow } from "@/components/legal/TraceryWindow";
+import { HelpStaircase } from "@/components/legal/HelpStaircase";
 
 const OCTAGON_POINTS = "15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15";
 
@@ -60,22 +61,21 @@ function OctagonIcon({
           <path d="M8 7.1v4.5" />
           <circle cx="8" cy="4.55" r="0.95" fill="currentColor" stroke="none" />
         </svg>
-      ) : item.id === "faq" ? (
+      ) : item.id === "help" ? (
         <svg
           viewBox="0 0 16 16"
           width="16"
           height="16"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.5"
+          strokeWidth="1.6"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="legal-nav-icon legal-nav-icon-faq"
+          className="legal-nav-icon legal-nav-icon-help"
           aria-hidden="true"
         >
-          <path d="M2.4 4.1h5.2M2.4 8h4.3M2.4 11.9h5.2" />
-          <path d="M10.7 5.1a1.8 1.8 0 1 1 2.4 2.4c-.9.4-1.1.8-1.1 1.5" />
-          <circle cx="12" cy="11.8" r="0.72" fill="currentColor" stroke="none" />
+          <path d="M5.6 5.7a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.3" />
+          <circle cx="8" cy="12.1" r="0.85" fill="currentColor" stroke="none" />
         </svg>
       ) : (
         <Icon size={16} strokeWidth={1.65} className="legal-nav-icon" />
@@ -121,7 +121,7 @@ export function LegalNav({
   geometry = "polyhedron",
 }: {
   activeId?: LegalNavItem["id"];
-  geometry?: "polyhedron" | "octagons" | "contours" | "tracery";
+  geometry?: "polyhedron" | "octagons" | "contours" | "tracery" | "stairs";
 }) {
   const [reduced, setReduced] = useState(false);
 
@@ -183,6 +183,8 @@ export function LegalNav({
               <TopographicContours />
             ) : geometry === "tracery" ? (
               <TraceryWindow />
+            ) : geometry === "stairs" ? (
+              <HelpStaircase variant="sidebar" />
             ) : (
               <PolyhedronGeometry />
             )}

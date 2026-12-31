@@ -4297,7 +4297,6 @@
 .faq-overview-copy {
   display: flex;
   min-width: 0;
-  flex-directed: no;
   flex-direction: column;
   gap: 2px;
 }
@@ -4508,9 +4507,3 @@
   font-size: 15px;
   font-weight: 700;
 }
-
-.faq-empty-title {
-  margin: 4px 0 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: #

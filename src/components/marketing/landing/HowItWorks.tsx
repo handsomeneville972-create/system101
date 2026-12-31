@@ -23,7 +23,7 @@ export function HowItWorks() {
               on what happens next.
             </p>
             <Link
-              href="/how-it-works"
+              href="/help"
               className="mt-6 inline-flex items-center gap-2 rounded-sm text-sm text-zinc-200 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               Read the full protocol

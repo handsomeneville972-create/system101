@@ -68,12 +68,6 @@ const ALL_WINDOWS: [number, number][] = [0, 1, 2].flatMap((row) =>
   [0, 1, 2, 3, 4].map((column) => [row, column] as [number, number]),
 );
 
-function sectionWindows(sectionId: string): [number, number][] {
-  const bay = faqBays.find((item) => item.sectionId === sectionId);
-  const extra = faqRemainingWindows.find((item) => item.sectionId === sectionId);
-  return [...(bay?.windows ?? []), ...(extra?.windows ?? [])];
-}
-
 function QuestionFacade({
   activeSection,
   onPick,
@@ -184,7 +178,8 @@ function QuestionFacade({
         const sectionId =
           groups.find(([group]) => group.windows.some(([r, c]) => r === row && c === column))?.[0]
             .sectionId ?? "";
-        const highlight = hovered === sectionId;
+        const highlight =
+          hovered === sectionId || (hovered === null && activeSection === sectionId);
         return (
           <g
             key={`${row}-${column}`}
@@ -281,10 +276,10 @@ function QuestionFacade({
 
       {/* leader labels */}
       {[
-        { label: "Verified", sub: "identity and eligibility", sectionId: "verified", x: 96, y: 84, anchor: "end" as const, window: windowXY(0, 0) },
-        { label: "Votes", sub: "signals, passes, community decisions", sectionId: "votes", x: 96, y: 148, anchor: "end" as const, window: windowXY(0, 2) },
-        { label: "Plans", sub: "billing, renewals, access", sectionId: "plans", x: 96, y: 224, anchor: "end" as const, window: windowXY(1, 4) },
-        { label: "Support", sub: "help, contact, response", sectionId: "account", x: 742, y: 84, anchor: "start" as const, window: windowXY(2, 2) },
+        { label: "Verified", sub: ["identity and eligibility"], sectionId: "verified", x: 96, y: 84, anchor: "end" as const, window: windowXY(0, 0) },
+        { label: "Votes", sub: ["signals, passes,", "community decisions"], sectionId: "votes", x: 96, y: 148, anchor: "end" as const, window: windowXY(0, 2) },
+        { label: "Plans", sub: ["billing, renewals,", "access"], sectionId: "plans", x: 96, y: 224, anchor: "end" as const, window: windowXY(1, 4) },
+        { label: "Support", sub: ["help, contact, response"], sectionId: "account", x: 742, y: 84, anchor: "start" as const, window: windowXY(2, 2) },
       ].map((item) => (
         <g
           key={item.label}
@@ -330,7 +325,11 @@ function QuestionFacade({
             textAnchor={item.anchor}
             className="faq-leader-sub"
           >
-            {item.sub}
+            {item.sub.map((line, lineIndex) => (
+              <tspan key={line} x={item.x} dy={lineIndex === 0 ? 0 : 11}>
+                {line}
+              </tspan>
+            ))}
           </text>
         </g>
       ))}
@@ -348,6 +347,7 @@ export function FaqExperience({ year }: { year: number }) {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchRef = useRef<HTMLInputElement | null>(null);
 
   const needle = query.trim().toLowerCase();
 
@@ -418,7 +418,7 @@ export function FaqExperience({ year }: { year: number }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && query) {
         setQuery("");
-        searchRef.current?.focus();
+        (mobileSearchRef.current ?? searchRef.current)?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -461,6 +461,84 @@ export function FaqExperience({ year }: { year: number }) {
         <div className="legal-body faq-body">
           <div className="legal-columns faq-columns">
             <main className="legal-center faq-center">
+              <div className="faq-mobile-rail">
+                <label className="legal-search faq-mobile-search">
+                  <Search size={16} strokeWidth={1.7} className="legal-search-icon" aria-hidden="true" />
+                  <input
+                    ref={mobileSearchRef}
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search FAQ"
+                    aria-label="Search FAQ"
+                    className="legal-search-input"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      aria-label="Clear FAQ search"
+                      className="legal-search-clear"
+                      onClick={() => {
+                        setQuery("");
+                        mobileSearchRef.current?.focus();
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </label>
+                {needle ? (
+                  <p className="faq-result-count" role="status">
+                    {resultCount} {resultCount === 1 ? "answer" : "answers"} found
+                  </p>
+                ) : null}
+                <details className="legal-toc-mobile faq-mobile-toc">
+                  <summary className="legal-toc-mobile-summary">
+                    <span>On this page</span>{" "}
+                    <span className="legal-toc-mobile-count">{faqSections.length} sections</span>
+                  </summary>
+                  <nav aria-label="On this page" className="legal-toc-mobile-body">
+                    <ul className="legal-toc-list faq-toc-list">
+                      {faqSections.map((section) => {
+                        const visible = !needle || filteredSections.some((entry) => entry.section.id === section.id);
+                        if (!visible) return null;
+                        const active = activeSection === section.id;
+                        return (
+                          <li key={section.id}>
+                            <a
+                              href={`#${section.id}`}
+                              aria-current={active ? "location" : undefined}
+                              className={`legal-toc-link${active ? " is-active" : ""}`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                const details = (event.currentTarget.closest("details") as HTMLDetailsElement | null);
+                                if (details) details.open = false;
+                                window.requestAnimationFrame(() => goToSection(section.id));
+                              }}
+                            >
+                              <span className="legal-toc-number" aria-hidden="true">
+                                {String(section.number).padStart(2, "0")}
+                              </span>
+                              <span>{section.title}</span>
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="legal-toc-updated">
+                      <span>Last updated</span>
+                      <strong>{faqDocument.lastUpdated}</strong>
+                    </div>
+                    <div className="faq-mobile-astrolabe">
+                      <FaqAstrolabe sectionIndex={Math.max(0, faqSections.findIndex((item) => item.id === activeSection))} />
+                    </div>
+                    <p className="legal-crosslink">
+                      Read the <Link href="/legal/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link> for
+                      more detail.
+                    </p>
+                  </nav>
+                </details>
+              </div>
               <nav className="legal-breadcrumb" aria-label="Breadcrumb">
                 <Link href="/">De&apos;System</Link>
                 <span aria-hidden="true">/</span>
@@ -508,7 +586,9 @@ export function FaqExperience({ year }: { year: number }) {
               </section>
 
               <div className="faq-bay-grid" role="list">
-                {faqBays.map((bay) => (
+                {faqBays
+                  .filter((bay) => !needle || filteredSections.some((entry) => entry.section.id === bay.sectionId))
+                  .map((bay) => (
                   <button
                     key={bay.key}
                     type="button"

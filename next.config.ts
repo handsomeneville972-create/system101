@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/how-it-works", destination: "/help", permanent: true },
       { source: "/terms", destination: "/legal/terms", permanent: true },
       { source: "/legal/privacy", destination: "/privacy", permanent: true },
       { source: "/findem/traders", destination: "/findem/trading", permanent: true },

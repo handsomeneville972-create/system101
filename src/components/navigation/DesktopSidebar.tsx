@@ -44,7 +44,7 @@ const LEGAL_LINKS = [
   ["Terms", "/legal/terms"],
   ["Privacy", "/privacy"],
   ["About", "/about"],
-  ["Help", "/how-it-works"],
+  ["Help", "/help"],
 ] as const;
 
 export function DesktopSidebar({

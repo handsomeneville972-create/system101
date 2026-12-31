@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
+import { SubscriptionSkeleton } from "@/components/ui/route-skeletons";
 import { getUser } from "@/lib/auth";
 import { getCachedPlanCatalog, getCachedSubscriptionSnapshot } from "@/lib/data/subscriptions";
 import { getViewerEntitlements } from "@/lib/entitlements";
 import { recurringConfigured, subscriptionGraceDays } from "@/lib/subscription-billing";
-import { SubscriptionView } from "@/components/subscription/SubscriptionView";
 import type { SubscriptionPageData } from "@/lib/subscription-types";
+
+const SubscriptionView = dynamic(
+  () => import("@/components/subscription/SubscriptionView").then((mod) => mod.SubscriptionView),
+  { loading: () => <SubscriptionSkeleton /> },
+);
 
 export const instant = false;
 

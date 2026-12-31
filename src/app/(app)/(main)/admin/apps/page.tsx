@@ -1,6 +1,12 @@
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
-import { AppReviewDecision } from "@/components/admin/AppReviewDecision";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const AppReviewDecision = dynamic(
+  () => import("@/components/admin/AppReviewDecision").then((mod) => mod.AppReviewDecision),
+  { loading: () => <Skeleton className="h-8 w-24 rounded-full" /> },
+);
 import { isAdmin } from "@/lib/admin";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";

@@ -54,7 +54,7 @@ const LEGAL_LINKS = [
   { href: "/legal/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
   { href: "/about", label: "About" },
-  { href: "/how-it-works", label: "Help" },
+  { href: "/help", label: "Help" },
 ];
 
 function matchesPath(pathname: string, href: string) {

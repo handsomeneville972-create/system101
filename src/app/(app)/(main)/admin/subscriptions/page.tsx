@@ -1,10 +1,16 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { recurringConfigured, subscriptionGraceDays } from "@/lib/subscription-billing";
-import { SubscriptionAdmin } from "@/components/admin/SubscriptionAdmin";
+import { TablePageSkeleton } from "@/components/ui/page-skeletons";
 import type { EntitlementMap, PlanCode, PlanInfo } from "@/lib/subscription-types";
+
+const SubscriptionAdmin = dynamic(
+  () => import("@/components/admin/SubscriptionAdmin").then((mod) => mod.SubscriptionAdmin),
+  { loading: () => <TablePageSkeleton label="Loading subscriptions…" rows={6} /> },
+);
 
 export const instant = false;
 

@@ -48,7 +48,7 @@ People who are building something, in any field: founders, traders, developers, 
 - ${SITE.url}/ : sign-in and account creation.
 - ${SITE.url}/about : who runs the network and what it believes.
 - ${SITE.url}/faq : answers about verification, voting, cancellation, ads and Basic.
-- ${SITE.url}/how-it-works : the room, voting and publishing rules in full.
+- ${SITE.url}/help : the room, voting and publishing rules in full.
 - ${SITE.url}/findem : Guilds — the twelve interests and the rooms inside them.
 - ${SITE.url}/ebooku : Shelf — the member ebook library.
 - ${SITE.url}/decourse : the member course catalogue.

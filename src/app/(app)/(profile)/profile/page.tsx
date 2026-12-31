@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
+import { ProfileSkeleton } from "@/components/ui/route-skeletons";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
 import { homePostsByAuthor, homeRepostsByUser } from "@/lib/data/home-posts";
@@ -8,7 +10,11 @@ import { listEbooks } from "@/lib/data/ebooks";
 import { myGroups } from "@/lib/data/groups";
 import { profileNetwork } from "@/lib/data/network";
 import { profileById } from "@/lib/data/profiles";
-import { ProfileRoute } from "@/sections/profile/ProfileRoute";
+
+const ProfileRoute = dynamic(
+  () => import("@/sections/profile/ProfileRoute").then((mod) => mod.ProfileRoute),
+  { loading: () => <ProfileSkeleton label="Loading your profile…" /> },
+);
 
 export const instant = false;
 

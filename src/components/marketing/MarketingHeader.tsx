@@ -6,7 +6,7 @@ import { getUser } from "@/lib/auth";
 import { SITE } from "@/lib/site";
 
 const NAV = [
-  { href: "/how-it-works", label: "How it works" },
+  { href: "/help", label: "Help" },
   { href: "/findem", label: "Guilds" },
   { href: "/ebooku", label: "Shelf" },
   { href: "/decourse", label: "Courses" },

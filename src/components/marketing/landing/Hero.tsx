@@ -73,7 +73,7 @@ export function Hero({ apps }: { apps: AppListItem[] }) {
             <span className="text-sm leading-6 text-zinc-400">{SITE.tagline}</span>
           </div>
           <Link
-            href="/how-it-works"
+            href="/help"
             className="inline-flex shrink-0 items-center gap-2 rounded-sm text-sm text-zinc-300 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             See how it works

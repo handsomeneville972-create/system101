@@ -16,7 +16,7 @@ const LEGAL_LINKS: [LegalKind, string, string][] = [
   ["privacy", "Privacy", "What is stored and how payments are handled"],
   ["copyright", "Copyright", "Brand, books and app ownership"],
   ["about", "About", "What De'System is"],
-  ["help", "Help", "Getting around the network"],
+  ["help", "Help", "Answers, guides and support"],
 ];
 
 export function SettingsDataLegalSection({
@@ -137,7 +137,9 @@ export function SettingsDataLegalSection({
                   ? "/privacy"
                   : kind === "about"
                     ? "/about"
-                    : null;
+                    : kind === "help"
+                      ? "/help"
+                      : null;
             return route ? (
               <Link
                 key={kind}

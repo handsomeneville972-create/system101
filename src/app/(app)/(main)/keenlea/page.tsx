@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
-import { KeenleaWorkspace } from "@/components/keenlea/KeenleaWorkspace";
+import { KeenleaSkeleton } from "@/components/ui/route-skeletons";
 import { pageMetadata } from "@/lib/seo";
+
+const KeenleaWorkspace = dynamic(
+  () => import("@/components/keenlea/KeenleaWorkspace").then((mod) => mod.KeenleaWorkspace),
+  { loading: () => <KeenleaSkeleton /> },
+);
 
 export const instant = false;
 

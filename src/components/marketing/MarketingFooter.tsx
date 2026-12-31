@@ -10,7 +10,7 @@ async function getYear() {
 }
 
 const EXPLORE = [
-  { href: "/how-it-works", label: "How it works" },
+  { href: "/help", label: "Help" },
   { href: "/findem", label: "Guilds" },
   { href: "/ebooku", label: "Shelf" },
   { href: "/decourse", label: "Courses" },

@@ -79,7 +79,7 @@ Paystack handles cards for paid ebooks, subscriptions, ads and payouts. Paid ebo
 
 - / — sign-in and account creation, with a link to create an account.
 - /about — the network, its principles and how it is run.
-- /how-it-works — the exact steps and rules.
+- /help — the exact steps and rules.
 - /findem and /findem/<interest> — Guilds: interests and rooms.
 - /ebooku, /decourse, /apps, /suggy — Shelf, De-Course, Apps and Signals catalogues and feeds.
 - /@username — a member's public profile, for example /@ada_lovelace. Old /u/<id> links redirect here.

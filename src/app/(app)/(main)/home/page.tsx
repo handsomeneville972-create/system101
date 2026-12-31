@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
+import { FeedSkeleton } from "@/components/ui/route-skeletons";
 import { getUser } from "@/lib/auth";
 import { listHomePosts } from "@/lib/data/home-posts";
 import { activeHomeVideoAd } from "@/lib/data/app-ads";
@@ -11,7 +13,11 @@ import { networkPeople } from "@/lib/data/network";
 import { unreadCount } from "@/lib/data/notifications";
 import { publishedFeed } from "@/lib/data/suggy";
 import { listAccountMenuOptions } from "@/lib/account-switcher";
-import { HomeRoute } from "@/sections/home/HomeRoute";
+
+const HomeRoute = dynamic(
+  () => import("@/sections/home/HomeRoute").then((mod) => mod.HomeRoute),
+  { loading: () => <FeedSkeleton label="Loading home feed…" /> },
+);
 
 export const instant = false;
 

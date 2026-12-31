@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AppDetailView } from "@/components/apps/AppDetailView";
+import { AppDetailSkeleton } from "@/components/ui/route-skeletons";
 import { ViewBeacon } from "@/components/apps/ViewBeacon";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getUser } from "@/lib/auth";
@@ -10,6 +11,11 @@ import { appDetail, relatedApps } from "@/lib/data/apps";
 import { clampDescription, pageMetadata } from "@/lib/seo";
 import { softwareApplicationGraph } from "@/lib/structured-data";
 import { SITE } from "@/lib/site";
+
+const AppDetailView = dynamic(
+  () => import("@/components/apps/AppDetailView").then((mod) => mod.AppDetailView),
+  { loading: () => <AppDetailSkeleton /> },
+);
 
 export const instant = false;
 

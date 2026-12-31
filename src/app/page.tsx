@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
-import { AuthExperience } from "@/components/auth/AuthExperience";
+import { AuthSkeleton } from "@/components/ui/route-skeletons";
 import { JsonLd } from "@/components/seo/JsonLd";
+
+const AuthExperience = dynamic(
+  () => import("@/components/auth/AuthExperience").then((mod) => mod.AuthExperience),
+  { loading: () => <AuthSkeleton label="Loading sign in…" /> },
+);
 import { getUser } from "@/lib/auth";
 import { homeGraph } from "@/lib/structured-data";
 import { SITE } from "@/lib/site";

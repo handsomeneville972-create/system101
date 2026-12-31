@@ -6,7 +6,7 @@ import Link from "next/link";
 import { LEGAL_SUPPORT_EMAIL } from "@/lib/legal/legal-nav";
 import { SITE } from "@/lib/site";
 import { BackToTopButton } from "@/components/legal/BackToTopButton";
-import { TopographicContours } from "@/components/legal/TopographicContours";
+import { HelpStaircase } from "@/components/legal/HelpStaircase";
 
 type FooterLink = { href: string; label: string; delay: number };
 
@@ -22,15 +22,14 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Explore",
     links: [
       { href: "/about", label: "About", delay: 80 },
-      { href: "/how-it-works", label: "Help", delay: 120 },
-      { href: "/faq", label: "FAQ", delay: 160 },
+      { href: "/help", label: "Help", delay: 120 },
     ],
   },
   {
     title: "Support",
     links: [
-      { href: `mailto:${LEGAL_SUPPORT_EMAIL}`, label: LEGAL_SUPPORT_EMAIL, delay: 200 },
-      { href: "/how-it-works#help", label: "Help center", delay: 240 },
+      { href: `mailto:${LEGAL_SUPPORT_EMAIL}`, label: LEGAL_SUPPORT_EMAIL, delay: 160 },
+      { href: "/help#report-and-contact", label: "Help center", delay: 200 },
     ],
   },
 ];
@@ -100,7 +99,7 @@ export function LegalFooter({
       <div className="legal-footer-grid">
         <div className="legal-footer-brand">
           <div className="legal-footer-geometry" aria-hidden="true">
-            <TopographicContours />
+            <HelpStaircase variant="footer" />
           </div>
           <Link href="/" className="legal-footer-brand-link" aria-label={`${SITE.name} home`}>
             <Image
@@ -113,7 +112,7 @@ export function LegalFooter({
             <span className="legal-footer-wordmark">{SITE.name}</span>
           </Link>
           <p className="legal-footer-tagline">
-            Fair votes. Organised guilds. Your network.
+            Answers first. Support when you need it.
           </p>
         </div>
 

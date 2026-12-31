@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
-import { AuthExperience } from "@/components/auth/AuthExperience";
+import { AuthSkeleton } from "@/components/ui/route-skeletons";
 import { getUser } from "@/lib/auth";
 import { SITE } from "@/lib/site";
+
+const AuthExperience = dynamic(
+  () => import("@/components/auth/AuthExperience").then((mod) => mod.AuthExperience),
+  { loading: () => <AuthSkeleton label="Loading sign up…" /> },
+);
 
 export const instant = false;
 

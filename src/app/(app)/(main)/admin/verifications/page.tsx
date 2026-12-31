@@ -1,8 +1,15 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { VerificationAdminList } from "@/components/admin/VerificationAdminList";
+import { TablePageSkeleton } from "@/components/ui/page-skeletons";
+
+const VerificationAdminList = dynamic(
+  () =>
+    import("@/components/admin/VerificationAdminList").then((mod) => mod.VerificationAdminList),
+  { loading: () => <TablePageSkeleton label="Loading verifications…" rows={6} /> },
+);
 
 export const instant = false;
 

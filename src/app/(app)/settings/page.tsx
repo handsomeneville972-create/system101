@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { redirect } from "next/navigation";
+import { SettingsPageSkeleton } from "@/components/ui/page-skeletons";
 import { getUser } from "@/lib/auth";
 import { viewerIdentity } from "@/lib/data/viewer";
 import { listAccountMenuOptions } from "@/lib/account-switcher";
@@ -19,7 +21,11 @@ import { listMyCampaigns } from "@/lib/data/app-ads";
 import { readPaymentConfig } from "@/lib/paystack";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getViewerEntitlements } from "@/lib/entitlements";
-import { SettingsRoute } from "@/sections/settings/SettingsRoute";
+
+const SettingsRoute = dynamic(
+  () => import("@/sections/settings/SettingsRoute").then((mod) => mod.SettingsRoute),
+  { loading: () => <SettingsPageSkeleton /> },
+);
 
 export const instant = false;
 

@@ -1,10 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Rocket } from "lucide-react";
-import { AppWizard } from "@/components/apps/AppWizard";
+import { FormCardSkeleton } from "@/components/ui/skeletons";
 import { getUser } from "@/lib/auth";
 import { appForOwner } from "@/lib/data/apps";
+
+const AppWizard = dynamic(
+  () => import("@/components/apps/AppWizard").then((mod) => mod.AppWizard),
+  { loading: () => <FormCardSkeleton fields={5} /> },
+);
 
 export const instant = false;
 

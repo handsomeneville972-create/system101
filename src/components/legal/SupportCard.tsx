@@ -21,10 +21,17 @@ export function SupportCard({
   }, []);
 
   const copyEmail = async () => {
+    let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(LEGAL_SUPPORT_EMAIL);
-      } else {
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
         const input = document.createElement("textarea");
         input.value = LEGAL_SUPPORT_EMAIL;
         input.setAttribute("readonly", "");
@@ -32,14 +39,16 @@ export function SupportCard({
         input.style.opacity = "0";
         document.body.appendChild(input);
         input.select();
-        document.execCommand("copy");
+        ok = document.execCommand("copy");
         input.remove();
+      } catch {
+        ok = false;
       }
-      setCopied(true);
+    }
+    setCopied(ok);
+    if (ok) {
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
     }
   };
 

@@ -1,4 +1,6 @@
 import "@/app/legal.css";
+import "@/app/faq.css";
+import "@/app/help.css";
 
 /**
  * Legal route group: intentionally has no marketing topbar or footer.

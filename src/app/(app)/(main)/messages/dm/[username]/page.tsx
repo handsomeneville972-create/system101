@@ -1,7 +1,13 @@
+import dynamic from "next/dynamic";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { directThreadByUsername } from "@/lib/data/direct-messages";
-import { DirectChat } from "@/components/messages/direct/DirectChat";
+import { ChatSkeleton } from "@/components/ui/route-skeletons";
+
+const DirectChat = dynamic(
+  () => import("@/components/messages/direct/DirectChat").then((mod) => mod.DirectChat),
+  { loading: () => <ChatSkeleton label="Loading conversation…" /> },
+);
 
 export const instant = false;
 

@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { ProfileView } from "@/components/profile/ProfileView";
+import { ProfileSkeleton } from "@/components/ui/route-skeletons";
+
+const ProfileView = dynamic(
+  () => import("@/components/profile/ProfileView").then((mod) => mod.ProfileView),
+  { loading: () => <ProfileSkeleton /> },
+);
 import { profileName } from "@/lib/profile-name";
 import { getUser } from "@/lib/auth";
 import { homePostsByAuthor, homeRepostsByUser } from "@/lib/data/home-posts";

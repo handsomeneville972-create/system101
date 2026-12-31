@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { connection } from "next/server";
-import { FaqExperience } from "@/components/legal/FaqExperience";
+import { LegalPageSkeleton } from "@/components/ui/route-skeletons";
 import { faqDocument } from "@/content/legal/faq";
 import { pageMetadata } from "@/lib/seo";
+
+const FaqExperience = dynamic(
+  () => import("@/components/legal/FaqExperience").then((mod) => mod.FaqExperience),
+  { loading: () => <LegalPageSkeleton label="Loading FAQ…" /> },
+);
 
 export const instant = false;
 
