@@ -26,6 +26,11 @@ import { isSafeMarkdownUrl, parseInline, parseMarkdown } from "../../src/lib/kee
 import { validateKeenleaExport } from "../../src/lib/keenlea/db";
 import { dateGroupKey, formatKeenleaBytes, statusLabel, statusTone } from "../../src/lib/keenlea/format";
 import { StrataBridgeProvider } from "../../src/lib/keenlea/strata-provider";
+import {
+  isBlockedKeenleaAddress,
+  isBlockedKeenleaHost,
+  resolveKeenleaRedirect,
+} from "../../src/lib/keenlea/web-safety";
 import type { KeenleaConversation, KeenleaMessage } from "../../src/lib/keenlea/db";
 import type { KeenleaModel, KeenleaStatus } from "../../src/lib/keenlea/types";
 
@@ -419,6 +424,61 @@ test("export validation normalises safe data and rejects malformed imports", () 
   const longTitle = validExport();
   (longTitle.conversations as Array<Record<string, unknown>>)[0].title = "x".repeat(201);
   assert.throws(() => validateKeenleaExport(longTitle), /Invalid conversation fields/);
+});
+
+test("web reader safety helpers block private hosts and unsafe redirects", () => {
+  for (const host of [
+    "localhost",
+    "app.localhost",
+    "intranet.local",
+    "service.internal",
+    "127.0.0.1",
+    "10.0.0.5",
+    "[::1]",
+    "singlelabel",
+    "",
+  ]) {
+    assert.equal(isBlockedKeenleaHost(host), true, host);
+  }
+  for (const host of ["example.com", "docs.python.org", "sub.domain.co.uk"]) {
+    assert.equal(isBlockedKeenleaHost(host), false, host);
+  }
+  for (const address of [
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.16.0.1",
+    "172.31.255.255",
+    "192.168.1.1",
+    "169.254.169.254",
+    "100.64.0.1",
+    "0.0.0.0",
+    "224.0.0.1",
+    "::1",
+    "::",
+    "fc00::1",
+    "fd12:3456::1",
+    "fe80::1",
+    "ff02::1",
+    "::ffff:127.0.0.1",
+  ]) {
+    assert.equal(isBlockedKeenleaAddress(address), true, address);
+  }
+  for (const address of ["93.184.216.34", "8.8.8.8", "2606:4700:4700::1111"]) {
+    assert.equal(isBlockedKeenleaAddress(address), false, address);
+  }
+  const base = new URL("https://example.com/article");
+  assert.deepEqual(resolveKeenleaRedirect(base, "/next"), {
+    url: new URL("https://example.com/next"),
+  });
+  assert.equal(
+    "error" in resolveKeenleaRedirect(base, "http://127.0.0.1/admin"),
+    true,
+  );
+  assert.equal(
+    "error" in resolveKeenleaRedirect(base, "https://localhost/admin"),
+    true,
+  );
+  assert.equal("error" in resolveKeenleaRedirect(base, null), true);
 });
 
 test("Strata adapter reports DISCONNECTED honestly without a bridge", async () => {

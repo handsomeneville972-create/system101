@@ -4,7 +4,13 @@ import { actionRateLimit } from "@/lib/action-limit";
 import { getUser } from "@/lib/auth";
 import { getPostConversation } from "@/lib/data/home-posts";
 import { getSuggySignalById } from "@/lib/data/suggy";
+import {
+  isBlockedKeenleaAddress,
+  isBlockedKeenleaHost,
+  resolveKeenleaRedirect,
+} from "@/lib/keenlea/web-safety";
 import { isUuid } from "@/lib/urls";
+import { lookup } from "node:dns/promises";
 
 export type KeenleaWebPageResult =
   | { ok: true; url: string; title: string; text: string; fetchedAt: string }
@@ -12,16 +18,21 @@ export type KeenleaWebPageResult =
 
 const WEB_MAX_BYTES = 400 * 1024;
 const WEB_MAX_CHARS = 8000;
+const WEB_MAX_REDIRECTS = 3;
 
-function isBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
-    return true;
+async function checkPublicHttpsUrl(url: URL): Promise<string | null> {
+  if (url.protocol !== "https:") return "Only https:// links can be read.";
+  if (isBlockedKeenleaHost(url.hostname)) return "That host is not allowed.";
+  try {
+    const addresses = await lookup(url.hostname, { all: true, verbatim: true });
+    if (!addresses.length) return "That host could not be found.";
+    if (addresses.some((entry) => isBlockedKeenleaAddress(entry.address))) {
+      return "That host is not allowed.";
+    }
+  } catch {
+    return "That page could not be reached.";
   }
-  if (host.startsWith("[") || host.includes(":")) return true; // raw IPv6
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true; // raw IPv4
-  if (!host.includes(".")) return true; // single-label hosts
-  return false;
+  return null;
 }
 
 function htmlToText(html: string): string {
@@ -71,38 +82,84 @@ export async function fetchKeenleaWebPage(
   } catch {
     return { ok: false, error: "That link is not valid." };
   }
-  if (url.protocol !== "https:") {
-    return { ok: false, error: "Only https:// links can be read." };
+  const timeoutSignal = AbortSignal.timeout(9000);
+  let current = url;
+  let response: Response | null = null;
+  for (let hop = 0; hop <= WEB_MAX_REDIRECTS; hop += 1) {
+    const hostError = await checkPublicHttpsUrl(current);
+    if (hostError) return { ok: false, error: hostError };
+    let nextResponse: Response;
+    try {
+      nextResponse = await fetch(current.toString(), {
+        redirect: "manual",
+        signal: timeoutSignal,
+        headers: {
+          accept: "text/html,text/plain;q=0.9",
+          "user-agent": "KeenleaWebReader/1.0 (+local assistant page reader)",
+        },
+        cache: "no-store",
+      });
+    } catch {
+      return { ok: false, error: "That page could not be reached." };
+    }
+    if ([301, 302, 303, 307, 308].includes(nextResponse.status)) {
+      if (hop === WEB_MAX_REDIRECTS) {
+        return { ok: false, error: "That page redirected too many times." };
+      }
+      const resolved = resolveKeenleaRedirect(current, nextResponse.headers.get("location"));
+      if ("error" in resolved) return { ok: false, error: resolved.error };
+      current = resolved.url;
+      continue;
+    }
+    response = nextResponse;
+    break;
   }
-  if (isBlockedHost(url.hostname)) {
-    return { ok: false, error: "That host is not allowed." };
+  if (!response) return { ok: false, error: "That page could not be reached." };
+  if (!response.ok) {
+    return { ok: false, error: `The page returned HTTP ${response.status}.` };
   }
-
+  const finalUrl = current;
+  const type = response.headers.get("content-type") ?? "";
+  if (!/text\/(html|plain)/i.test(type)) {
+    return { ok: false, error: "That link is not a text or HTML page." };
+  }
+  const declaredLength = Number(response.headers.get("content-length") ?? "");
+  if (Number.isFinite(declaredLength) && declaredLength > WEB_MAX_BYTES) {
+    return { ok: false, error: "That page is too large to read (over 400 KB)." };
+  }
+  let buffer: Uint8Array;
   try {
-    const response = await fetch(url.toString(), {
-      redirect: "follow",
-      signal: AbortSignal.timeout(9000),
-      headers: {
-        accept: "text/html,text/plain;q=0.9",
-        "user-agent": "KeenleaWebReader/1.0 (+local assistant page reader)",
-      },
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      return { ok: false, error: `The page returned HTTP ${response.status}.` };
+    const reader = response.body?.getReader();
+    if (!reader) {
+      buffer = new Uint8Array(await response.arrayBuffer());
+    } else {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > WEB_MAX_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          return { ok: false, error: "That page is too large to read (over 400 KB)." };
+        }
+        chunks.push(value);
+      }
+      buffer = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        buffer.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
     }
-    const finalUrl = new URL(response.url);
-    if (finalUrl.protocol !== "https:" || isBlockedHost(finalUrl.hostname)) {
-      return { ok: false, error: "The page redirected to a host that is not allowed." };
-    }
-    const type = response.headers.get("content-type") ?? "";
-    if (!/text\/(html|plain)/i.test(type)) {
-      return { ok: false, error: "That link is not a text or HTML page." };
-    }
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > WEB_MAX_BYTES) {
-      return { ok: false, error: "That page is too large to read (over 400 KB)." };
-    }
+  } catch {
+    return { ok: false, error: "That page could not be read." };
+  }
+  if (buffer.byteLength > WEB_MAX_BYTES) {
+    return { ok: false, error: "That page is too large to read (over 400 KB)." };
+  }
+  try {
     const body = new TextDecoder().decode(buffer);
     const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(body);
     const title = titleMatch
@@ -120,7 +177,7 @@ export async function fetchKeenleaWebPage(
       fetchedAt: new Date().toISOString(),
     };
   } catch {
-    return { ok: false, error: "That page could not be reached." };
+    return { ok: false, error: "That page could not be read." };
   }
 }
 

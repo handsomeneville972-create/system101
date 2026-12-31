@@ -1,6 +1,6 @@
 # Keenlea — Setup and Operation (Phase 7)
 
-Audit date: 2026-12-29. Keenlea runs inside the existing De'System Next.js app
+Audit date: 2026-12-29 (final QA pass 2026-12-30/31). Keenlea runs inside the existing De'System Next.js app
 at `/keenlea`. All AI inference described here happens on the user's device.
 No external AI provider, API key or server-side inference is used.
 
@@ -37,15 +37,14 @@ cmd /c npm run build        # production build
   (`src/proxy.ts` protects `/keenlea`).
 - `[VERIFIED]` Sign in, then open **Keenlea** from the desktop sidebar or the
   mobile navigation drawer (or navigate directly to `/keenlea`).
-- `[VERIFIED]` The production build was run after the Signals work and is
-  re-run as part of Phase 7 verification (`docs/keenlea/testing.md` records the
-  result for the final tree).
+- `[VERIFIED]` The final production build and route smoke results are recorded
+  in `docs/keenlea/testing.md` §4.
 
 ## 3. Bundled local assets
 
 | Asset | Location | Status |
 | --- | --- | --- |
-| Approved model manifest | `public/keenlea/models.json` | `[VERIFIED]` fetched same-origin at runtime and schema-validated by `src/lib/keenlea/manifest.ts` |
+| Pinned model manifest (3 text entries) | `public/keenlea/models.json` | `[VERIFIED]` fetched same-origin at runtime, schema-validated by `src/lib/keenlea/manifest.ts`; sizes/SHA-256 checked against pinned Hugging Face revisions (`model-compatibility.md`) |
 | ONNX Runtime WASM glue | `public/keenlea/ort/ort-wasm-simd-threaded.asyncify.mjs` | `[VERIFIED]` self-hosted, 53,457 bytes (`[VERIFIED]` observed size) |
 | ONNX Runtime WASM binary | `public/keenlea/ort/ort-wasm-simd-threaded.asyncify.wasm` | `[VERIFIED]` self-hosted, 28,747,738 bytes (`[VERIFIED]` observed size) |
 
@@ -59,6 +58,14 @@ cmd /c npm run build        # production build
   URLs, invalid hashes and inconsistent totals.
 
 ## 4. First local model install
+
+Models listed by the manifest:
+
+| Model id | Download size | Format | Runtime status in QA |
+| --- | --- | --- | --- |
+| `smollm2-135m-q8` | 139,257,949 B (`133 MB`) | ONNX q8, text | `[VERIFIED]` install state (6 files), load, streaming, cancel, persistence (QA2B/QA3/QA4) |
+| `qwen3.5-0.8b-text-q4f16` | 489,175,412 B (~466 MB) | ONNX q4f16, text | `[UNVERIFIED]` metadata/hashes pinned; not downloaded or loaded in final QA |
+| `qwen3.5-4b-q4` | 3,128,358,901 B (~2.9 GiB) | ONNX q4, text | `[UNVERIFIED]` metadata/hashes pinned; not downloaded or loaded; manifest expects a 16 GB desktop |
 
 1. `[VERIFIED]` Open **Models** from the sidebar/model panel entry or the setup
    strip shown when no model is installed.
@@ -80,10 +87,12 @@ cmd /c npm run build        # production build
    installed model is loaded/started; a same-size tampered file is detected.
 7. `[VERIFIED]` After verification the model is test-loaded in the worker
    before it is reported **Ready**. The model is not sent to any server.
-8. `[VERIFIED]` On this host the Hugging Face CDN transfer of ~139 MB was slow
-   and occasionally stalled; the full install took several minutes and a
-   manual retry completed it. Treat transfers as resumable/retryable and allow
-   long QA timeouts (the browser QA harness uses at least 780 s).
+8. `[VERIFIED]` The `smollm2-135m-q8` 6-file (139 MB) installed state used by
+   final QA2B/QA3/QA4 was present in the persistent QA profile. Earlier QA1
+   observed the Hugging Face CDN transfer was slow and stalled after 5 files;
+   a full fresh 139 MB reinstall was not repeated in the final pass
+   (`[UNVERIFIED]`). Treat transfers as resumable/retryable and allow long QA
+   timeouts (the browser QA harness uses at least 780 s).
 
 ## 5. Where Keenlea data lives and how to remove it
 

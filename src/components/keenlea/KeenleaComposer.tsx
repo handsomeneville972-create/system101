@@ -224,6 +224,7 @@ export function KeenleaComposer({
               onChange={onFileChange}
               tabIndex={-1}
               aria-hidden="true"
+              aria-label="Choose an image file to attach locally"
             />
             <button
               type="button"

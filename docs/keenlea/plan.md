@@ -22,11 +22,11 @@ Owner: Local-AI Infrastructure + Security Architecture. Deliverable:
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Host/browser/runtime probes recorded | `[VERIFIED]` | Node 26, Chrome 140, WebGPU headless adapter probe, repo tools check |
-| Model metadata and hashes verified for one small browser text model | `[VERIFIED]` | Hub API + local hashing; `feasibility.md` §3 |
+| Model metadata and hashes verified in the manifest for three browser text models (one runtime-verified) | `[VERIFIED]` metadata/hashes | Hub API + pinned file hashing; `model-compatibility.md` §1. Runtime verified only for `smollm2-135m-q8` (`[UNVERIFIED]` for the two Qwen entries); feasibility notes in `feasibility.md` §3 |
 | Strata verification | `[BLOCKED]` | Not installed; no bridge/endpoint/docs |
 | WhisperFlow/ASR verification | `[BLOCKED]` | Not installed; no verified engine |
 | TTS / FFmpeg / native desktop / mobile runtime | `[BLOCKED]` | Not installed; no device attached |
-| Next/Turbopack browser bundle spike | `[UNVERIFIED]` → test in Phase 3 | Unit/browser integration evidence to be appended |
+| Next/Turbopack browser bundle spike | `[VERIFIED]` | Browser QA downloaded/loaded the bundled worker and ONNX WASM assets; see `testing.md` |
 
 ## Phase 2 — Architecture
 
@@ -39,7 +39,8 @@ Planned modules:
   `chatStream`, `cancel`, `healthCheck`, modality interfaces (vision/ASR/TTS/
   media), tool registry interfaces, status/error contract.
 - `src/lib/keenlea/manifest.ts` + `public/keenlea/models.json` — runtime-fetched
-  approved model metadata; no provider catalogue hardcoded in adapter.
+  pinned model metadata for three text entries; no provider catalogue hardcoded
+  in adapter.
 - `src/lib/keenlea/model-store.ts` — IndexedDB model file storage, download
   progress with pause/resume/cancel/retry, SHA-256 verification, cleanup.
 - `src/lib/keenlea/browser-provider.ts` — Transformers.js/ONNX browser adapter
@@ -81,16 +82,16 @@ Security boundaries:
 
 ## Phase 3 — Vertical slice (browser text)
 
-Owner: Local-AI Infrastructure + Frontend.
+Owner: Local-AI Infrastructure + Frontend. Status after implementation + browser QA:
 
-| Step | Status target | Evidence required |
+| Step | Status | Evidence |
 | --- | --- | --- |
-| Create local conversation | `[VERIFIED]` when implemented/tested | Browser CDP + IndexedDB inspection |
-| Download/install small local model after consent + SHA-256 verify | `[VERIFIED]` if host/budget permits; else `[BLOCKED]` | Manifest/consent/verification logs + screenshot/state |
-| Load model from local cache only | `[VERIFIED]`/`[BLOCKED]` | Network trace shows no inference request; runtime status |
-| Stream real response, cancel generation | `[VERIFIED]`/`[BLOCKED]` | Captured streamed text + cancel preserving partial output |
-| Persist locally, reopen conversation, delete | `[VERIFIED]` | Reload check + IndexedDB |
-| Real status/error mapping | `[VERIFIED]` | Provider contract tests + UI states |
+| Create local conversation | `[VERIFIED]` | CDP browser QA + IndexedDB store inspection (`testing.md`) |
+| Download/install small local model after consent + SHA-256 verify | `[VERIFIED]` | QA1 consent, blocked download + Retry, progress, pause/resume, cancel cleanup; persistent QA profile holds 6 verified files + install record (QA2B/QA3/QA4); QA3 same-size tamper detection. A full fresh 139 MB reinstall was not repeated in the final pass (`[UNVERIFIED]`) |
+| Load model from local cache only | `[VERIFIED]` | QA2B real generation; network trace showed localhost/Supabase only; worker has `allowRemoteModels=false` |
+| Stream real response, cancel generation | `[VERIFIED]` | QA2B streaming + Stop preserving partial output; QA2 regenerate |
+| Persist locally, reopen conversation, delete | `[VERIFIED]` | QA2B reload/reopen; QA3 removal preserves conversations/memory; QA4 import/delete all |
+| Real status/error mapping | `[VERIFIED]` | Unit contract test covers labels; QA2B/QA3 verify Ready/INSTALLED/Error/PROCESSING/no-model UI |
 
 Do not build the full UI before the slice works; a minimal harness can be used
 first, then wired into the workspace.
@@ -101,7 +102,7 @@ Owner: Local-AI Infrastructure.
 
 | Adapter | Target | Status |
 | --- | --- | --- |
-| Browser Transformers.js (WASM, WebGPU reported if actual) | Small local text | Implement after Phase 3 spike; `[VERIFIED]` only after runtime test |
+| Browser Transformers.js (WASM CPU; WebGPU reported if actual) | Small local text | `[VERIFIED]` WASM CPU generation/hash/load/stream/cancel/persist for `smollm2-135m-q8` in Chrome 140 on host; two Qwen manifest entries pinned but not runtime-tested `[UNVERIFIED]`; WebGPU execution `[UNVERIFIED]` (manifest entries request `device: "wasm"`) |
 | Strata via desktop bridge | Allowlisted loopback + per-session bearer token + Host/Origin validation | `[BLOCKED]` no Strata installation/bridge; contract + disabled state only |
 | Mobile native / Android AICore / Apple Foundation Models | Not verified | `[BLOCKED]`/`[NOT IMPLEMENTED]`; responsive web mobile UI only, no fake mobile runtime |
 | WhisperFlow / local ASR | Not verified | `[BLOCKED]`; capability interface + disabled UI |
@@ -109,7 +110,9 @@ Owner: Local-AI Infrastructure.
 
 ## Phase 5 — UI
 
-Owner: Product Design + Frontend + UX.
+Owner: Product Design + Frontend + UX. Status: implemented and exercised in
+Chrome 140 CDP QA (QA2B real generation, QA3 failure/removal/delete states,
+QA4 privacy/diagnostics/a11y/RTL/reduced-motion/mobile). See `testing.md`.
 
 - Desktop `/keenlea`: existing social nav preserved + Keenlea conversation
   sidebar (identity, New, search, collapse, date-grouped history, rename/delete
@@ -140,14 +143,15 @@ Owner: Product Design + Frontend + UX.
 | ASR | Local recording UI only behind verified local engine; no upload | `[BLOCKED]` engine unavailable; disabled control with reason |
 | Video | Size/format validation, local preview; transcript/visual distinction only when real engines exist | `[BLOCKED]` FFmpeg/vision unavailable; explicit unavailable state |
 | TTS | Installed verified voices only; play/pause/resume/stop/speed | `[BLOCKED]` no verified local voice engine |
-| Social context | Explicit user-supplied post/signal link fetched through permission-checked server data, sent client -> local model only | Implement and test with QA post/signal + non-member denial |
-| Tools | Registry with schema/validation/permission/timeout/status/cancel/result validation; safe read-only local time/calculator/social context; no terminal/arbitrary code | Implement; test invalid args/timeouts/cancel |
+| Social context | Explicit user-supplied post/signal link fetched through permission-checked server data, sent client -> local model only | `[VERIFIED]` implemented (`getKeenleaSocialContext` action); QA2B verified invalid external De'System-like URL rejected with no network request and missing Signal handled through permission-checked server action; `[UNVERIFIED]` real non-member post denial not separately exercised in final QA |
+| Web reader (explicit) | One pasted public HTTPS page fetched server-side after explicit **Read** click, text only, SSRF guards + bounded redirects/size | `[VERIFIED]` implemented (`fetchKeenleaWebPage` + `web-safety.ts`); unit tests cover blocked private hosts/addresses and unsafe redirects; `[UNVERIFIED]` live third-party page fetch and adversarial DNS-rebinding not run in final browser QA |
+| Tools | Registry with schema/validation/permission/timeout/status/cancel/result validation; safe read-only local time/calculator/social context/web reader; no terminal/arbitrary code | `[VERIFIED]` `local_time` real output, `calculator` 60 and rejects `process.exit(1)`, invalid social rejected no network, missing Signal error, 5 tool messages persisted (QA2B); unit tests cover schema/cancel/timeout; `[UNVERIFIED]` no write/publish/like tools exist |
 
 ## Phase 7 — Testing, audit and docs
 
 Owner: all roles.
 
-Deliverables to produce:
+Deliverables (written; final results recorded in `testing.md`):
 - `docs/keenlea/setup.md`
 - `docs/keenlea/device-matrix.md`
 - `docs/keenlea/model-compatibility.md`
@@ -155,9 +159,10 @@ Deliverables to produce:
 - `docs/keenlea/known-limitations.md`
 - `docs/keenlea/testing.md` (commands + actual results)
 
-Acceptance gates: see table in the brief; record Pass / Blocked / Not tested
-with actual evidence in `known-limitations.md` and `testing.md`. Never mark a
-gate pass based only on a 200 response; verify actual local inference/state.
+Acceptance gates: evidence is recorded in `known-limitations.md` and
+`testing.md` with honest Pass / Blocked / Not tested labels. Strata, native
+desktop/mobile adapters/device inference, ASR, TTS, vision and video remain
+`[BLOCKED]`/`[NOT IMPLEMENTED]` as documented.
 
 ## Immediate execution order
 

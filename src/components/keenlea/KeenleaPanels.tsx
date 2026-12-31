@@ -430,6 +430,15 @@ export function KeenleaPrivacyPanel({
   );
 }
 
+const KEENLEA_MODALITY_LABELS: Record<string, string> = {
+  text: "Text",
+  vision: "Vision",
+  asr: "ASR",
+  tts: "TTS",
+  video: "Video",
+  embeddings: "Embeddings",
+};
+
 export function KeenleaDiagnosticsPanel({
   controller,
   onClose,
@@ -545,7 +554,7 @@ export function KeenleaDiagnosticsPanel({
                     <XCircle size={15} className="is-off" aria-hidden="true" />
                   )}
                   <div>
-                    <strong>{key}</strong>
+                    <strong>{KEENLEA_MODALITY_LABELS[key] ?? key}</strong>
                     <p>
                       {capability.available
                         ? capability.reason
