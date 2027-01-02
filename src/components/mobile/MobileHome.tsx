@@ -6,6 +6,7 @@ import {
   Ban,
   Bookmark,
   BookOpen,
+  ChevronRight,
   ChevronsUpDown,
   EyeOff,
   Flag,
@@ -51,7 +52,6 @@ import { saveMobileHomeScroll, readMobileHomeScroll } from "@/lib/feed-state";
 import { postPath, profilePath } from "@/lib/urls";
 import { MobileDock } from "./MobileDock";
 import {
-  commentPool,
   compactNumber,
   type CommentItem,
   type FeedPost,
@@ -89,6 +89,36 @@ export type MobileHomeSignal = {
   id: string;
   title: string;
   group: string;
+  groupSlug?: string | null;
+  passRate?: number;
+};
+
+export type MobileHomeBook = {
+  id: string;
+  title: string;
+  author: string | null;
+  priceLabel: string;
+  coverUrl: string | null;
+  format: string | null;
+};
+
+export type MobileHomeApp = {
+  id: string;
+  slug: string | null;
+  title: string;
+  tagline: string | null;
+  category: string | null;
+  pricing: string | null;
+  iconUrl: string | null;
+};
+
+export type MobileHomeGuild = {
+  id: string;
+  slug: string;
+  name: string;
+  interest: string;
+  memberCount: number;
+  active: boolean;
 };
 
 export type MobileHomeProps = {
@@ -98,7 +128,10 @@ export type MobileHomeProps = {
   connections: MobileSharePerson[];
   suggestions: MobileSharePerson[];
   groups: MobileShareGroup[];
+  guilds: MobileHomeGuild[];
   signals: MobileHomeSignal[];
+  books: MobileHomeBook[];
+  apps: MobileHomeApp[];
   unreadMessages: number;
   unreadNotifications: number;
   homeAd?: ActiveAdCampaign | null;
@@ -175,7 +208,6 @@ function homePostToFeedPost(
   const replyCount = cached?.replyCount ?? post.replyCount;
   return {
     id: post.id,
-    seed: 0,
     name: authorName,
     handle,
     time: relativeTime(post.createdAt, Date.now()),
@@ -184,11 +216,12 @@ function homePostToFeedPost(
     verified: Boolean(post.author.verified),
     premiumBadge: Boolean(post.author.premiumBadge),
     text: post.body,
-    media: firstMedia
+    media: firstMedia || post.video
       ? {
-          src: firstMedia,
-          alt: `Photo from ${authorName}`,
-          kind: "image",
+          src: post.video ? post.video.url : firstMedia,
+          alt: post.video ? `Video from ${authorName}` : `Photo from ${authorName}`,
+          kind: post.video ? "video" : "image",
+          poster: post.video ? firstMedia ?? undefined : undefined,
         }
       : undefined,
     likes: Math.max(0, totalLikes - (likedByMe ? 1 : 0)),
@@ -216,7 +249,10 @@ export function MobileHome(props: MobileHomeProps) {
     connections,
     suggestions,
     groups,
+    guilds,
     signals,
+    books,
+    apps,
     unreadMessages,
     unreadNotifications,
   } = props;
@@ -542,14 +578,11 @@ export function MobileHome(props: MobileHomeProps) {
     : null;
 
   const commentCountFor = (post: FeedPost) => {
-    if (post.real) {
-      const cached = getPostEngagement(post.id);
-      return cached?.replyCount ?? post.replyCount ?? 0;
-    }
-    return commentPool(post).length + (userComments[post.id]?.length ?? 0);
+    const cached = getPostEngagement(post.id);
+    return cached?.replyCount ?? post.replyCount ?? 0;
   };
   const previewComments = previewPost
-    ? [...(userComments[previewPost.id] ?? []), ...commentPool(previewPost)]
+    ? (userComments[previewPost.id] ?? [])
     : [];
   const shownComments = previewComments.slice(0, visibleComments);
 
@@ -579,9 +612,10 @@ export function MobileHome(props: MobileHomeProps) {
 
   const openResult = (result: SearchResult) => {
     if (result.kind === "signal") {
+      saveMobileHomeScroll(viewer.id, scrollRef.current?.scrollTop ?? 0);
       closeSearch();
       setDrawer(false);
-      router.push("/suggy");
+      router.push(`/suggy/${result.signal.id}`);
       return;
     }
     setDrawer(false);
@@ -1000,8 +1034,16 @@ export function MobileHome(props: MobileHomeProps) {
 
   const screenLabel = screen === "home" ? pillar : screen === "guilds" ? "Guilds" : "Networking";
   const pillarIndex = PILLARS.indexOf(pillar);
-  const drawerCount = myConnections.length.toLocaleString("en-US");
+  const drawerSuggestionCount = networkSuggestions.length.toLocaleString("en-US");
+  const drawerConnectionCount = myConnections.length.toLocaleString("en-US");
   const visibleFeed = allPosts.filter(isVisible);
+  const guildNeedle = guildQuery.trim().toLowerCase();
+  const filteredGuilds = guilds.filter(
+    (guild) =>
+      !guildNeedle ||
+      guild.name.toLowerCase().includes(guildNeedle) ||
+      guild.interest.toLowerCase().includes(guildNeedle),
+  );
 
   return (
     <div data-safe-area-inset-root="true" className="dsm-root md:hidden">
@@ -1307,25 +1349,180 @@ export function MobileHome(props: MobileHomeProps) {
             ) : null}
 
             {screen === "home" && !loading && pillar === "Signals" ? (
-              <MobileEmptyState
-                icon={TrendingUp}
-                label="No Signals yet"
-                actionLabel="Create Signal"
-                onAction={() => router.push("/suggy")}
-              />
+              signals.length === 0 ? (
+                <MobileEmptyState
+                  icon={TrendingUp}
+                  label="No passed Signals yet"
+                  actionLabel="Open Signals"
+                  onAction={() => router.push("/suggy")}
+                />
+              ) : (
+                <div>
+                  <ul>
+                    {signals.map((signal) => (
+                      <li key={signal.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            saveMobileHomeScroll(viewer.id, scrollRef.current?.scrollTop ?? 0);
+                            router.push(`/suggy/${signal.id}`);
+                          }}
+                          className="flex w-full items-center gap-3 border-b border-[#2f3336] px-4 py-3 text-left"
+                        >
+                          <OctFrame size={38} className="text-white">
+                            <TrendingUp size={17} aria-hidden="true" />
+                          </OctFrame>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[15px] font-bold leading-snug text-white [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [overflow-wrap:anywhere]">
+                              {signal.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-[#71767b]">
+                              {signal.group || "Signals"}
+                              {typeof signal.passRate === "number"
+                                ? ` · ${signal.passRate}% passed`
+                                : ""}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            size={18}
+                            className="shrink-0 text-[#71767b]"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => router.push("/suggy")}
+                      className="min-h-[40px] text-[13px] font-bold text-[#1d9bf0]"
+                    >
+                      Open Signals
+                    </button>
+                  </div>
+                </div>
+              )
             ) : null}
 
             {screen === "home" && !loading && pillar === "Shelf" ? (
-              <MobileEmptyState
-                icon={BookOpen}
-                label="Nothing on your Shelf yet"
-                actionLabel="Add to Shelf"
-                onAction={() => router.push("/ebooku/upload")}
-              />
+              books.length === 0 ? (
+                <MobileEmptyState
+                  icon={BookOpen}
+                  label="Nothing on your Shelf yet"
+                  actionLabel="Add to Shelf"
+                  onAction={() => router.push("/ebooku/upload")}
+                />
+              ) : (
+                <div>
+                  <ul>
+                    {books.map((book) => (
+                      <li key={book.id}>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/ebooku/${book.id}`)}
+                          className="flex w-full items-center gap-3 border-b border-[#2f3336] px-4 py-3 text-left"
+                        >
+                          <span className="flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-[#141414] text-[#cfd2d5]">
+                            {book.coverUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={book.coverUrl}
+                                alt=""
+                                draggable={false}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <BookOpen size={19} aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-bold text-white">
+                              {book.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-[#71767b]">
+                              {book.author || "Shelf author"} · {book.priceLabel}
+                              {book.format ? ` · ${book.format}` : ""}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            size={18}
+                            className="shrink-0 text-[#71767b]"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => router.push("/ebooku")}
+                      className="min-h-[40px] text-[13px] font-bold text-[#1d9bf0]"
+                    >
+                      Open Shelf
+                    </button>
+                  </div>
+                </div>
+              )
             ) : null}
 
             {screen === "home" && !loading && pillar === "Apps" ? (
-              <MobileEmptyState icon={LayoutGrid} label="No apps yet" />
+              apps.length === 0 ? (
+                <MobileEmptyState icon={LayoutGrid} label="No apps yet" />
+              ) : (
+                <div>
+                  <ul>
+                    {apps.map((app) => (
+                      <li key={app.id}>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/apps/${app.slug ?? app.id}`)}
+                          className="flex w-full items-center gap-3 border-b border-[#2f3336] px-4 py-3 text-left"
+                        >
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#141414] text-[#dfe2e5]">
+                            {app.iconUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={app.iconUrl}
+                                alt=""
+                                draggable={false}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <LayoutGrid size={19} aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-bold text-white">
+                              {app.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-[#71767b]">
+                              {app.tagline || app.category || "App"}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            size={18}
+                            className="shrink-0 text-[#71767b]"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => router.push("/apps")}
+                      className="min-h-[40px] text-[13px] font-bold text-[#1d9bf0]"
+                    >
+                      Open Apps
+                    </button>
+                  </div>
+                </div>
+              )
             ) : null}
 
             {screen === "guilds" ? (
@@ -1345,16 +1542,60 @@ export function MobileHome(props: MobileHomeProps) {
                     className="w-full min-w-0 bg-transparent text-[15px] text-white outline-none placeholder:text-[#71767b]"
                   />
                 </label>
-                <MobileEmptyState
-                  icon={Users}
-                  label={
-                    guildQuery.trim()
-                      ? `No results for “${guildQuery.trim()}”`
-                      : "No Guilds yet"
-                  }
-                  actionLabel="Create Guild"
-                  onAction={() => router.push("/groups/new")}
-                />
+                {filteredGuilds.length === 0 ? (
+                  <MobileEmptyState
+                    icon={Users}
+                    label={
+                      guildQuery.trim()
+                        ? `No results for “${guildQuery.trim()}”`
+                        : "No Guilds yet"
+                    }
+                    actionLabel={guildQuery.trim() ? undefined : "Create Guild"}
+                    onAction={
+                      guildQuery.trim() ? undefined : () => router.push("/groups/new")
+                    }
+                  />
+                ) : (
+                  <ul className="mt-2">
+                    {filteredGuilds.map((guild) => (
+                      <li key={guild.id}>
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/groups/${guild.slug}`)}
+                          className="flex w-full items-center gap-3 border-b border-[#2f3336] px-4 py-3 text-left"
+                        >
+                          <OctFrame size={40} className="text-white">
+                            <Users size={18} aria-hidden="true" />
+                          </OctFrame>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-bold text-white">
+                              {guild.name}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-[#71767b]">
+                              {guild.interest} · {guild.memberCount}{" "}
+                              {guild.memberCount === 1 ? "member" : "members"} ·{" "}
+                              {guild.active ? "Active" : "Forming"}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            size={18}
+                            className="shrink-0 text-[#71767b]"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => router.push("/findem")}
+                    className="min-h-[40px] text-[13px] font-bold text-[#1d9bf0]"
+                  >
+                    Browse all Guilds
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -1719,23 +1960,23 @@ export function MobileHome(props: MobileHomeProps) {
               <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-[#71767b]">
                 <button
                   type="button"
-                  aria-label={`${drawerCount} Networking`}
+                  aria-label={`${drawerSuggestionCount} Networking`}
                   tabIndex={drawer ? 0 : -1}
                   onClick={() => openNetworking("Networking")}
                   className="min-h-[40px] py-0.5 text-left"
                 >
-                  <span className="font-bold text-white">{drawerCount}</span>{" "}
+                  <span className="font-bold text-white">{drawerSuggestionCount}</span>{" "}
                   Networking
                 </button>
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
-                  aria-label={`${drawerCount} My Network`}
+                  aria-label={`${drawerConnectionCount} My Network`}
                   tabIndex={drawer ? 0 : -1}
                   onClick={() => openNetworking("My Network")}
                   className="min-h-[40px] py-0.5 text-left"
                 >
-                  <span className="font-bold text-white">{drawerCount}</span>{" "}
+                  <span className="font-bold text-white">{drawerConnectionCount}</span>{" "}
                   My Network
                 </button>
               </p>
@@ -2226,8 +2467,15 @@ function PostSkeletonRows() {
             ))}
             {row.media ? (
               <div
-                className={`dsm-skel dsm-skel-media dsm-skel-d${index % 3} -ml-[52px] mt-3 aspect-video w-[calc(100%+52px)]`}
-              />
+                className={`dsm-skel dsm-skel-media dsm-skel-d${index % 3} -ml-[52px] mt-3 rounded-2xl border border-[#2f3336] bg-black h-[260px] w-[calc(100%+52px)]`}
+              >
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div
+                    className="dsm-skel rounded-full h-12 w-12 border border-white/20 bg-black/40"
+                    style={{ width: 48, height: 48 }}
+                  />
+                </div>
+              </div>
             ) : null}
             <div className="-ml-[52px] mt-3 flex items-center justify-between">
               {[0, 1, 2, 3, 4].map((dot) => (

@@ -13,11 +13,13 @@ import {
   CheckCircle2,
   Hash,
   ImageIcon,
+  Link2,
   Loader2,
   X,
 } from "lucide-react";
 import { MediaUploader } from "@/components/media/MediaUploader";
 import type { SuggestGroup } from "@/components/suggy/suggest-sheet";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { suggestSuggySignal } from "@/lib/actions/suggy";
 import { SUGGY_RULES } from "@/lib/suggy";
 
@@ -365,6 +367,14 @@ export function SignalComposer({
                 maxLength={SUGGY_RULES.maxBodyLength}
                 disabled={pending}
               />
+              {body.match(/https?:\/\/|www\./) ? (
+                <div className="mt-1.5 flex items-start gap-1 text-xs text-[#94a3b8]">
+                  <Link2 size={12} className="mt-0.5 shrink-0" aria-hidden />
+                  <span className="leading-relaxed">
+                    <LinkifiedText text={body} linkClassName="text-[#3b82f6] underline decoration-[#3b82f6]/40 text-underline-offset-1 hover:text-[#60a5fa]" />
+                  </span>
+                </div>
+              ) : null}
             </label>
 
             <label className="sgl-field" htmlFor="sgl-compose-tags">

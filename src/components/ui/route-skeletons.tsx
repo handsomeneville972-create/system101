@@ -72,17 +72,54 @@ export function FeedSkeleton({ label = "Loading feed…" }: { label?: string }) 
     >
       <Skeleton className="h-11 w-full rounded-full" />
       {Array.from({ length: 3 }).map((_, index) => (
-        <div key={index} className="card space-y-3 p-4" aria-hidden="true">
-          <div className="flex items-center gap-3">
+        <div
+          key={index}
+          className="card static-card sp-feed-card relative p-4 sm:p-5 space-y-3"
+          aria-hidden="true"
+        >
+          <div className="flex items-start gap-3">
             <SkeletonCircle className="h-10 w-10 shrink-0" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-32" />
-              <Skeleton className="h-3 w-20" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+              <Skeleton className="mt-1 h-3 w-full" />
+              <Skeleton className="mt-1 h-3 w-5/6" />
+            </div>
+            <div className="relative">
+              <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
             </div>
           </div>
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-5/6" />
-          <Skeleton className="h-44 w-full rounded-xl" />
+
+          <div className="mt-3">
+            <Skeleton className="h-[15px] w-full [overflow-wrap:anywhere]" />
+          </div>
+
+          <div className="mt-3.5">
+            <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black">
+              <Skeleton className="h-[320px] w-full rounded-2xl" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <SkeletonCircle className="h-14 w-14 border border-white/20 bg-black/40" />
+              </div>
+            </div>
+          </div>
+
+          <div className="card-stats mt-3.5 flex items-center gap-1 border-t border-white/8 pt-2.5">
+            <div className="flex gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-1.5"
+                  aria-hidden="true"
+                >
+                  <Skeleton className="h-5 w-5 shrink-0" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       ))}
     </LoadingRegion>
@@ -187,8 +224,8 @@ export function NetworkSkeleton({ label = "Loading network…" }: { label?: stri
   );
 }
 
-/** Subscription plans and billing. */
-export function SubscriptionSkeleton({ label = "Loading subscription…" }: { label?: string }) {
+/** Plans and billing. */
+export function PlansSkeleton({ label = "Loading plans…" }: { label?: string }) {
   return (
     <LoadingRegion
       label={label}

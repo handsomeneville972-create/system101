@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CalendarClock, Image as ImageIcon, Loader2, Send, Video, X } from "lucide-react";
+import { CalendarClock, Image as ImageIcon, Link2, Loader2, Send, Video, X } from "lucide-react";
 import {
   MediaUploader,
   type MediaUploaderHandle,
 } from "@/components/media/MediaUploader";
 import { Avatar } from "@/components/ui/avatar";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import {
   discardVideoAsset,
@@ -219,6 +220,15 @@ export function Composer({
           className="composer-input no-scrollbar min-w-0 flex-1 resize-none overflow-y-auto text-[16px] leading-6 text-zinc-100"
         />
       </div>
+
+      {text.match(/https?:\/\/|www\./) ? (
+        <div className="mt-2 sm:ml-[56px] flex items-start gap-2 text-xs text-zinc-400">
+          <Link2 size={12} className="mt-0.5 shrink-0" aria-hidden />
+          <span className="leading-relaxed">
+            <LinkifiedText text={text} linkClassName="text-[#3b82f6] underline decoration-[#3b82f6]/40 text-underline-offset-1 hover:text-[#60a5fa]" />
+          </span>
+        </div>
+      ) : null}
 
       <div className={showPhotoTray ? "mt-2 sm:ml-[56px]" : "hidden"}>
         <MediaUploader
