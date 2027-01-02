@@ -100,6 +100,31 @@ function isAbortError(error: DbError): boolean {
   return /aborted|abortError/i.test(error?.message ?? "");
 }
 
+const POST_COLUMNS =
+  "id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at";
+const POST_COLUMNS_LEGACY =
+  "id,author_id,body,hashtags,media,video_asset_id,created_at";
+
+function isMissingMediaIdsColumn(error: DbError): boolean {
+  return isMissingColumn(error) && /media_ids/i.test(error?.message ?? "");
+}
+
+type PostQueryResult = { data: unknown; error: DbError };
+
+/**
+ * Run a home_posts select with media_ids, and retry without it while the
+ * media optimization migration has not been applied to the database yet.
+ */
+async function selectPostQuery(
+  run: (columns: string) => PromiseLike<PostQueryResult>,
+): Promise<PostQueryResult> {
+  const result = await run(POST_COLUMNS);
+  if (result.error && isMissingMediaIdsColumn(result.error)) {
+    return run(POST_COLUMNS_LEGACY);
+  }
+  return result;
+}
+
 function rowsOrEmpty<T>(result: { data: unknown; error?: DbError }): T[] {
   if (result.error) {
     if (
@@ -430,15 +455,15 @@ export async function listHomePosts(
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
   if (!user) return { items: [], nextCursor: null };
 
-  let query = sb
-    .from("home_posts")
-    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-    .order("created_at", { ascending: false })
-    .limit(limit + 1);
-
-  if (cursor) query = query.lt("created_at", cursor);
-
-  const { data, error } = await query;
+  const { data, error } = await selectPostQuery((columns) => {
+    let query = sb
+      .from("home_posts")
+      .select(columns)
+      .order("created_at", { ascending: false })
+      .limit(limit + 1);
+    if (cursor) query = query.lt("created_at", cursor);
+    return query;
+  });
   if (error) {
     // Before the migration runs the feed is simply empty, not broken.
     if (isMissingTable(error)) return { items: [], nextCursor: null };
@@ -465,12 +490,14 @@ export async function homePostsByAuthor(
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
   if (!user || !authorId) return [];
 
-  const { data, error } = await sb
-    .from("home_posts")
-    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-    .eq("author_id", authorId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const { data, error } = await selectPostQuery((columns) =>
+    sb
+      .from("home_posts")
+      .select(columns)
+      .eq("author_id", authorId)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+  );
   if (error || !data) return [];
 
   const hydrated = await hydratePosts(sb, data as unknown as PostRow[], user.id, {
@@ -501,11 +528,9 @@ export async function getPostConversation(
   const [sb, user] = await Promise.all([supabaseServer(), getUser()]);
   if (!user || !UUID_RE.test(postId)) return null;
 
-  const { data: rootData, error: rootError } = await sb
-    .from("home_posts")
-    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-    .eq("id", postId)
-    .maybeSingle();
+  const { data: rootData, error: rootError } = await selectPostQuery((columns) =>
+    sb.from("home_posts").select(columns).eq("id", postId).maybeSingle(),
+  );
   if (rootError || !rootData) return null;
   const rootRow = rootData as unknown as PostRow;
 
@@ -644,28 +669,34 @@ export async function searchHomePosts(
     .filter(Boolean);
   const tag = raw.replace(/^#/, "").toLowerCase();
   const results = await Promise.all([
-    sb
-      .from("home_posts")
-      .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-      .ilike("body", pattern)
-      .order("created_at", { ascending: false })
-      .limit(limit),
+    selectPostQuery((columns) =>
+      sb
+        .from("home_posts")
+        .select(columns)
+        .ilike("body", pattern)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ),
     authorIds.length > 0
-      ? sb
-          .from("home_posts")
-          .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-          .in("author_id", authorIds)
-          .order("created_at", { ascending: false })
-          .limit(limit)
-      : Promise.resolve({ data: [] as PostRow[] }),
+      ? selectPostQuery((columns) =>
+          sb
+            .from("home_posts")
+            .select(columns)
+            .in("author_id", authorIds)
+            .order("created_at", { ascending: false })
+            .limit(limit),
+        )
+      : Promise.resolve({ data: [] as PostRow[], error: null }),
     tag
-      ? sb
-          .from("home_posts")
-          .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-          .contains("hashtags", [tag])
-          .order("created_at", { ascending: false })
-          .limit(limit)
-      : Promise.resolve({ data: [] as PostRow[] }),
+      ? selectPostQuery((columns) =>
+          sb
+            .from("home_posts")
+            .select(columns)
+            .contains("hashtags", [tag])
+            .order("created_at", { ascending: false })
+            .limit(limit),
+        )
+      : Promise.resolve({ data: [] as PostRow[], error: null }),
   ]);
   const merged = new Map<string, PostRow>();
   for (const result of results) {
@@ -696,11 +727,10 @@ export async function homeRepostsByUser(
   if (error || !repostRows || repostRows.length === 0) return [];
   const rows = repostRows as { post_id: string; created_at: string }[];
   const ids = rows.map((row) => row.post_id);
-  const { data: postData } = await sb
-    .from("home_posts")
-    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-    .in("id", ids);
-  if (!postData || postData.length === 0) return [];
+  const { data: postData } = await selectPostQuery((columns) =>
+    sb.from("home_posts").select(columns).in("id", ids),
+  );
+  if (!postData || (postData as PostRow[]).length === 0) return [];
   const hydrated = await hydratePosts(sb, postData as unknown as PostRow[], viewer.id, {
     includeRepliesPreview: true,
   });

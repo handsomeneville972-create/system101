@@ -49,6 +49,19 @@ function isMissingTable(error: DbError): boolean {
   );
 }
 
+function isMissingColumn(error: DbError): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .* does not exist/i.test(error.message ?? "")
+  );
+}
+
+function isMissingMediaIdsColumn(error: DbError): boolean {
+  return isMissingColumn(error) && /media_ids/i.test(error?.message ?? "");
+}
+
 function normalize(value: unknown): string {
   return String(value ?? "")
     .replace(/\r\n?/g, "\n")
@@ -155,18 +168,32 @@ export async function createHomePost(
   if (limited) return { ok: false, error: limited };
 
   const sb = await supabaseServer();
-  const { data, error } = await sb
-    .from("home_posts")
-    .insert({
-      author_id: user.id,
-      body: text,
-      hashtags: extractHashtags(text),
-      media: checkedMedia.paths,
-      media_ids: validMediaIds,
-      video_asset_id: video ? video.id : null,
-    })
-    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
-    .single();
+  const baseInsert = {
+    author_id: user.id,
+    body: text,
+    hashtags: extractHashtags(text),
+    media: checkedMedia.paths,
+    video_asset_id: video ? video.id : null,
+  };
+  const insertWithMediaIds = () =>
+    sb
+      .from("home_posts")
+      .insert({ ...baseInsert, media_ids: validMediaIds })
+      .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
+      .single();
+  const insertLegacy = () =>
+    sb
+      .from("home_posts")
+      .insert(baseInsert)
+      .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+      .single();
+
+  let insertResult = await insertWithMediaIds();
+  if (insertResult.error && isMissingMediaIdsColumn(insertResult.error)) {
+    // The media optimization migration has not run yet: save without media_ids.
+    insertResult = (await insertLegacy()) as unknown as typeof insertResult;
+  }
+  const { data, error } = insertResult;
 
   if (error || !data) {
     if (isMissingTable(error)) {
@@ -202,7 +229,7 @@ export async function createHomePost(
       : Promise.resolve({} as Record<string, string>),
   ]);
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
-  const row = data as {
+  const row = data as unknown as {
     id: string;
     author_id: string;
     body: string;
@@ -637,16 +664,21 @@ export async function scheduleHomePost(
   });
   if (limited) return { ok: false, error: limited };
   const sb = await supabaseServer();
-  const { error } = await sb.from("scheduled_posts").insert({
+  const scheduledRow = {
     author_id: user.id,
     body: text,
     hashtags: extractHashtags(text),
     media: checkedMedia.paths,
-    media_ids: validMediaIds,
     video_asset_id: video ? video.id : null,
     scheduled_for: when.toISOString(),
     status: "scheduled",
-  });
+  };
+  let { error } = await sb
+    .from("scheduled_posts")
+    .insert({ ...scheduledRow, media_ids: validMediaIds });
+  if (error && isMissingMediaIdsColumn(error)) {
+    ({ error } = await sb.from("scheduled_posts").insert(scheduledRow));
+  }
   if (error) {
     return {
       ok: false,

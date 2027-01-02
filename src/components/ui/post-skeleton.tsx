@@ -19,7 +19,7 @@ type MediaSkeletonProps = {
  */
 export function MediaSkeleton({
   aspectRatio,
-  height = "320px",
+  height = "260px",
   className,
   loading = false,
 }: MediaSkeletonProps) {
@@ -51,9 +51,16 @@ type PostSkeletonProps = {
   className?: string;
 };
 
+const ROWS: { lines: string[]; media: boolean }[] = [
+  { lines: ["w-full", "w-7/12"], media: true },
+  { lines: ["w-full", "w-5/6", "w-1/2"], media: false },
+  { lines: ["w-11/12", "w-2/3"], media: true },
+  { lines: ["w-full", "w-3/5"], media: false },
+];
+
 /**
- * A single feed post skeleton whose dimensions mirror a real
- * `SocialPostCard` (avatar, byline, body lines, media, engagement row) so
+ * Feed post skeletons whose dimensions mirror a real `SocialPostCard`
+ * (46px avatar, byline, body lines, optional media, engagement row) so
  * swapping in actual content causes no layout shift.
  */
 export function PostSkeleton({
@@ -63,60 +70,60 @@ export function PostSkeleton({
 }: PostSkeletonProps) {
   return (
     <div
-      className={cn("mx-auto w-full max-w-2xl space-y-3 px-4 py-6", className)}
+      className={cn("flex w-full flex-col gap-4", className)}
       aria-busy="true"
     >
-      <Skeleton className="h-11 w-full rounded-full" aria-hidden="true" />
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }).map((_, index) => (
-        <PostSkeletonRow key={index} />
+        <PostSkeletonRow
+          key={index}
+          lines={ROWS[index % ROWS.length].lines}
+          media={ROWS[index % ROWS.length].media}
+        />
       ))}
     </div>
   );
 }
 
-function PostSkeletonRow() {
+function PostSkeletonRow({
+  lines,
+  media,
+}: {
+  lines: string[];
+  media: boolean;
+}) {
   return (
     <div
-      className="card static-card sp-feed-card relative p-4 sm:p-5 space-y-3"
+      className="card static-card sp-feed-card relative p-4 sm:p-5"
       aria-hidden="true"
     >
       <div className="flex items-start gap-3">
-        <SkeletonCircle className="h-10 w-10 shrink-0" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <Skeleton className="h-3 w-32" />
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-3 w-16" />
+        <SkeletonCircle className="h-[46px] w-[46px] shrink-0" />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3 w-24" />
           </div>
-          <Skeleton className="mt-1 h-3 w-full" />
-          <Skeleton className="mt-1 h-3 w-5/6" />
         </div>
-        <div className="relative">
-          <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
-        </div>
+        <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
       </div>
 
-      <div className="mt-3">
-        <Skeleton className="h-[15px] w-full [overflow-wrap:anywhere]" />
-        <Skeleton className="mt-1 h-3 w-7/12" />
+      <div className="mt-3 space-y-1.5">
+        {lines.map((width, index) => (
+          <Skeleton key={index} className={cn("h-[15px]", width)} />
+        ))}
       </div>
 
-      <MediaSkeleton height="320px" loading />
+      {media ? <MediaSkeleton className="mt-3.5 w-full" height="260px" /> : null}
 
-      <div className="card-stats mt-3.5 flex items-center gap-1 border-t border-white/8 pt-2.5">
-        <div className="flex gap-3">
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="flex items-center gap-1.5"
-              aria-hidden="true"
-            >
-              <Skeleton className="h-5 w-5 shrink-0" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
-        </div>
+      <div className="card-stats mt-3.5 flex items-center gap-1 border-t border-[var(--line)] pt-2.5">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Skeleton className="h-[17px] w-[17px] shrink-0 rounded-full" />
+            <Skeleton className="h-3.5 w-10" />
+          </div>
+        ))}
+        <Skeleton className="ml-auto h-3.5 w-12 shrink-0" />
       </div>
     </div>
   );
