@@ -343,7 +343,7 @@ export function InboxBrowser({
           })}
         </div>
 
-        <div className="ib-chips" role="group" aria-label="Filter by type">
+        <div className="ib-chips flex-wrap" role="group" aria-label="Filter by type">
           {INBOX_TYPES.map((option) => {
             const active = type === option.value;
             return (

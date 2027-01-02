@@ -13,6 +13,7 @@ import {
   ReceiptText,
   ShieldCheck,
   Sparkles,
+  Star,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -121,7 +122,7 @@ function valueLabel(key: string, value: EntitlementValue): string {
   return String(value);
 }
 
-export function SubscriptionView({
+export function PlansView({
   initial,
   checkoutNotice,
 }: {
@@ -138,7 +139,7 @@ export function SubscriptionView({
     checkoutNotice === "success"
       ? "Payment confirmed. Your plan is active."
       : checkoutNotice === "failed"
-        ? "Checkout was not completed. No subscription was activated."
+        ? "Checkout was not completed. No plan was activated."
         : null,
   );
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
@@ -183,7 +184,7 @@ export function SubscriptionView({
         return { label: "Current plan", kind: "current" as const };
       }
       if (plan.code === "basic" && ent.isPaid) {
-        return { label: "Cancel to Basic", kind: "downgrade" as const };
+        return { label: "Downgrade to Basic", kind: "downgrade" as const };
       }
       if (sub && sub.billingInterval !== interval) {
         return {
@@ -248,13 +249,13 @@ export function SubscriptionView({
         result = await resumeSubscription();
       }
       if (!result.ok) {
-        throw new Error(result.error ?? "Could not update your subscription.");
+        throw new Error(result.error ?? "Could not update your plan.");
       }
-      setNotice(result.message ?? "Subscription updated.");
+      setNotice(result.message ?? "Plan updated.");
       setConfirm(null);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update your subscription.");
+      setError(cause instanceof Error ? cause.message : "Could not update your plan.");
       setConfirm(null);
     } finally {
       setBusy(null);
@@ -301,6 +302,7 @@ export function SubscriptionView({
         </button>
       );
     }
+    const isPopular = plan.code === "plus";
     return (
       <button
         type="button"
@@ -308,8 +310,8 @@ export function SubscriptionView({
         onClick={() => setConfirm({ kind: "checkout", planCode: plan.code, interval })}
         className={cn(
           "inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold transition disabled:opacity-50",
-          plan.code === "plus"
-            ? "bg-white text-zinc-950 hover:bg-zinc-200"
+          isPopular
+            ? "bg-white text-zinc-950 hover:bg-zinc-200 shadow-[0_0_0_1px_rgba(255,255,255,0.06)]"
             : "border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.11]",
         )}
       >
@@ -326,10 +328,10 @@ export function SubscriptionView({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
-            Membership
+            Plans & billing
           </p>
           <h1 className="mt-1 text-[28px] font-extrabold tracking-tight text-white">
-            Subscription
+            Plans
           </h1>
           <p className="mt-1 max-w-[620px] text-[13.5px] leading-relaxed text-zinc-400">
             Choose the plan that fits how you create and connect. Paid plans never guarantee
@@ -383,8 +385,8 @@ export function SubscriptionView({
       ) : null}
       {!initial.recurringConfigured ? (
         <div className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-300/[0.05] px-4 py-3 text-[12.5px] leading-relaxed text-amber-100/85">
-          Subscription checkout is not configured yet. Paid plans cannot be purchased until
-          recurring Paystack billing and keys are enabled. Nothing is charged from the browser.
+          Plans checkout is not configured yet. Paid plans cannot be purchased until recurring
+          Paystack billing and keys are enabled. Nothing is charged from the browser.
         </div>
       ) : null}
 
@@ -418,7 +420,7 @@ export function SubscriptionView({
                   disabled={Boolean(busy) || sub.cancelAtPeriodEnd}
                   className="min-h-[38px] rounded-full border border-white/12 px-4 text-[12.5px] font-bold text-zinc-300 transition hover:bg-white/[0.06] disabled:opacity-45"
                 >
-                  Cancel subscription
+                  Cancel plan
                 </button>
               </div>
             ) : null}
@@ -500,12 +502,15 @@ export function SubscriptionView({
             <ReceiptText size={16} aria-hidden /> Billing history
           </h3>
           <p className="mt-1 text-[12px] text-zinc-500">
-            Invoices and receipts for subscription payments.
+            Invoices and receipts for plan payments.
           </p>
           {initial.invoices.length === 0 ? (
-            <p className="mt-5 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-5 text-center text-[12.5px] text-zinc-500">
-              No subscription invoices yet.
-            </p>
+            <div className="mt-6 flex flex-col items-center justify-center rounded-[20px] border border-white/8 bg-white/[0.02] px-6 py-10 text-center">
+              <ReceiptText size={24} className="mb-2 shrink-0 text-zinc-600" aria-hidden />
+              <p className="text-[12.5px] text-zinc-500">
+                No plan invoices yet.
+              </p>
+            </div>
           ) : (
             <ul className="mt-3 flex max-h-[230px] flex-col gap-2 overflow-y-auto pr-1">
               {initial.invoices.map((invoice) => (
@@ -542,7 +547,7 @@ export function SubscriptionView({
 
       {/* Plans */}
       <section className="mt-6" aria-label="Plans">
-        <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           {plans.map((plan) => {
             const active = plan.code === ent.planCode;
             const isPlus = plan.code === "plus";
@@ -564,17 +569,18 @@ export function SubscriptionView({
                     <h3 className="text-[18px] font-extrabold tracking-tight text-white">
                       {plan.name}
                     </h3>
-                    <p className="mt-1 min-h-[36px] text-[12.5px] leading-snug text-zinc-400">
+                    {isPlus ? (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2.5 py-1 text-[10.5px] font-bold text-amber-200">
+                        <Star size={11} aria-hidden /> Most popular
+                      </span>
+                    ) : null}
+                    <p className="mt-2 min-h-[36px] text-[12.5px] leading-snug text-zinc-400">
                       {plan.description}
                     </p>
                   </div>
                   {active ? (
                     <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wide text-zinc-950">
                       Current
-                    </span>
-                  ) : isPlus ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/25 bg-amber-300/10 px-2.5 py-1 text-[10.5px] font-bold text-amber-200">
-                      <Sparkles size={11} aria-hidden /> Top
                     </span>
                   ) : null}
                 </div>
@@ -632,17 +638,17 @@ export function SubscriptionView({
           </div>
         </div>
         <div className="mt-3 overflow-x-auto rounded-[20px] border border-white/10 bg-[#08080a]">
-          <table className="w-full min-w-[620px] border-collapse text-left">
+          <table className="w-full border-collapse text-left sm:min-w-[620px]">
             <thead>
               <tr className="border-b border-white/8">
-                <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500">
+                <th className="px-2.5 py-3 text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 sm:px-4">
                   Feature / limit
                 </th>
                 {plans.map((plan) => (
                   <th
                     key={plan.id}
                     className={cn(
-                      "px-4 py-3 text-[12.5px] font-extrabold text-white",
+                      "px-2.5 py-3 text-[12.5px] font-extrabold text-white sm:px-4",
                       plan.code === ent.planCode ? "bg-white/[0.05]" : "",
                     )}
                   >
@@ -660,7 +666,7 @@ export function SubscriptionView({
                     index === LIMIT_ORDER.length ? "border-t border-white/10" : "",
                   )}
                 >
-                  <th className="px-4 py-2.5 text-[12.5px] font-medium text-zinc-400">
+                  <th className="px-2.5 py-2.5 text-[12px] font-medium text-zinc-400 sm:px-4 sm:text-[12.5px]">
                     {ENTITLEMENT_LABELS[key] ?? key}
                   </th>
                   {plans.map((plan) => {
@@ -670,7 +676,7 @@ export function SubscriptionView({
                       <td
                         key={plan.id}
                         className={cn(
-                          "px-4 py-2.5 text-[12.5px] text-zinc-200",
+                          "px-2.5 py-2.5 text-[12px] text-zinc-200 sm:px-4 sm:text-[12.5px]",
                           plan.code === ent.planCode ? "bg-white/[0.03]" : "",
                         )}
                       >
@@ -708,7 +714,7 @@ export function SubscriptionView({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Confirm subscription change"
+            aria-label="Confirm plan change"
             onClick={(event) => event.stopPropagation()}
             className="w-full max-w-[480px] rounded-t-[24px] border border-white/12 bg-[#0c0c0e] p-5 shadow-2xl sm:rounded-[24px]"
           >
@@ -786,7 +792,7 @@ export function SubscriptionView({
             {confirm.kind === "cancel" ? (
               <>
                 <h2 className="text-[19px] font-extrabold tracking-tight text-white">
-                  Cancel subscription?
+                  Cancel plan?
                 </h2>
                 <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
                   Your {currentPlan?.name ?? "current"} plan stays active until{" "}
@@ -800,7 +806,7 @@ export function SubscriptionView({
                     onClick={() => setConfirm(null)}
                     className="min-h-[42px] flex-1 rounded-full border border-white/12 text-[13px] font-bold text-zinc-300 hover:bg-white/[0.05] disabled:opacity-50"
                   >
-                    Keep subscription
+                    Keep plan
                   </button>
                   <button
                     type="button"
@@ -809,7 +815,7 @@ export function SubscriptionView({
                     className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-full bg-white text-[13px] font-extrabold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
                   >
                     {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
-                    Cancel subscription
+                    Cancel plan
                   </button>
                 </div>
               </>
@@ -857,7 +863,7 @@ export function SubscriptionView({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Subscription receipt"
+            aria-label="Plan receipt"
             onClick={(event) => event.stopPropagation()}
             className="w-full max-w-[440px] rounded-t-[24px] border border-white/12 bg-[#0c0c0e] p-5 shadow-2xl sm:rounded-[24px]"
           >
@@ -912,4 +918,4 @@ export function SubscriptionView({
   );
 }
 
-export default SubscriptionView;
+export default PlansView;

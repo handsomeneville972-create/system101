@@ -79,7 +79,7 @@ export function ConversationList({
     <section
       aria-label="Previous conversations"
       className={cn(
-        "min-w-0 flex-col px-4 pb-3 pt-3 md:w-[320px] md:shrink-0 md:p-0 xl:w-[380px]",
+        "w-full min-w-0 flex-1 flex-col px-4 pb-3 pt-3 md:w-[320px] md:flex-none md:shrink-0 md:p-0 xl:w-[380px]",
         hiddenOnMobile ? "hidden md:flex" : "flex"
       )}
     >

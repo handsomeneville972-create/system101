@@ -35,6 +35,11 @@ import {
   type RoomsBundle,
 } from "@/lib/chat-rooms";
 import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
+import {
+  MobileRoomsBar,
+  MobileRoomsDrawer,
+  otherRoomsUnread,
+} from "@/components/messages/rooms/MobileRoomsDrawer";
 import { RoomsOct } from "@/components/messages/rooms/RoomsOct";
 import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
 import {
@@ -371,6 +376,7 @@ export function GroupChat({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileRoomsOpen, setMobileRoomsOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetState>(null);
 
   const [text, setText] = useState("");
@@ -2603,6 +2609,14 @@ export function GroupChat({
         muted={muted}
       />
 
+      {isMobile && rooms && section === "chat" ? (
+        <MobileRoomsBar
+          room={activeRoom}
+          unread={otherRoomsUnread(rooms, activeRoomId)}
+          onOpen={() => setMobileRoomsOpen(true)}
+        />
+      ) : null}
+
       {section === "chat" ? (
         isMobile ? (
           <div className="mchat-call-banner-wrap">
@@ -3044,6 +3058,17 @@ export function GroupChat({
           }
           title={lightbox.label}
           onClose={() => setLightbox(null)}
+        />
+      ) : null}
+
+      {isMobile && mobileRoomsOpen && rooms ? (
+        <MobileRoomsDrawer
+          bundle={rooms}
+          activeRoomId={activeRoomId}
+          onSelectRoom={handleSelectRoom}
+          onBundleChange={handleRoomsBundle}
+          onToast={showToast}
+          onClose={() => setMobileRoomsOpen(false)}
         />
       ) : null}
       </div>

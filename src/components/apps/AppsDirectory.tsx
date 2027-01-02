@@ -538,7 +538,7 @@ export function AppsDirectory({
   const hasActive = Boolean(query.trim() || filter);
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1180px] flex-1 flex-col pb-4 pt-3 lg:py-4">
+    <main className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1180px] flex-1 flex-col px-3 pb-4 pt-3 md:px-0 lg:py-4">
       <header className="flex shrink-0 flex-wrap items-center gap-3 px-1">
         <span className="spin-hover hidden lg:inline-flex">
           <span className="relative inline-flex h-10 w-10 items-center justify-center">

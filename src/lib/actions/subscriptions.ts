@@ -160,7 +160,7 @@ export async function cancelSubscription(): Promise<SubscriptionActionResult> {
     metadata: { subscription_id: sub.id },
   });
   invalidateEntitlementCache(user.id);
-  revalidatePath("/subscription");
+  revalidatePath("/plans");
   return {
     ok: true,
     message: "Your plan stays active until the end of the current period.",
@@ -202,7 +202,7 @@ export async function resumeSubscription(): Promise<SubscriptionActionResult> {
     metadata: { subscription_id: sub.id },
   });
   invalidateEntitlementCache(user.id);
-  revalidatePath("/subscription");
+  revalidatePath("/plans");
   return { ok: true, message: "Subscription resumed." };
 }
 
@@ -259,7 +259,7 @@ export async function scheduleDowngrade(
     metadata: { subscription_id: sub.id, plan_code: target.code, interval },
   });
   invalidateEntitlementCache(user.id);
-  revalidatePath("/subscription");
+  revalidatePath("/plans");
   return {
     ok: true,
     message:
@@ -332,7 +332,7 @@ export async function updatePlanPricingAdmin(
   });
   invalidateEntitlementCache();
   revalidatePath("/admin/subscriptions");
-  revalidatePath("/subscription");
+  revalidatePath("/plans");
   return { ok: true };
 }
 
@@ -380,7 +380,7 @@ export async function updatePlanEntitlementsAdmin(
   });
   invalidateEntitlementCache();
   revalidatePath("/admin/subscriptions");
-  revalidatePath("/subscription");
+  revalidatePath("/plans");
   return { ok: true };
 }
 
@@ -416,7 +416,7 @@ export async function reconcileSubscriptionsAdmin(): Promise<{
   try {
     const result = await expireAndPublishDue();
     revalidatePath("/admin/subscriptions");
-    revalidatePath("/subscription");
+    revalidatePath("/plans");
     return { ok: true, result };
   } catch {
     return { ok: false, error: "Reconciliation failed." };

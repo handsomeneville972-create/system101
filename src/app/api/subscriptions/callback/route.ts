@@ -13,11 +13,11 @@ function redirectTo(req: Request, path: string) {
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) {
-    return redirectTo(req, "/auth/sign-in?next=/subscription");
+    return redirectTo(req, "/auth/sign-in?next=/plans");
   }
   const reference = new URL(req.url).searchParams.get("reference")?.trim() ?? "";
   if (!reference) {
-    return redirectTo(req, "/subscription?checkout=error");
+    return redirectTo(req, "/plans?checkout=error");
   }
   const { data: payment } = await supabaseAdmin()
     .from("payments")
@@ -25,11 +25,11 @@ export async function GET(req: Request) {
     .eq("reference", reference)
     .maybeSingle();
   if (!payment || payment.buyer_id !== user.id) {
-    return redirectTo(req, "/subscription?checkout=error");
+    return redirectTo(req, "/plans?checkout=error");
   }
   const result = await completeSubscriptionPayment(reference);
   if (!result.ok) {
-    return redirectTo(req, "/subscription?checkout=failed");
+    return redirectTo(req, "/plans?checkout=failed");
   }
-  return redirectTo(req, "/subscription?checkout=success");
+  return redirectTo(req, "/plans?checkout=success");
 }

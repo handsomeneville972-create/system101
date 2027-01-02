@@ -22,11 +22,13 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { MediaUploader } from "@/components/media/MediaUploader";
+import { OptimizedImage } from "@/components/media/OptimizedImage";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
 import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { SocialPostCard, formatPostDate } from "@/components/social/SocialPostCard";
+import { PostMediaViewer } from "@/components/media/PostMediaViewer";
 import {
   loadMoreHomeReplies,
   replyToHomePost,
@@ -126,6 +128,13 @@ export function PostConversation({
   const [composerError, setComposerError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const [mediaViewer, setMediaViewer] = useState<{
+    src: string;
+    kind: "image" | "video";
+    alt: string;
+    width?: number | null;
+    height?: number | null;
+  } | null>(null);
 
   const replyMapRef = useRef(replyMap);
   const childrenRef = useRef(childrenByParent);
@@ -467,6 +476,17 @@ export function PostConversation({
     router.push("/home");
   };
 
+  const handleExpandMedia = useCallback(
+    (src: string, kind: "image" | "video", alt: string, width?: number | null, height?: number | null) => {
+      setMediaViewer({ src, kind, alt, width, height });
+    },
+    [],
+  );
+
+  const handleCloseMediaViewer = useCallback(() => {
+    setMediaViewer(null);
+  }, []);
+
   const focalReply = focalReplyId ? replyMap[focalReplyId] ?? initialData.focalReply : null;
   const activeReplyIds = childrenByParent.focal ?? [];
   const loadingTop = loadingKeys.has("focal");
@@ -713,7 +733,9 @@ export function PostConversation({
     const profileId = isPost ? item.post.author.id : item.reply.author.id;
     const body = isPost ? item.post.body : item.reply.body;
     const createdAt = isPost ? item.post.createdAt : item.reply.createdAt;
-    const media = isPost ? item.post.media : item.reply.media ?? [];
+    const media = isPost
+      ? (item.post.mediaUrls ?? item.post.media ?? [])
+      : item.reply.media ?? [];
     const href = isPost
       ? postPath(postId)
       : `${postPath(postId)}?reply=${item.reply.id}`;
@@ -792,12 +814,15 @@ export function PostConversation({
             {media.length > 0 ? (
               <div className="sp-ancestor-media">
                 {media.slice(0, 2).map((url, mediaIndex) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <OptimizedImage
                     key={`${url}-${mediaIndex}`}
                     src={url}
                     alt={`${name} attachment ${mediaIndex + 1}`}
-                    loading="lazy"
+                    kind="feed"
+                    width={320}
+                    priority={mediaIndex === 0}
+                    placeholder="none"
+                    className="h-32 w-48 object-cover rounded-lg"
                   />
                 ))}
               </div>
@@ -973,6 +998,7 @@ export function PostConversation({
             variant="detail"
             showToast={showToast}
             onReply={() => focusComposer()}
+            onExpandMedia={handleExpandMedia}
           />
         )}
 
@@ -1137,6 +1163,18 @@ export function PostConversation({
           </div>
         )}
       </div>
+
+      {mediaViewer ? (
+        <PostMediaViewer
+          src={mediaViewer.src}
+          kind={mediaViewer.kind}
+          alt={mediaViewer.alt}
+          width={mediaViewer.width}
+          height={mediaViewer.height}
+          onClose={handleCloseMediaViewer}
+          title="Media"
+        />
+      ) : null}
 
       {toast ? (
         <div className="sp-conv-toast" role="status" aria-live="polite">

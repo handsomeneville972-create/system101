@@ -21,6 +21,7 @@ import {
 } from "@/lib/feed-state";
 import { postPath } from "@/lib/urls";
 import { SocialPostCard } from "@/components/social/SocialPostCard";
+import { PostMediaViewer } from "@/components/media/PostMediaViewer";
 
 export type HomeViewer = {
   id: string;
@@ -69,6 +70,13 @@ export function HomePage({
 }: HomePageProps) {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
+  const [mediaViewer, setMediaViewer] = useState<{
+    src: string;
+    kind: "image" | "video";
+    alt: string;
+    width?: number | null;
+    height?: number | null;
+  } | null>(null);
   const [posts, setPosts] = useState<HomePost[]>(() =>
     initialFeed.map(applyPostEngagement),
   );
@@ -273,6 +281,18 @@ export function HomePage({
     [persistFeedState, router],
   );
 
+  const handleExpandMedia = useCallback(
+    (src: string, kind: "image" | "video", alt: string, width?: number | null, height?: number | null) => {
+      persistFeedState();
+      setMediaViewer({ src, kind, alt, width, height });
+    },
+    [persistFeedState],
+  );
+
+  const handleCloseMediaViewer = useCallback(() => {
+    setMediaViewer(null);
+  }, []);
+
   const handleLoadMore = async () => {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
@@ -309,6 +329,7 @@ export function HomePage({
           onDelete={handleDelete}
           onOpen={handleOpenPost}
           onRefresh={refresh}
+          onExpandMedia={handleExpandMedia}
         />
       );
       if (homeAd && index === adIndex) {
@@ -321,7 +342,7 @@ export function HomePage({
       }
       return [card];
     });
-  }, [handleDelete, handleOpenPost, homeAd, posts, refresh, showToast]);
+  }, [handleDelete, handleExpandMedia, handleOpenPost, homeAd, posts, refresh, showToast]);
 
   return (
     <div className="min-h-screen w-full">
@@ -352,6 +373,18 @@ export function HomePage({
           </button>
         ) : null}
       </div>
+
+      {mediaViewer ? (
+        <PostMediaViewer
+          src={mediaViewer.src}
+          kind={mediaViewer.kind}
+          alt={mediaViewer.alt}
+          width={mediaViewer.width}
+          height={mediaViewer.height}
+          onClose={handleCloseMediaViewer}
+          title="Media"
+        />
+      ) : null}
 
       {toast ? (
         <div

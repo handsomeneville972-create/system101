@@ -231,7 +231,7 @@ export function RoomCreateSheet({
   return (
     <div
       role="presentation"
-      className="dsr-fade-in fixed inset-0 z-[110] hidden items-center justify-center bg-black/75 p-5 backdrop-blur-[3px] md:flex"
+      className="dsr-fade-in fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-[3px] sm:p-5"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}

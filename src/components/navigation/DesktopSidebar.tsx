@@ -8,7 +8,6 @@ import {
   Lightbulb,
   Send,
   Settings as GearIcon,
-  Upload,
 } from "lucide-react";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import {
@@ -144,13 +143,30 @@ export function DesktopSidebar({
                 aria-current={active ? "page" : undefined}
                 className={rowClass(active)}
               >
-                <Icon
-                  size={26}
-                  strokeWidth={1.75}
-                  fill={active ? "currentColor" : "none"}
-                  className="shrink-0"
-                  aria-hidden
-                />
+                {item.logo ? (
+                  <span
+                    className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-white p-[2px] ${
+                      active ? "ring-2 ring-white/70" : ""
+                    }`}
+                  >
+                    <Image
+                      src={item.logo}
+                      alt=""
+                      width={26}
+                      height={26}
+                      className="h-full w-full object-contain"
+                      aria-hidden
+                    />
+                  </span>
+                ) : (
+                  <Icon
+                    size={26}
+                    strokeWidth={1.75}
+                    fill={active ? "currentColor" : "none"}
+                    className="shrink-0"
+                    aria-hidden
+                  />
+                )}
                 <span>{item.label}</span>
                 {count > 0 ? (
                   <span
@@ -176,9 +192,8 @@ export function DesktopSidebar({
             aria-expanded={uploadOpen}
             aria-haspopup="menu"
             onClick={() => setUploadOpen((value) => !value)}
-            className="flex h-11 w-full items-center gap-4 whitespace-nowrap rounded-full border border-[#a66a3a]/60 bg-[#5c361f] pl-[9px] pr-2.5 text-left text-[15px] font-semibold tracking-tight text-[#ffead8] transition hover:bg-[#704326]"
+            className="flex h-11 w-full justify-center items-center whitespace-nowrap rounded-full border border-[#a66a3a]/60 bg-[#5c361f] px-3 text-[15px] font-semibold tracking-tight text-[#ffead8] transition hover:bg-[#704326]"
           >
-            <Upload size={26} strokeWidth={1.75} className="shrink-0" aria-hidden />
             <span>Upload</span>
           </button>
           {uploadOpen ? (

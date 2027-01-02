@@ -9,6 +9,7 @@ import { actionRateLimit } from "@/lib/action-limit";
 import { cachedSignedUrls } from "@/lib/media-signing";
 import { validatePostMediaPaths } from "@/lib/post-media";
 import { signedAvatar } from "@/lib/data/profiles";
+import { getMedia, mediaUrl } from "@/lib/media/service";
 import {
   getViewerEntitlements,
   maxPostLength,
@@ -98,6 +99,7 @@ export async function createHomePost(
   body: string,
   mediaPaths: string[] = [],
   videoAssetId?: string | null,
+  mediaIds: string[] = []
 ): Promise<CreateHomePostResult> {
   const user = await getUser();
   if (!user) return { ok: false, error: "Please sign in to post." };
@@ -118,8 +120,32 @@ export async function createHomePost(
   if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
   const video = videoAssetId ? await validateVideoForPlan(user.id, videoAssetId) : null;
   if (video && !video.ok) return { ok: false, error: video.error };
-  if (!text && checkedMedia.paths.length === 0 && !video) {
+  if (!text && checkedMedia.paths.length === 0 && !video && mediaIds.length === 0) {
     return { ok: false, error: "Write a post or add media first." };
+  }
+
+  // media_ids reference the canonical media registry; verify they are UUIDs
+  // owned by the current user.
+  const validMediaIds: string[] = [];
+  if (mediaIds.length > 0) {
+    const uuidRe = /^[0-9a-fA-F-]{36}$/;
+    const owned = mediaIds.filter((id) => uuidRe.test(id));
+    if (owned.length !== mediaIds.length) {
+      return { ok: false, error: "One or more images could not be verified." };
+    }
+    const sb = await supabaseServer();
+    const { data: ownedRows } = await sb
+      .from("media")
+      .select("media_id")
+      .in("media_id", owned)
+      .eq("owner_id", user.id);
+    const ownedSet = new Set((ownedRows ?? []).map((r) => r.media_id));
+    for (const id of owned) {
+      if (ownedSet.has(id)) validMediaIds.push(id);
+    }
+    if (validMediaIds.length !== owned.length) {
+      return { ok: false, error: "One or more images could not be verified." };
+    }
   }
 
   const limited = await actionRateLimit("home.post.create", user.id, {
@@ -136,9 +162,10 @@ export async function createHomePost(
       body: text,
       hashtags: extractHashtags(text),
       media: checkedMedia.paths,
+      media_ids: validMediaIds,
       video_asset_id: video ? video.id : null,
     })
-    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
     .single();
 
   if (error || !data) {
@@ -152,13 +179,26 @@ export async function createHomePost(
     return { ok: false, error: "Could not post that. Try again." };
   }
 
-  const [profile, mediaFormat, videoSigned] = await Promise.all([
+  const [profile, mediaFormat, videoSigned, mediaIdUrls] = await Promise.all([
     getProfile(),
     checkedMedia.paths.length > 0
       ? cachedSignedUrls("post-media", checkedMedia.paths)
       : Promise.resolve({} as Record<string, string>),
     video
       ? cachedSignedUrls("videos", [video.path])
+      : Promise.resolve({} as Record<string, string>),
+    validMediaIds.length > 0
+      ? (async () => {
+          const urls: Record<string, string> = {};
+          for (const id of validMediaIds) {
+            const record = await getMedia(id);
+            if (record && record.processing_status === "ready") {
+              const resolved = await mediaUrl(record);
+              if (resolved) urls[id] = resolved;
+            }
+          }
+          return urls;
+        })()
       : Promise.resolve({} as Record<string, string>),
   ]);
   const avatarUrl = await signedAvatar(profile?.avatar_url ?? null);
@@ -168,6 +208,7 @@ export async function createHomePost(
     body: string;
     hashtags: string[] | null;
     media: string[] | null;
+    media_ids: string[] | null;
     video_asset_id?: string | null;
     created_at: string;
   };
@@ -180,6 +221,10 @@ export async function createHomePost(
       hashtags: row.hashtags ?? [],
       media: (row.media ?? [])
         .map((path) => mediaFormat[path])
+        .filter((url): url is string => !!url),
+      mediaIds: (row.media_ids ?? []).filter((id): id is string => typeof id === "string"),
+      mediaUrls: (row.media_ids ?? [])
+        .map((id) => mediaIdUrls[id] ?? null)
         .filter((url): url is string => !!url),
       video:
         video && videoSigned[video.path]
@@ -538,6 +583,7 @@ export async function scheduleHomePost(
   body: string,
   scheduledForIso: string,
   mediaPaths: string[] = [],
+  mediaIds: string[] = [],
   videoAssetId?: string | null,
 ): Promise<HomeFeedActionResult> {
   const user = await getUser();
@@ -557,9 +603,32 @@ export async function scheduleHomePost(
   }
   const checkedMedia = validatePostMediaPaths(mediaPaths, user.id);
   if (!checkedMedia.ok) return { ok: false, error: checkedMedia.error };
+
+  const validMediaIds: string[] = [];
+  if (mediaIds.length > 0) {
+    const uuidRe = /^[0-9a-fA-F-]{36}$/;
+    const owned = mediaIds.filter((id) => uuidRe.test(id));
+    if (owned.length !== mediaIds.length) {
+      return { ok: false, error: "One or more images could not be verified." };
+    }
+    const sb = await supabaseServer();
+    const { data: ownedRows } = await sb
+      .from("media")
+      .select("media_id")
+      .in("media_id", owned)
+      .eq("owner_id", user.id);
+    const ownedSet = new Set((ownedRows ?? []).map((r) => r.media_id));
+    for (const id of owned) {
+      if (ownedSet.has(id)) validMediaIds.push(id);
+    }
+    if (validMediaIds.length !== owned.length) {
+      return { ok: false, error: "One or more images could not be verified." };
+    }
+  }
+
   const video = videoAssetId ? await validateVideoForPlan(user.id, videoAssetId) : null;
   if (video && !video.ok) return { ok: false, error: video.error };
-  if (!text && checkedMedia.paths.length === 0 && !video) {
+  if (!text && checkedMedia.paths.length === 0 && !video && validMediaIds.length === 0) {
     return { ok: false, error: "Write a post or add media first." };
   }
   const limited = await actionRateLimit("home.post.schedule", user.id, {
@@ -573,6 +642,7 @@ export async function scheduleHomePost(
     body: text,
     hashtags: extractHashtags(text),
     media: checkedMedia.paths,
+    media_ids: validMediaIds,
     video_asset_id: video ? video.id : null,
     scheduled_for: when.toISOString(),
     status: "scheduled",

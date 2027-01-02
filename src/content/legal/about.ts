@@ -245,8 +245,8 @@ export const aboutDocument = {
         ),
         links([
           {
-            label: "Compare plans on the subscription page",
-            href: "/subscription",
+            label: "Compare plans",
+            href: "/plans",
           },
         ]),
       ],

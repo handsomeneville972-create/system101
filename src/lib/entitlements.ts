@@ -351,7 +351,7 @@ export function invalidateEntitlementCache(userId?: string | null) {
     revalidateTag("entitlements", "max");
     revalidateTag("subscriptions", "max");
     if (userId) revalidateTag(`entitlements:${userId}`, "max");
-    revalidatePath("/subscription");
+    revalidatePath("/plans");
     revalidatePath("/settings");
     revalidatePath("/home");
     revalidatePath("/profile");

@@ -43,6 +43,11 @@ import {
 import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
 import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
 import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
+import {
+  MobileRoomsBar,
+  MobileRoomsDrawer,
+  otherRoomsUnread,
+} from "@/components/messages/rooms/MobileRoomsDrawer";
 import { useIsMobile } from "@/components/calls/use-is-mobile";
 import {
   MobileChatEmpty,
@@ -121,6 +126,7 @@ export function ChatPanel({
   activeRoom = null,
   roomsBundle = null,
   onOpenRoom,
+  onRoomsBundleChange,
 }: {
   view: ConversationView;
   mobileActive: boolean;
@@ -143,12 +149,17 @@ export function ChatPanel({
   activeRoom?: ChatRoom | null;
   roomsBundle?: RoomsBundle | null;
   onOpenRoom?: (roomId: string) => void;
+  onRoomsBundleChange?: (
+    next: RoomsBundle,
+    opts?: { openRoomId?: string },
+  ) => void;
 }) {
   const now = useClock();
   const isMobile = useIsMobile();
   useMobileConversationSignal(Boolean(isMobile && mobileActive));
-  const roomUi = isMobile ? null : activeRoom;
-  const bundleUi = isMobile ? null : roomsBundle;
+  const roomUi = activeRoom;
+  const bundleUi = roomsBundle;
+  const [mobileRoomsOpen, setMobileRoomsOpen] = useState(false);
   const [draftInsert, setDraftInsert] = useState<{ text: string; nonce: number } | null>(null);
   const [typingUsers, setTypingUsers] = useState<Map<string, { name: string; at: number }>>(() => new Map());
   const typingChannelRef = useRef<ReturnType<ReturnType<typeof supabaseBrowser>["channel"]> | null>(null);
@@ -437,6 +448,14 @@ export function ChatPanel({
           }
         />
 
+        {roomsBundle ? (
+          <MobileRoomsBar
+            room={roomUi}
+            unread={otherRoomsUnread(roomsBundle, roomUi?.id ?? null)}
+            onOpen={() => setMobileRoomsOpen(true)}
+          />
+        ) : null}
+
         {showOngoingCall ? (
           <div className="mchat-call-banner-wrap">
             <div className="mchat-call-banner">
@@ -509,13 +528,19 @@ export function ChatPanel({
 
         <MessageComposer
           key={`${view.key}:${roomUi?.id ?? "main"}`}
-          placeholder={`Message ${view.name}`}
+          placeholder={
+            roomUi ? roomComposerPlaceholder(roomUi) : `Message ${view.name}`
+          }
           onSend={sendWithReply}
           onCreateSuggy={onCreateSuggy}
           onOpenGif={onOpenGif}
           onToast={onToast}
           blockedName={!roomPaused && view.blocked ? view.name : null}
-          readOnlyNote={null}
+          readOnlyNote={
+            roomPaused && roomUi
+              ? `${roomLabel(roomUi)} is paused. The composer is disabled until an admin resumes it.`
+              : null
+          }
           autoFocus={false}
           draftInsert={draftInsert}
           replyingTo={
@@ -530,6 +555,21 @@ export function ChatPanel({
           draftKey={`${viewerId}:${view.key}:${roomUi?.id ?? "main"}`}
           onDraftChange={handleDraftChange}
         />
+
+        {mobileRoomsOpen && roomsBundle ? (
+          <MobileRoomsDrawer
+            bundle={roomsBundle}
+            activeRoomId={roomUi?.id ?? roomsBundle.activeRoomId}
+            onSelectRoom={(roomId) => {
+              onOpenRoom?.(roomId);
+            }}
+            onBundleChange={(next, opts) => {
+              onRoomsBundleChange?.(next, opts);
+            }}
+            onToast={onToast}
+            onClose={() => setMobileRoomsOpen(false)}
+          />
+        ) : null}
       </MobileChatScreen>
     );
   }

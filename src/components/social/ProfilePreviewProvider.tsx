@@ -14,13 +14,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
-  Check,
   Loader2,
   MessageCircle,
   RotateCw,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { GenderIcon } from "@/components/profile/GenderIcon";
 import { ProfileRichText } from "@/components/social/ProfileRichText";
 import { PremiumBadge } from "@/components/social/UserBadges";
 import {
@@ -30,7 +30,7 @@ import {
 } from "@/components/social/ProfilePreviewContext";
 import {
   getProfilePreviewAction,
-  toggleFollowAction,
+  toggleNetworkAction,
 } from "@/lib/actions/social";
 import { startDirectConversation } from "@/lib/actions/direct-messages";
 import {
@@ -115,7 +115,7 @@ function computePlacement(
 function PreviewContent({
   state,
   data,
-  followBusy,
+  networkBusy,
   messageBusy,
   actionError,
   onRetry,
@@ -125,7 +125,7 @@ function PreviewContent({
 }: {
   state: PreviewState;
   data: ProfilePreviewData | null;
-  followBusy: boolean;
+  networkBusy: boolean;
   messageBusy: boolean;
   actionError: string | null;
   onRetry: () => void;
@@ -172,16 +172,16 @@ function PreviewContent({
   const mutualText =
     data.mutualCount > 0
       ? data.mutualNames.length > 0
-        ? `Followed by ${data.mutualNames.join(", ")}${
+        ? `Networked by ${data.mutualNames.join(", ")}${
             data.mutualCount > data.mutualNames.length
               ? ` and ${data.mutualCount - data.mutualNames.length} other${
                   data.mutualCount - data.mutualNames.length === 1 ? "" : "s"
                 }`
               : ""
-          } you follow`
-        : `Followed by ${data.mutualCount} ${
+          }`
+        : `Networked by ${data.mutualCount} ${
             data.mutualCount === 1 ? "person" : "people"
-          } you follow`
+          }`
       : null;
 
   return (
@@ -238,36 +238,49 @@ function PreviewContent({
 
       <div className="sp-preview-stats">
         <span>
-          <strong>{data.followers.toLocaleString()}</strong>{" "}
-          {data.followers === 1 ? "Follower" : "Followers"}
+          <strong>{data.networkCount.toLocaleString()}</strong>{" "}
+          {data.networkCount === 1 ? "network" : "Network"}
         </span>
         <span>
-          <strong>{data.following.toLocaleString()}</strong> Following
+          <strong>{data.networkingCount.toLocaleString()}</strong>{" "}
+          {data.networkingCount === 1 ? "person" : "people"}
+          Networking
         </span>
       </div>
+
+      {data.isNetworked && !data.isSelf ? (
+        <p className="sp-preview-network-indicator" aria-hidden="true">
+          <GenderIcon
+            value={data.genderDisplay}
+            size={14}
+            className="sp-network-gender-icon"
+          />
+          <span className="sp-network-label">Network</span>
+        </p>
+      ) : null}
 
       <div className="sp-preview-actions">
         {!data.isSelf ? (
           <button
             type="button"
             className={`sp-btn ${
-              data.isFollowing ? "sp-btn--secondary" : "sp-btn--primary"
+              data.isNetworked ? "sp-btn--secondary" : "sp-btn--primary"
             }`}
-            aria-pressed={data.isFollowing}
+            aria-pressed={data.isNetworked}
             aria-label={
-              data.isFollowing
-                ? `Unfollow ${data.name}`
-                : `Follow ${data.name}`
+              data.isNetworked
+                ? `Remove network with ${data.name}`
+                : `Network with ${data.name}`
             }
-            disabled={followBusy}
+            disabled={networkBusy}
             onClick={onFollow}
           >
-            {followBusy ? (
+            {networkBusy ? (
               <Loader2 size={15} className="animate-spin" aria-hidden="true" />
-            ) : data.isFollowing ? (
-              <Check size={15} aria-hidden="true" />
+            ) : data.isNetworked ? (
+              <span className="sp-network-remove-icon">—</span>
             ) : null}
-            {data.isFollowing ? "Following" : "Follow"}
+            {data.isNetworked ? "Remove network" : "Network"}
           </button>
         ) : null}
 
@@ -313,7 +326,7 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [active, setActive] = useState<ActivePreview | null>(null);
   const [state, setState] = useState<PreviewState | null>(null);
-  const [followBusy, setFollowBusy] = useState(false);
+  const [networkBusy, setNetworkBusy] = useState(false);
   const [messageBusy, setMessageBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -324,7 +337,7 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
     Map<string, { data: ProfilePreviewData; expiresAt: number }>
   >(new Map());
   const pendingRef = useRef<Map<string, Promise<PreviewState>>>(new Map());
-  const followBusyRef = useRef(false);
+  const networkBusyRef = useRef(false);
   const messageBusyRef = useRef(false);
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -404,9 +417,9 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
       clearRemoveTimer();
       const rect = readRect(trigger);
       setActionError(null);
-      setFollowBusy(false);
+      setNetworkBusy(false);
       setMessageBusy(false);
-      followBusyRef.current = false;
+      networkBusyRef.current = false;
       messageBusyRef.current = false;
       setActive({
         profileId,
@@ -572,32 +585,32 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
   const handleFollow = useCallback(() => {
     const current = activeRef.current;
     const currentState = stateRef.current;
-    if (!current || followBusyRef.current) return;
+    if (!current || networkBusyRef.current) return;
     const preview =
       currentState?.status === "ready" && activeRef.current?.profileId === current.profileId
         ? currentState.data
         : cacheRef.current.get(current.profileId)?.data;
     if (!preview || preview.isSelf) return;
-    followBusyRef.current = true;
-    setFollowBusy(true);
+    networkBusyRef.current = true;
+    setNetworkBusy(true);
     setActionError(null);
-    const next = !preview.isFollowing;
+    const next = !preview.isNetworked;
     const previous = {
-      isFollowing: preview.isFollowing,
-      followers: preview.followers,
+      isNetworked: preview.isNetworked,
+      networkCount: preview.networkCount,
     };
     mutatePreview(current.profileId, (data) => ({
       ...data,
-      isFollowing: next,
-      followers: Math.max(0, data.followers + (next ? 1 : -1)),
+      isNetworked: next,
+      networkCount: Math.max(0, data.networkCount + (next ? 1 : -1)),
     }));
-    void toggleFollowAction(current.profileId, next)
+    void toggleNetworkAction(current.profileId, next)
       .then((result) => {
         if (!result.ok) {
           mutatePreview(current.profileId, (data) => ({
             ...data,
-            isFollowing: previous.isFollowing,
-            followers: previous.followers,
+            isNetworked: previous.isNetworked,
+            networkCount: previous.networkCount,
           }));
           if (activeRef.current?.profileId === current.profileId) {
             setActionError(result.error);
@@ -606,23 +619,23 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
         }
         mutatePreview(current.profileId, (data) => ({
           ...data,
-          isFollowing: result.following,
-          followers: result.followers,
+          isNetworked: result.networked,
+          networkCount: result.networkCount,
         }));
       })
       .catch(() => {
         mutatePreview(current.profileId, (data) => ({
           ...data,
-          isFollowing: previous.isFollowing,
-          followers: previous.followers,
+          isNetworked: previous.isNetworked,
+          networkCount: previous.networkCount,
         }));
         if (activeRef.current?.profileId === current.profileId) {
-          setActionError("Could not update follow status.");
+          setActionError("Could not update network.");
         }
       })
       .finally(() => {
-        followBusyRef.current = false;
-        setFollowBusy(false);
+        networkBusyRef.current = false;
+        setNetworkBusy(false);
       });
   }, [mutatePreview]);
 
@@ -784,7 +797,7 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
     card.style.top = `${placed.top}px`;
     card.style.visibility = "visible";
     card.dataset.placement = placed.placement;
-  }, [active, state, followBusy, messageBusy, actionError]);
+  }, [active, state, networkBusy, messageBusy, actionError]);
 
   useEffect(() => {
     if (!active || active.mode !== "hover" || !active.focusOnReady) return;
@@ -838,7 +851,7 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
               <PreviewContent
                 state={state}
                 data={data}
-                followBusy={followBusy}
+                networkBusy={networkBusy}
                 messageBusy={messageBusy}
                 actionError={actionError}
                 onRetry={retry}
@@ -887,7 +900,7 @@ export function ProfilePreviewProvider({ children }: { children: ReactNode }) {
             <PreviewContent
               state={state}
               data={data}
-              followBusy={followBusy}
+              networkBusy={networkBusy}
               messageBusy={messageBusy}
               actionError={actionError}
               onRetry={retry}

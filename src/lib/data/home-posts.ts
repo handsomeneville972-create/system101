@@ -51,6 +51,7 @@ type PostRow = {
   body: string;
   hashtags: string[] | null;
   media?: string[] | null;
+  media_ids?: string[] | null;
   video_asset_id?: string | null;
   created_at: string;
 };
@@ -186,6 +187,14 @@ async function hydratePosts(
       : [],
   );
 
+  const mediaIdRows = rows.flatMap((row) =>
+    Array.isArray(row.media_ids)
+      ? row.media_ids.filter(
+          (value): value is string => typeof value === "string" && value.length > 0
+        )
+      : []
+  );
+
   const profileResult =
     profileIds.size > 0
       ? await sb
@@ -240,6 +249,24 @@ async function hydratePosts(
       ]),
   );
 
+  // Resolve media_ids (new pipeline uploads) to delivery URLs.
+  const mediaIdUrlMap = new Map<string, string>();
+  if (mediaIdRows.length > 0) {
+    const { data: mediaRows } = await sb
+      .from("media")
+      .select("media_id, optimized_paths, original_path, processing_status, owner_id")
+      .in("media_id", mediaIdRows)
+      .eq("processing_status", "ready");
+    for (const row of mediaRows ?? []) {
+      const url =
+        row.optimized_paths && typeof row.optimized_paths === "object"
+          ? (row.optimized_paths as Record<string, string>).original ??
+            row.original_path
+          : row.original_path;
+      if (url) mediaIdUrlMap.set(row.media_id, url);
+    }
+  }
+
   const likeCounts = new Map<string, number>();
   const likedByMe = new Set<string>();
   for (const like of likes) {
@@ -282,6 +309,11 @@ async function hydratePosts(
         .map((path) => mediaFormat[path])
         .filter((url): url is string => !!url)
         .slice(0, 4),
+      mediaUrls: (Array.isArray(row.media_ids) ? row.media_ids : [])
+        .map((id) => mediaIdUrlMap.get(id))
+        .filter((url): url is string => !!url)
+        .slice(0, 4),
+      mediaIds: Array.isArray(row.media_ids) ? row.media_ids : [],
       video: row.video_asset_id ? videoById.get(row.video_asset_id) ?? null : null,
       createdAt: row.created_at,
       author: directory.get(row.author_id) ?? fallbackPerson(row.author_id),
@@ -400,7 +432,7 @@ export async function listHomePosts(
 
   let query = sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
     .order("created_at", { ascending: false })
     .limit(limit + 1);
 
@@ -435,7 +467,7 @@ export async function homePostsByAuthor(
 
   const { data, error } = await sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
     .eq("author_id", authorId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -471,7 +503,7 @@ export async function getPostConversation(
 
   const { data: rootData, error: rootError } = await sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
     .eq("id", postId)
     .maybeSingle();
   if (rootError || !rootData) return null;
@@ -614,14 +646,14 @@ export async function searchHomePosts(
   const results = await Promise.all([
     sb
       .from("home_posts")
-      .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+      .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
       .ilike("body", pattern)
       .order("created_at", { ascending: false })
       .limit(limit),
     authorIds.length > 0
       ? sb
           .from("home_posts")
-          .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+          .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
           .in("author_id", authorIds)
           .order("created_at", { ascending: false })
           .limit(limit)
@@ -629,7 +661,7 @@ export async function searchHomePosts(
     tag
       ? sb
           .from("home_posts")
-          .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+          .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
           .contains("hashtags", [tag])
           .order("created_at", { ascending: false })
           .limit(limit)
@@ -666,7 +698,7 @@ export async function homeRepostsByUser(
   const ids = rows.map((row) => row.post_id);
   const { data: postData } = await sb
     .from("home_posts")
-    .select("id,author_id,body,hashtags,media,video_asset_id,created_at")
+    .select("id,author_id,body,hashtags,media,media_ids,video_asset_id,created_at")
     .in("id", ids);
   if (!postData || postData.length === 0) return [];
   const hydrated = await hydratePosts(sb, postData as unknown as PostRow[], viewer.id, {

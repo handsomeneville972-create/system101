@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -30,7 +31,7 @@ const LINKS = [
   { href: "/profile", label: "Profile", icon: User },
   { href: "/findem", label: "Guilds", icon: Compass },
   { href: "/suggy", label: "Signals", icon: Lightbulb },
-  { href: "/keenlea", label: "Keenlea", icon: Sparkles },
+  { href: "/keenlea", label: "Keenlea", icon: Sparkles, logo: "/keenlea/keenlea-mark.png" },
   { href: "/groups", label: "Group Chat", icon: UsersRound },
   { href: "/messages", label: "Messages", icon: MessageCircle },
   { href: "/notifications", label: "Inbox", icon: Bell },
@@ -156,13 +157,30 @@ export function MobileGlobalDrawer({
                     : "font-normal text-zinc-200 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                <Icon
-                  size={26}
-                  strokeWidth={1.75}
-                  fill={active ? "currentColor" : "none"}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
+                {"logo" in item && item.logo ? (
+                  <span
+                    className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-white p-[2px] ${
+                      active ? "ring-2 ring-white/70" : ""
+                    }`}
+                  >
+                    <Image
+                      src={item.logo}
+                      alt=""
+                      width={26}
+                      height={26}
+                      className="h-full w-full object-contain"
+                      aria-hidden="true"
+                    />
+                  </span>
+                ) : (
+                  <Icon
+                    size={26}
+                    strokeWidth={1.75}
+                    fill={active ? "currentColor" : "none"}
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
                 {item.label}
               </Link>
             );

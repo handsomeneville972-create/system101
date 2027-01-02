@@ -139,7 +139,7 @@ export function SettingsPaymentsSection({
   return (
     <div className="flex flex-col gap-4">
       <Link
-        href="/subscription"
+        href="/plans"
         className="flex items-center justify-between gap-3 rounded-[20px] border border-white/10 bg-[#0a0a0a] p-5 transition hover:border-white/20 hover:bg-[#0e0e10]"
       >
         <span className="flex items-start gap-3">
@@ -147,13 +147,13 @@ export function SettingsPaymentsSection({
             <Crown size={17} aria-hidden />
           </span>
           <span>
-            <span className="block text-[16px] font-bold tracking-tight text-white">Subscription</span>
+            <span className="block text-[16px] font-bold tracking-tight text-white">Plans</span>
             <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
               Change plan, view renewals and download receipts.
             </span>
           </span>
         </span>
-        <span className="text-[12.5px] font-bold text-white">Manage</span>
+        <span className="text-[12.5px] font-bold text-white">Manage plans</span>
       </Link>
       <section className="rounded-[20px] border border-[var(--line)] bg-[#0a0a0a] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

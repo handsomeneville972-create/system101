@@ -64,6 +64,7 @@ export function MobileVideoPlayer({
   const [scrubbing, setScrubbing] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoAspect, setVideoAspect] = useState<string | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
 
   const isActive = shared.surface === surface;
@@ -281,9 +282,14 @@ export function MobileVideoPlayer({
         togglePlay();
       }}
       onPointerMove={showControls}
-      className={`relative isolate overflow-hidden bg-black ${
+      className={`relative isolate overflow-hidden bg-black flex items-center justify-center ${
         variant === "viewer" ? "" : "rounded-2xl border border-[#2f3336]"
       } ${className}`}
+      style={{
+        aspectRatio: videoAspect ?? "16/9",
+        maxHeight: variant === "viewer" ? undefined : "min(78svh, 680px)",
+        maxWidth: "100%",
+      }}
     >
       <video
         ref={videoRef}
@@ -294,11 +300,16 @@ export function MobileVideoPlayer({
         muted={muted}
         loop
         preload="metadata"
+        className="absolute inset-0 h-full w-full object-contain"
+        style={{ maxHeight: variant === "viewer" ? undefined : "min(78svh, 680px)" }}
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
           const total = Number.isFinite(video.duration) ? video.duration : 0;
           setDuration(total);
           sharedRef.current.durationRef.current = total;
+          if (video.videoWidth && video.videoHeight) {
+            setVideoAspect(`${video.videoWidth}/${video.videoHeight}`);
+          }
           video.muted = sharedRef.current.muted;
           video.playbackRate = sharedRef.current.rate;
           if (isActive) {
@@ -331,7 +342,6 @@ export function MobileVideoPlayer({
           sharedRef.current.timeRef.current = next;
           setTime(next);
         }}
-        className="absolute inset-0 h-full w-full object-cover"
       />
 
       {videoError ? (

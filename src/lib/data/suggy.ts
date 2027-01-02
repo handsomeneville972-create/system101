@@ -45,7 +45,7 @@ type RawFeed = {
   hashtags: string[] | null;
   created_at: string;
   groups: { name: string; slug: string } | { name: string; slug: string }[] | null;
-  suggy_global_votes: { up: boolean; voter_id: string }[] | null;
+  suggy_votes: { up: boolean; voter_id: string }[] | null;
 };
 
 function pickGroup(g: RawFeed["groups"]) {
@@ -62,7 +62,7 @@ async function publishedFeedRows(limit: number): Promise<RawFeed[]> {
   const { data } = await sb
     .from("suggies")
     .select(
-      "id, title, description, hashtags, created_at, groups(name, slug), suggy_global_votes(up, voter_id)"
+      "id, title, description, hashtags, created_at, groups(name, slug), suggy_votes(up, voter_id)"
     )
     .eq("status", "published")
     .order("created_at", { ascending: false })
@@ -75,7 +75,7 @@ export async function publishedFeed(limit = 30): Promise<FeedSignal[]> {
   const [rows, user] = await Promise.all([publishedFeedRows(limit), getUser()]);
 
   return rows.map((s) => {
-    const votes = s.suggy_global_votes ?? [];
+    const votes = s.suggy_votes ?? [];
     const group = pickGroup(s.groups);
     return {
       id: s.id,
@@ -110,14 +110,14 @@ export async function trendingSignals(limit = 5): Promise<TrendingSignal[]> {
   const sb = supabasePublic();
   const { data } = await sb
     .from("suggies")
-    .select("id, title, created_at, groups(name, slug), suggy_global_votes(up)")
+    .select("id, title, created_at, groups(name, slug), suggy_votes(up)")
     .eq("status", "published")
     .order("created_at", { ascending: false })
     .limit(50);
 
   return ((data ?? []) as RawFeed[])
     .map((s) => {
-      const votes = s.suggy_global_votes ?? [];
+      const votes = s.suggy_votes ?? [];
       const up = votes.filter((v) => v.up).length;
       const down = votes.filter((v) => !v.up).length;
       const group = pickGroup(s.groups);

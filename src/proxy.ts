@@ -13,7 +13,7 @@ const PROTECTED = [
   "/groups/new",
   "/onboarding",
   "/settings",
-  "/subscription",
+  "/plans",
   "/search",
   "/admin",
   "/ebooku",
@@ -277,6 +277,14 @@ export async function proxy(request: NextRequest) {
 
   const profile = await profileRedirect(request);
   if (profile) return profile;
+
+  // Keep existing /subscription links working after the route rename.
+  if (path === "/subscription") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/plans";
+    url.searchParams.set("redirected", "1");
+    return NextResponse.redirect(url, 308);
+  }
 
   const protectedRoute = path === "/groups" || isProtected(path);
 

@@ -17,7 +17,7 @@ function newUploadId(): string {
       return crypto.randomUUID();
     }
   } catch {
-    // Fall through to the timestamp-based id on older/restricted WebViews.
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   }
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
@@ -44,26 +44,32 @@ type UploadItem = {
   name: string;
   previewUrl: string;
   path: string | null;
+  mediaId: string | null;
   uploading: boolean;
+  status: "pending" | "uploading" | "processing" | "ready" | "failed";
 };
 
-/**
- * Client uploader for Home post and Suggy images. Files upload straight to
- * the private `post-media` bucket (own folder policy) and the parent receives
- * the stored object paths via `onChange`.
- */
 export type MediaUploaderHandle = { openPicker: () => void };
+
+export type MediaUploaderMode = "paths" | "mediaIds";
 
 export const MediaUploader = forwardRef<
   MediaUploaderHandle,
   {
     userId: string;
-    onChange: (paths: string[]) => void;
+    onChange: (refs: string[]) => void;
     variant?: "strip" | "slots";
     max?: number;
     disabled?: boolean;
     label?: string;
     onBusyChange?: (busy: boolean) => void;
+    /**
+     * "mediaIds" routes uploads through the centralized media optimization
+     * pipeline and emits media_id references. "paths" keeps the legacy direct
+     * upload to the `post-media` bucket and emits storage paths.
+     */
+    mode?: MediaUploaderMode;
+    onMediaStatusChange?: (mediaId: string, status: string) => void;
   }
 >(function MediaUploader(
   {
@@ -74,6 +80,8 @@ export const MediaUploader = forwardRef<
     disabled = false,
     label = "Add image",
     onBusyChange,
+    mode = "mediaIds",
+    onMediaStatusChange,
   },
   ref
 ) {
@@ -91,18 +99,20 @@ export const MediaUploader = forwardRef<
     (next: UploadItem[]) => {
       itemsRef.current = next;
       setItems(next);
-      const paths = next.flatMap((item) => (item.path ? [item.path] : []));
-      const serialized = JSON.stringify(paths);
+      const refs = next.map((item) =>
+        mode === "mediaIds" ? (item.mediaId ?? item.path ?? "") : (item.path ?? "")
+      );
+      const serialized = JSON.stringify(refs);
       if (serialized !== lastEmitted.current) {
         lastEmitted.current = serialized;
-        onChange(paths);
+        onChange(refs.filter(Boolean));
       }
     },
-    [onChange]
+    [onChange, mode]
   );
 
   useEffect(() => {
-    onBusyChange?.(items.some((item) => item.uploading));
+    onBusyChange?.(items.some((item) => item.uploading || item.status === "processing"));
   }, [items, onBusyChange]);
 
   useEffect(() => {
@@ -127,6 +137,18 @@ export const MediaUploader = forwardRef<
       }
     },
     [commit]
+  );
+
+  const setItemStatus = useCallback(
+    (id: string, status: UploadItem["status"]) => {
+      commit(
+        itemsRef.current.map((item) =>
+          item.id === id ? { ...item, status } : item
+        )
+      );
+      onMediaStatusChange?.(id, status);
+    },
+    [commit, onMediaStatusChange]
   );
 
   const addFiles = useCallback(
@@ -165,7 +187,9 @@ export const MediaUploader = forwardRef<
         name: entry.file.name,
         previewUrl: entry.previewUrl,
         path: null,
+        mediaId: null,
         uploading: true,
+        status: "pending",
       }));
       commit([...itemsRef.current, ...uploadItems]);
 
@@ -173,28 +197,79 @@ export const MediaUploader = forwardRef<
       for (const entry of valid) {
         void (async () => {
           try {
+            setItemStatus(entry.id, "uploading");
             const prepared = await preparePostMediaUpload(entry.file);
-            const path = `${userId}/${newUploadId()}.${prepared.ext}`;
-            const { error: uploadError } = await sb.storage
-              .from(POST_MEDIA_BUCKET)
-              .upload(path, prepared.blob, {
-                contentType: prepared.mime,
-                cacheControl: "3600",
-                upsert: false,
+
+            if (mode === "mediaIds") {
+              // Centralized pipeline: reserve a media row + job, get a signed
+              // staging upload URL, PUT the bytes, then mark complete so the
+              // background worker can optimize it.
+              const res = await fetch("/api/media/prepare", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  kind: "feed",
+                  mime: prepared.mime,
+                  size: prepared.blob.size,
+                  fileName: entry.file.name,
+                  mediaType: "image",
+                }),
               });
-            if (uploadError) {
-              setError(friendlyUploadError(uploadError.message));
-              URL.revokeObjectURL(entry.previewUrl);
-              commit(itemsRef.current.filter((item) => item.id !== entry.id));
-              return;
+              if (!res.ok) throw new Error("Could not prepare the upload.");
+              const preparedUpload = await res.json();
+
+              const { error: uploadError } = await sb.storage
+                .from("media-originals")
+                .upload(preparedUpload.upload_path, prepared.blob, {
+                  contentType: prepared.mime,
+                  cacheControl: "3600",
+                  upsert: false,
+                });
+              if (uploadError) throw new Error(uploadError.message);
+
+              setItemStatus(entry.id, "processing");
+
+              const { error: completeError } = await fetch("/api/media/complete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mediaId: preparedUpload.media_id }),
+              }).then(async (r) => {
+                if (!r.ok) throw new Error("Could not confirm the upload.");
+                return await r.json();
+              });
+              if (completeError) throw new Error(completeError);
+
+              commit(
+                itemsRef.current.map((item) =>
+                  item.id === entry.id
+                    ? { ...item, mediaId: preparedUpload.media_id, uploading: false, status: "processing" }
+                    : item
+                )
+              );
+            } else {
+              // Legacy direct upload to the post-media bucket.
+              const path = `${userId}/${newUploadId()}.${prepared.ext}`;
+              const { error: uploadError } = await sb.storage
+                .from(POST_MEDIA_BUCKET)
+                .upload(path, prepared.blob, {
+                  contentType: prepared.mime,
+                  cacheControl: "3600",
+                  upsert: false,
+                });
+              if (uploadError) {
+                setError(friendlyUploadError(uploadError.message));
+                URL.revokeObjectURL(entry.previewUrl);
+                commit(itemsRef.current.filter((item) => item.id !== entry.id));
+                return;
+              }
+              commit(
+                itemsRef.current.map((item) =>
+                  item.id === entry.id
+                    ? { ...item, path, uploading: false, status: "ready" }
+                    : item
+                )
+              );
             }
-            commit(
-              itemsRef.current.map((item) =>
-                item.id === entry.id
-                  ? { ...item, path, uploading: false }
-                  : item
-              )
-            );
           } catch (cause) {
             setError(
               cause instanceof Error && cause.message
@@ -207,11 +282,11 @@ export const MediaUploader = forwardRef<
         })();
       }
     },
-    [commit, disabled, max, userId]
+    [commit, disabled, max, userId, mode, setItemStatus]
   );
 
   const canAdd = items.length < max && !disabled;
-  const busy = items.some((item) => item.uploading);
+  const busy = items.some((item) => item.uploading || item.status === "processing");
 
   return (
     <div
@@ -243,11 +318,11 @@ export const MediaUploader = forwardRef<
         <div className="ds-media-slots">
           {items.map((item) => (
             <div key={item.id} className="ds-media-slot is-filled">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.previewUrl} alt={item.name} />
-              {item.uploading ? (
+              {item.uploading || item.status === "processing" ? (
                 <span className="ds-media-slot-status">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  {item.status === "processing" && <span className="ds-status-text">Processing…</span>}
                 </span>
               ) : null}
               <button
@@ -291,11 +366,11 @@ export const MediaUploader = forwardRef<
         <div className="ds-uploader-strip">
           {items.map((item) => (
             <div key={item.id} className="ds-uploader-thumb">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.previewUrl} alt={item.name} />
-              {item.uploading ? (
+              {item.uploading || item.status === "processing" ? (
                 <span className="ds-media-slot-status">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  {item.status === "processing" && <span className="ds-status-text">Processing…</span>}
                 </span>
               ) : null}
               <button
@@ -325,9 +400,7 @@ export const MediaUploader = forwardRef<
       )}
 
       {error ? (
-        <p className="ds-uploader-error" role="alert">
-          {error}
-        </p>
+        <p className="ds-uploader-error" role="alert">{error}</p>
       ) : variant === "strip" && items.length > 0 ? (
         <p className="ds-uploader-hint">
           {busy ? "Uploading…" : `${items.length}/${max} images ready`}

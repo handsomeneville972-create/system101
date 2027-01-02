@@ -6,11 +6,18 @@ export type ProfilePreviewData = {
   bannerUrl: string | null;
   bio: string | null;
   interestLabel: string | null;
-  followers: number;
-  following: number;
+  /** Users this profile has networked with (outgoing network count). */
+  networkCount: number;
+  /** Users who have networked with this profile (incoming networking count). */
+  networkingCount: number;
+  /** Number of members who networked with both this profile and the viewer. */
   mutualCount: number;
+  /** Names of up to 2 members who networked with this profile and are also networked with the viewer. */
   mutualNames: string[];
-  isFollowing: boolean;
+  /** True when the signed-in member is networked with this profile. */
+  isNetworked: boolean;
+  /** Profile owner's gender display value, for the gender icon indicator. */
+  genderDisplay: "male" | "female" | "prefer_not_to_say";
   isSelf: boolean;
   canMessage: boolean;
   messageBlocked: boolean;

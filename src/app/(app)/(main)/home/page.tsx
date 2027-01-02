@@ -12,7 +12,14 @@ import { unreadMessageCount } from "@/lib/data/messages";
 import { networkPeople } from "@/lib/data/network";
 import { unreadCount } from "@/lib/data/notifications";
 import { publishedFeed } from "@/lib/data/suggy";
+import { findemGraph } from "@/lib/data/findem";
+import { listEbooks } from "@/lib/data/ebooks";
+import { listApps } from "@/lib/data/apps";
 import { listAccountMenuOptions } from "@/lib/account-switcher";
+import { interestLabel } from "@/lib/domain";
+import { isPassedSignal, passRatePct } from "@/lib/suggy";
+import { formatBookPrice } from "@/lib/ebooku";
+import { appPricingLabel, categoryLabel } from "@/lib/app-fields";
 
 const HomeRoute = dynamic(
   () => import("@/sections/home/HomeRoute").then((mod) => mod.HomeRoute),
@@ -42,6 +49,9 @@ export default async function HomeRoutePage() {
     notifications,
     entitlements,
     homeVideoCampaigns,
+    graph,
+    books,
+    apps,
   ] = await Promise.all([
       listHomePosts(null, 12),
       networkPeople(),
@@ -52,6 +62,9 @@ export default async function HomeRoutePage() {
       unreadCount(),
       getViewerEntitlements(user.id),
       activeHomeVideoAd(),
+      findemGraph(),
+      listEbooks("all", 24),
+      listApps(24),
     ]);
   const homeAd = entitlements.values.ad_free ? null : homeVideoCampaigns;
 
@@ -60,6 +73,19 @@ export default async function HomeRoutePage() {
       ? [{ id: entry.group.id, name: entry.group.name, slug: entry.group.slug }]
       : [],
   );
+
+  const guilds = Object.entries(graph)
+    .flatMap(([slug, summary]) =>
+      summary.groups.map((group) => ({
+        id: group.id,
+        slug: group.slug,
+        name: group.name,
+        interest: interestLabel(slug) ?? slug,
+        memberCount: group.memberCount,
+        active: group.active,
+      })),
+    )
+    .sort((a, b) => Number(b.active) - Number(a.active));
 
   return (
     <HomeRoute
@@ -96,10 +122,32 @@ export default async function HomeRoutePage() {
           avatarUrl: person.avatarUrl,
         })),
         groups,
-        signals: feedSignals.map((signal) => ({
-          id: signal.id,
-          title: signal.title,
-          group: signal.group_name ?? "",
+        guilds,
+        signals: feedSignals
+          .filter((signal) => isPassedSignal(signal.ups, signal.downs))
+          .map((signal) => ({
+            id: signal.id,
+            title: signal.title,
+            group: signal.group_name ?? "",
+            groupSlug: signal.group_slug,
+            passRate: passRatePct(signal.ups, signal.downs),
+          })),
+        books: books.map((book) => ({
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          priceLabel: formatBookPrice(book.price_cents),
+          coverUrl: book.cover_url,
+          format: book.format,
+        })),
+        apps: apps.map((app) => ({
+          id: app.id,
+          slug: app.slug,
+          title: app.title,
+          tagline: app.tagline,
+          category: categoryLabel(app.category),
+          pricing: appPricingLabel(app.pricing, app.pricing_text),
+          iconUrl: app.icon_url,
         })),
         unreadMessages: messages,
         unreadNotifications: notifications,

@@ -32,6 +32,11 @@ import {
   type RoomsBundle,
 } from "@/lib/chat-rooms";
 import { RoomsPanel } from "@/components/messages/rooms/RoomsPanel";
+import {
+  MobileRoomsBar,
+  MobileRoomsDrawer,
+  otherRoomsUnread,
+} from "@/components/messages/rooms/MobileRoomsDrawer";
 import { RoomEmptyHero } from "@/components/messages/rooms/RoomEmptyHero";
 import { RoomVoiceStage } from "@/components/messages/rooms/RoomVoiceStage";
 import { RoomSystemLine } from "@/components/messages/rooms/RoomSystemLine";
@@ -181,12 +186,13 @@ export function DirectChat({
   const [activeActionsId, setActiveActionsId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileRoomsOpen, setMobileRoomsOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileQuery, setMobileQuery] = useState("");
 
   const activeRoom =
     rooms?.rooms.find((room) => room.id === activeRoomId) ?? rooms?.rooms[0] ?? null;
-  const roomUi = isMobile ? null : activeRoom;
+  const roomUi = activeRoom;
   const roomPaused = roomUi?.status === "paused";
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1943,6 +1949,14 @@ export function DirectChat({
           }
         />
 
+        {rooms ? (
+          <MobileRoomsBar
+            room={activeRoom}
+            unread={otherRoomsUnread(rooms, activeRoomId || activeRoom?.id || null)}
+            onOpen={() => setMobileRoomsOpen(true)}
+          />
+        ) : null}
+
         {showOngoingCall ? (
           <div className="mchat-call-banner-wrap">
             <div className="mchat-call-banner">
@@ -2085,7 +2099,13 @@ export function DirectChat({
             onTextChange={handleTextChange}
             onTextBlur={stopTyping}
             textareaRef={textareaRef}
-            placeholder={editing ? "Edit message" : `Message ${peer.name}`}
+            placeholder={
+              editing
+                ? "Edit message"
+                : roomUi
+                  ? roomComposerPlaceholder(roomUi)
+                  : `Message ${peer.name}`
+            }
             canSend={canSend}
             sending={sending}
             onSend={() => void handleSend()}
@@ -2143,6 +2163,17 @@ export function DirectChat({
 
         {lightbox ? (
           <ImageLightbox message={lightbox} onClose={() => setLightbox(null)} />
+        ) : null}
+
+        {mobileRoomsOpen && rooms ? (
+          <MobileRoomsDrawer
+            bundle={rooms}
+            activeRoomId={activeRoomId || rooms.activeRoomId}
+            onSelectRoom={handleSelectRoom}
+            onBundleChange={handleRoomsBundle}
+            onToast={showToast}
+            onClose={() => setMobileRoomsOpen(false)}
+          />
         ) : null}
       </MobileChatScreen>
     );

@@ -19,7 +19,7 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
-import { VideoLoadingIndicator } from "@/components/ui/video-loading-indicator";
+import { PostMedia } from "@/components/media/PostMedia";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
 import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
@@ -59,6 +59,7 @@ export function SocialPostCard({
   onReply,
   onRefresh,
   repostedBy,
+  onExpandMedia,
 }: {
   post: HomePost;
   variant?: "feed" | "detail";
@@ -68,6 +69,14 @@ export function SocialPostCard({
   onReply?: (post: HomePost) => void;
   onRefresh?: () => void;
   repostedBy?: string | null;
+  /** Opens the immersive media viewer for a post attachment. */
+  onExpandMedia?: (
+    src: string,
+    kind: "image" | "video",
+    alt: string,
+    width?: number | null,
+    height?: number | null,
+  ) => void;
 }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -346,12 +355,24 @@ export function SocialPostCard({
               onClick={(event) => event.stopPropagation()}
               data-no-post-open
             >
-              <VideoLoadingIndicator
+              <PostMedia
                 src={post.video.url}
                 alt={`Video by ${post.author.name}`}
-                maxHeight="560px"
-                className="w-full"
+                kind="video"
+                mode="detail"
                 controls={true}
+                muted={true}
+                playsInline={true}
+                className="w-full"
+                onExpand={() => {
+                  onExpandMedia?.(
+                    post.video?.url ?? "",
+                    "video",
+                    `Video by ${post.author.name}`,
+                    null,
+                    null,
+                  );
+                }}
               />
             </div>
           ) : null}
@@ -571,12 +592,24 @@ export function SocialPostCard({
       ) : null}
       {post.video?.url ? (
         <div className="mt-3.5" onClick={(event) => event.stopPropagation()} data-no-post-open>
-          <VideoLoadingIndicator
+          <PostMedia
             src={post.video.url}
             alt={`Video by ${post.author.name}`}
-            maxHeight="520px"
-            className="w-full"
+            kind="video"
+            mode="compact"
             controls={true}
+            muted={true}
+            playsInline={true}
+            className="w-full"
+            onExpand={() => {
+              onExpandMedia?.(
+                post.video?.url ?? "",
+                "video",
+                `Video by ${post.author.name}`,
+                null,
+                null,
+              );
+            }}
           />
         </div>
       ) : null}

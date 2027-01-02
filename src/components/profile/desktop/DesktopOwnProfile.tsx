@@ -163,8 +163,8 @@ export function DesktopOwnProfile({
         onOpenNetworking={() => setSheet("networking")}
         actions={
           <div className="flex items-center gap-2">
-            <Link href="/subscription" className="dp-action-pill">
-              Subscription
+            <Link href="/plans" className="dp-action-pill">
+              Plans
             </Link>
             <button
               type="button"

@@ -19,6 +19,8 @@ export type PrimaryNavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Image mark used instead of the lucide icon (for example the Keenlea logo). */
+  logo?: string;
   badge?: NavBadge;
   avatar?: boolean;
 };
@@ -29,7 +31,7 @@ export const PRIMARY_NAV: PrimaryNavItem[] = [
   { href: "/profile", label: "Profile", icon: UserRound, avatar: true },
   { href: "/findem", label: "Guilds", icon: Compass },
   { href: "/suggy", label: "Signals", icon: Lightbulb },
-  { href: "/keenlea", label: "Keenlea", icon: Sparkles },
+  { href: "/keenlea", label: "Keenlea", icon: Sparkles, logo: "/keenlea/keenlea-mark.png" },
   { href: "/groups", label: "Group Chat", icon: UsersRound, badge: "group" },
   { href: "/messages", label: "Messages", icon: MessageCircle, badge: "messages" },
   {
@@ -59,7 +61,7 @@ export const SHEET_LINKS = [
   { href: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { href: "/ebooku", label: "Shelf", icon: BookOpen },
   { href: "/suggy", label: "Signals", icon: Lightbulb },
-  { href: "/keenlea", label: "Keenlea", icon: Sparkles },
+  { href: "/keenlea", label: "Keenlea", icon: Sparkles, logo: "/keenlea/keenlea-mark.png" },
   { href: "/groups", label: "Group Chat", icon: UsersRound },
 ];
 

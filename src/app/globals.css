@@ -5709,6 +5709,77 @@ select option {
   }
 }
 
+/* Centralized post media: intelligent aspect-ratio sizing (images & video) */
+.ds-post-media {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Mobile-first constraints: let portrait media use most of the screen width. */
+.ds-post-media--compact .ds-post-media__media {
+  max-width: 100%;
+  max-height: 680px;
+  max-height: min(78svh, 680px);
+  border-radius: 14px;
+}
+
+/* Desktop: compact & balanced. Portrait media is height-constrained and centred. */
+@media (min-width: 768px) {
+  .ds-post-media--compact .ds-post-media__media {
+    max-height: 560px;
+    max-height: min(62svh, 560px);
+    border-radius: 16px;
+  }
+}
+
+/* Detail / post page: more vertical room than the feed. */
+.ds-post-media--detail .ds-post-media__media {
+  max-height: 760px;
+  max-height: min(86dvh, 760px);
+  border-radius: 16px;
+}
+
+.ds-post-media__media {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  transition: opacity 0.4s ease;
+}
+
+.ds-post-media-placeholder,
+.ds-post-media-poster {
+  width: 100%;
+  max-height: inherit;
+}
+
+.ds-post-media-play {
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.ds-post-media-expand {
+  z-index: 3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.ds-post-media-error {
+  z-index: 2;
+}
+
+/* Reduce motion for the placeholder spinner where requested. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-post-media-placeholder .animate-spin,
+  .ds-post-media__media {
+    transition: none;
+    animation: none;
+  }
+}
+
 /* Fullscreen media lightbox */
 .ds-lightbox {
   position: fixed;

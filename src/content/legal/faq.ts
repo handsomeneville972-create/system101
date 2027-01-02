@@ -175,7 +175,7 @@ export const faqSections: FaqSection[] = [
         id: "difference-between-basic-pro-plus",
         question: "What is the difference between Basic, Pro and Plus",
         answer:
-          "Basic is free with shorter video, Local AI and feed ads. Pro adds longer video and no ads. Plus adds very long video and highest quality. See the [subscription page](/subscription) for current pricing.",
+          "Basic is free with shorter video, Local AI and feed ads. Pro adds longer video and no ads. Plus adds very long video and highest quality. See the [plans page](/plans) for current pricing.",
         keywords: ["basic", "pro", "plus", "plan", "plans", "difference", "video", "ads"],
       },
       {

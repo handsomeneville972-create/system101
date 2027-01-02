@@ -42,6 +42,7 @@ export function SignalPostHeader({
           href={href}
           className="sgl-author-name"
           ariaLabel={`View ${author.name}'s profile`}
+          stopPropagation
         >
           {author.name}
         </ProfilePreviewTrigger>
@@ -49,16 +50,22 @@ export function SignalPostHeader({
         {author.verified ? <VerifiedBadge size={15} /> : null}
 
         {handle ? (
-          <ProfilePreviewTrigger
-            profileId={author.id || undefined}
-            username={author.username}
-            name={author.name}
-            href={href}
-            className="sgl-author-handle"
-            ariaLabel={`View ${author.name}'s profile`}
-          >
-            {handle}
-          </ProfilePreviewTrigger>
+          <>
+            <span className="sgl-meta-dot" aria-hidden="true">
+              ·
+            </span>
+            <ProfilePreviewTrigger
+              profileId={author.id || undefined}
+              username={author.username}
+              name={author.name}
+              href={href}
+              className="sgl-author-handle"
+              ariaLabel={`View ${author.name}'s profile`}
+              stopPropagation
+            >
+              {handle}
+            </ProfilePreviewTrigger>
+          </>
         ) : null}
 
         <span className="sgl-meta-dot" aria-hidden="true">
@@ -72,6 +79,9 @@ export function SignalPostHeader({
           {formatRelativeTime(signal.createdAt, now)}
         </time>
 
+        <span className="sgl-meta-dot" aria-hidden="true">
+          ·
+        </span>
         <span className="sgl-pass" title="Group approval at publication">
           {passRatePct(signal.upvotes, signal.downvotes)}%
         </span>

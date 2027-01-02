@@ -1383,6 +1383,7 @@ export function MessagesClient({
             }}
             activeRoom={activeRoom}
             roomsBundle={activeRoomsBundle}
+            onRoomsBundleChange={handleRoomsBundle}
             onOpenRoom={(roomId) => {
               if (!activeKey) return;
               if (roomId === activeRoomId) return;

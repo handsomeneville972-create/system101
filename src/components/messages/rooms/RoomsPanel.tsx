@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -147,6 +148,8 @@ export function RoomsPanel({
   onBundleChange,
   onToast,
   className = "",
+  inDrawer = false,
+  onSheetClose,
 }: {
   bundle: RoomsBundle;
   activeRoomId: string;
@@ -154,13 +157,17 @@ export function RoomsPanel({
   onBundleChange: (next: RoomsBundle, opts?: { openRoomId?: string }) => void;
   onToast?: (message: string) => void;
   className?: string;
+  /** Renders inside a mobile slide-over drawer instead of the desktop column. */
+  inDrawer?: boolean;
+  onSheetClose?: () => void;
 }) {
+  const panelInstanceId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [isNarrow, setIsNarrow] = useState(false);
   const [manualCollapsed, setManualCollapsed] = useState(false);
   const [narrowExpanded, setNarrowExpanded] = useState(false);
   // Narrow desktop auto-collapses to the 64px rail before squeezing the chat;
   // the viewer may still expand it manually at that width.
-  const collapsed = isNarrow ? !narrowExpanded : manualCollapsed;
+  const collapsed = inDrawer ? false : isNarrow ? !narrowExpanded : manualCollapsed;
   const [query, setQuery] = useState("");
   const [panelToast, setPanelToast] = useState<PanelToast | null>(null);
   const [sheet, setSheet] = useState<SheetState>({ open: false });
@@ -312,7 +319,7 @@ export function RoomsPanel({
   useEffect(() => {
     const sb = supabaseBrowser();
     const current = bundleRef.current;
-    const channel = sb.channel(`rooms-panel:${current.parentType}:${current.parentId}:${current.viewerId}`);
+    const channel = sb.channel(`rooms-panel:${current.parentType}:${current.parentId}:${current.viewerId}:${panelInstanceId}`);
     channel.on(
       "postgres_changes",
       { event: "*", schema: "public", table: "chat_rooms", filter: `parent_id=eq.${current.parentId}` },
@@ -355,7 +362,7 @@ export function RoomsPanel({
       document.removeEventListener("visibilitychange", onVisible);
       void sb.removeChannel(channel);
     };
-  }, [bundle.parentType, bundle.parentId, bundle.viewerId, bundle.isGroup, scheduleRefresh]);
+  }, [bundle.parentType, bundle.parentId, bundle.viewerId, bundle.isGroup, panelInstanceId, scheduleRefresh]);
 
   /* Reset local UI when switching conversations/groups. */
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -1158,7 +1165,7 @@ export function RoomsPanel({
               event.stopPropagation();
               openRoomMenuAtElement(room, event.currentTarget);
             }}
-            className={`absolute right-1 top-1/2 z-20 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition group-hover:flex group-focus-within:flex ${
+            className={`absolute right-1 top-1/2 z-20 ${inDrawer ? "flex" : "hidden group-hover:flex group-focus-within:flex"} h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition ${
               selected ? "text-black/65 hover:bg-black/10" : "text-[#9ca0a6] hover:bg-white/10 hover:text-white"
             }`}
           >
@@ -1320,10 +1327,24 @@ export function RoomsPanel({
       aria-label="Rooms"
       data-collapsed="false"
       data-testid="rooms-panel"
-      className={`dsr-root dsr-panel relative hidden min-h-0 shrink-0 flex-col overflow-hidden border-r border-[var(--dsr-line)] bg-[#060607] md:flex ${className}`}
+      className={
+        inDrawer
+          ? `dsr-root dsr-panel relative flex h-full min-h-0 w-full min-w-0 shrink-0 flex-col overflow-hidden bg-[#060607] ${className}`
+          : `dsr-root dsr-panel relative hidden min-h-0 shrink-0 flex-col overflow-hidden border-r border-[var(--dsr-line)] bg-[#060607] md:flex ${className}`
+      }
     >
       {/* Heading */}
       <div className="flex h-[60px] shrink-0 items-center gap-2 border-b border-[var(--dsr-line)] px-4">
+        {inDrawer && onSheetClose ? (
+          <button
+            type="button"
+            onClick={onSheetClose}
+            aria-label="Close rooms"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#a6abb1] transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+          >
+            <X size={18} aria-hidden />
+          </button>
+        ) : null}
         <h2 className="min-w-0 flex-1 text-[19px] font-extrabold tracking-tight text-white">
           Rooms
         </h2>
@@ -1335,18 +1356,20 @@ export function RoomsPanel({
             {liveRequestBadge}
           </span>
         ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            if (isNarrow) setNarrowExpanded(false);
-            else setManualCollapsed(true);
-          }}
-          aria-label="Collapse rooms panel"
-          title="Collapse rooms"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#a6abb1] transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
-        >
-          <PanelLeftClose size={18} aria-hidden />
-        </button>
+        {!inDrawer ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (isNarrow) setNarrowExpanded(false);
+              else setManualCollapsed(true);
+            }}
+            aria-label="Collapse rooms panel"
+            title="Collapse rooms"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#a6abb1] transition hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+          >
+            <PanelLeftClose size={18} aria-hidden />
+          </button>
+        ) : null}
       </div>
 
       {/* Room search appears when the panel needs filtering. */}
@@ -2055,7 +2078,7 @@ export function RoomsPanel({
         {deleteTarget ? (
           <div
             role="presentation"
-            className="dsr-fade-in fixed inset-0 z-[115] hidden items-center justify-center bg-black/75 p-5 backdrop-blur-[3px] md:flex"
+            className="dsr-fade-in fixed inset-0 z-[115] flex items-center justify-center bg-black/75 p-5 backdrop-blur-[3px]"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget && !deleteBusy) setDeleteTarget(null);
             }}
@@ -2105,7 +2128,7 @@ export function RoomsPanel({
         {starterOpen ? (
           <div
             role="presentation"
-            className="dsr-fade-in fixed inset-0 z-[112] hidden items-center justify-center bg-black/75 p-5 backdrop-blur-[3px] md:flex"
+            className="dsr-fade-in fixed inset-0 z-[112] flex items-center justify-center bg-black/75 p-5 backdrop-blur-[3px]"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget && !starterBusy) setStarterOpen(false);
             }}

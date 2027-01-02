@@ -4,6 +4,7 @@ import { interestLabel } from "@/lib/domain";
 import { getUser } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { signedAvatar, signedBannerForUser } from "@/lib/data/profiles";
+import { userProfileMeta } from "@/lib/data/profiles";
 import { premiumBadgeUserIds } from "@/lib/entitlements";
 import type { ProfilePreviewData } from "@/lib/social";
 
@@ -19,6 +20,8 @@ type ProfileRow = {
   interest: string | null;
   verified: boolean | null;
 };
+
+type ConnectionRow = { a: string; b: string };
 
 export async function profilePreviewData(
   profileId: string,
@@ -36,39 +39,40 @@ export async function profilePreviewData(
   const profile = profileData as ProfileRow;
   const isSelf = Boolean(viewer && viewer.id === profile.id);
 
+  const [meta, avatarUrl, bannerUrl, premiumBadges] = await Promise.all([
+    viewer ? userProfileMeta(profile.id) : Promise.resolve(null),
+    signedAvatar(profile.avatar_url ?? null),
+    signedBannerForUser(profile.id),
+    premiumBadgeUserIds([profile.id]),
+  ]);
+
+  const genderDisplay = meta?.genderDisplay ?? "prefer_not_to_say";
+
+  // Network connections for this profile (mutual/two-way via connections table).
+  // Network count = users this profile has networked with (outgoing).
+  // Networking count = users who have networked with this profile (incoming).
+  // Since connections are mutual, both counts are identical but tracked separately
+  // for UI clarity and future-proofing.
   const [
-    followerCountResult,
-    followingCountResult,
-    followingResult,
-    followerIdsResult,
-    viewerFollowingResult,
+    connectionRows,
+    isNetworkedResult,
     blockResult,
-    avatarUrl,
-    bannerUrl,
-    premiumBadges,
   ] = await Promise.all([
-    admin
-      .from("follows")
-      .select("follower_id", { count: "exact", head: true })
-      .eq("following_id", profile.id),
-    admin
-      .from("follows")
-      .select("following_id", { count: "exact", head: true })
-      .eq("follower_id", profile.id),
     viewer && !isSelf
       ? admin
-          .from("follows")
-          .select("follower_id")
-          .eq("follower_id", viewer.id)
-          .eq("following_id", profile.id)
+          .from("connections")
+          .select("a, b")
+          .or(`a.eq.${profileId},b.eq.${profileId}`)
+      : Promise.resolve({ data: [] as ConnectionRow[] }),
+    viewer && !isSelf
+      ? admin
+          .from("connections")
+          .select("a")
+          .or(
+            `and(a.eq.${viewer.id},b.eq.${profileId}),and(b.eq.${viewer.id},a.eq.${profileId})`,
+          )
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    viewer && !isSelf
-      ? admin.from("follows").select("follower_id").eq("following_id", profile.id)
-      : Promise.resolve({ data: [] }),
-    viewer && !isSelf
-      ? admin.from("follows").select("following_id").eq("follower_id", viewer.id)
-      : Promise.resolve({ data: [] }),
     viewer && !isSelf
       ? admin
           .from("user_blocks")
@@ -78,40 +82,50 @@ export async function profilePreviewData(
           )
           .limit(1)
       : Promise.resolve({ data: [] }),
-    signedAvatar(profile.avatar_url ?? null),
-    signedBannerForUser(profile.id),
-    premiumBadgeUserIds([profile.id]),
   ]);
 
-  const followers =
-    typeof followerCountResult.count === "number" ? followerCountResult.count : 0;
-  const following =
-    typeof followingCountResult.count === "number" ? followingCountResult.count : 0;
-  const isFollowing = Boolean(
-    (followingResult as { data?: { follower_id?: string } | null }).data,
+  const connectionRowsData = (connectionRows as { data?: unknown }).data;
+  const connectionList = Array.isArray(connectionRowsData)
+    ? (connectionRowsData as ConnectionRow[])
+    : [];
+  const connectedIds = new Set(
+    connectionList.map((row) =>
+      row.a === profileId ? row.b : row.a,
+    ),
+  );
+  const networkCount = connectedIds.size;
+
+  // Incoming networking count: rows where this profile is the `b` side (someone networked with them).
+  // Since connections are mutual and stored canonically (a < b), we count all connections
+  // involving this profile. In a mutual system networkCount === networkingCount.
+  const networkingCount = connectionList.length;
+
+  const isNetworked = Boolean(
+    (isNetworkedResult as { data?: { a?: string } | null }).data,
   );
   const blockRows = (blockResult as { data?: { blocker_id?: string }[] }).data ?? [];
   const messageBlocked = blockRows.length > 0;
 
+  // Mutual names: viewers who are networked with both the profile owner and the current viewer.
   let mutualCount = 0;
   let mutualNames: string[] = [];
-  if (viewer && !isSelf) {
-    const peerFollowers = new Set(
-      (
-        (followerIdsResult as { data?: { follower_id?: string }[] }).data ?? []
-      ).map((row) => String(row.follower_id ?? "")),
+  if (viewer && !isSelf && networkCount > 0) {
+    const viewerConnections = await admin
+      .from("connections")
+      .select("a, b")
+      .or(`a.eq.${viewer.id},b.eq.${viewer.id}`);
+    const viewerConnectedIds = new Set(
+      ((viewerConnections.data ?? []) as ConnectionRow[]).map((row) =>
+        row.a === viewer.id ? row.b : row.a,
+      ),
     );
-    const viewerFollowing = (
-      (viewerFollowingResult as { data?: { following_id?: string }[] }).data ?? []
-    )
-      .map((row) => String(row.following_id ?? ""))
-      .filter((id) => id && id !== profile.id && peerFollowers.has(id));
-    mutualCount = viewerFollowing.length;
-    if (viewerFollowing.length > 0) {
+    const mutualIds = [...connectedIds].filter((id) => viewerConnectedIds.has(id));
+    mutualCount = mutualIds.length;
+    if (mutualIds.length > 0) {
       const { data: mutualProfiles } = await admin
         .from("profiles")
         .select("display_name,username")
-        .in("id", viewerFollowing.slice(0, 3));
+        .in("id", mutualIds.slice(0, 3));
       mutualNames = ((mutualProfiles ?? []) as { display_name: string | null; username: string | null }[])
         .map((row) => row.display_name?.trim() || row.username || "Member")
         .slice(0, 2);
@@ -126,11 +140,12 @@ export async function profilePreviewData(
     bannerUrl,
     bio: profile.bio?.trim() || null,
     interestLabel: profile.interest ? interestLabel(profile.interest) : null,
-    followers,
-    following,
+    networkCount,
+    networkingCount,
     mutualCount,
     mutualNames,
-    isFollowing,
+    isNetworked,
+    genderDisplay,
     isSelf,
     canMessage: Boolean(viewer && !isSelf && profile.username && !messageBlocked),
     messageBlocked,

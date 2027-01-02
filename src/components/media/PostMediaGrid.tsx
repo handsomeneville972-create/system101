@@ -19,6 +19,7 @@ export function PostMediaGrid({
   title,
   onOpen,
   aspectRatio = "16/9",
+  dimensions,
 }: {
   media: string[];
   alt?: string;
@@ -26,6 +27,8 @@ export function PostMediaGrid({
   onOpen?: (index: number) => void;
   /** Aspect ratio of the image placeholder to avoid layout shift while loading. */
   aspectRatio?: string;
+  /** Optional intrinsic {width, height} per media item, matched by index. */
+  dimensions?: Array<{ width: number; height: number } | null>;
 }) {
   const [index, setIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -40,6 +43,12 @@ export function PostMediaGrid({
   const open = (next: number) => {
     if (onOpen) onOpen(next);
     else setLightboxIndex(next);
+  };
+
+  const itemAspectRatio = (idx: number) => {
+    const dim = dimensions?.[idx];
+    if (dim && dim.width && dim.height) return `${dim.width}/${dim.height}`;
+    return aspectRatio;
   };
 
   return (
@@ -90,7 +99,7 @@ export function PostMediaGrid({
             src={shown[safeIndex]}
             alt={`${alt} ${safeIndex + 1}`}
             className="h-full w-full"
-            aspectRatio={aspectRatio}
+            aspectRatio={itemAspectRatio(safeIndex)}
           />
         </button>
 

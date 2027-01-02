@@ -235,7 +235,7 @@ export function SettingsView({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <div
-            className="no-scrollbar -mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-3 md:hidden"
+            className="-mx-1 flex flex-wrap gap-1.5 px-1 pb-3 md:hidden"
             role="group"
             aria-label="Settings categories"
           >

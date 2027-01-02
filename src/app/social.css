@@ -237,6 +237,36 @@
   font-weight: 700;
 }
 
+.sp-preview-network-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 12px;
+  color: #8b8f94;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.sp-network-gender-icon {
+  flex-shrink: 0;
+}
+
+.sp-network-label {
+  color: #fff;
+  font-weight: 700;
+}
+
+.sp-network-remove-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  line-height: 1;
+  color: inherit;
+}
+
 .sp-preview-actions {
   display: flex;
   flex-wrap: wrap;

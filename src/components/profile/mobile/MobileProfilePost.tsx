@@ -16,8 +16,8 @@ import {
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
+import { PostMedia } from "@/components/media/PostMedia";
 import { ImageLoadingPlaceholder } from "@/components/ui/image-loading-placeholder";
-import { VideoLoadingIndicator } from "@/components/ui/video-loading-indicator";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
 import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
@@ -291,12 +291,15 @@ export function MobileProfilePost({
           data-no-post-open
           onClick={(event) => event.stopPropagation()}
         >
-          <VideoLoadingIndicator
+          <PostMedia
             src={post.video.url}
             alt={`Video by ${author.name}`}
-            maxHeight="520px"
-            className="w-full rounded-2xl border border-white/10 bg-black object-contain"
+            kind="video"
+            mode="compact"
             controls={true}
+            muted={true}
+            playsInline={true}
+            className="w-full"
           />
         </div>
       ) : null}

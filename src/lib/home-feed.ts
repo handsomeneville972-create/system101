@@ -41,6 +41,8 @@ export type HomePost = {
   body: string;
   hashtags: string[];
   media: string[];
+  mediaUrls: string[];
+  mediaIds: string[];
   video?: HomeVideo | null;
   createdAt: string;
   author: HomeFeedPerson;

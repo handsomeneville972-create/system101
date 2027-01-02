@@ -39,12 +39,14 @@ export function Composer({
     text: string,
     tags: string,
     mediaPaths?: string[],
+    mediaIds?: string[],
     videoAssetId?: string | null,
   ) => Promise<boolean | void> | boolean | void;
   onSchedule?: (
     text: string,
     tags: string,
     mediaPaths: string[],
+    mediaIds: string[],
     videoAssetId: string | null,
     scheduledForIso: string,
   ) => Promise<boolean | void> | boolean | void;
@@ -60,6 +62,7 @@ export function Composer({
 }) {
   const [text, setText] = useState("");
   const [mediaPaths, setMediaPaths] = useState<string[]>([]);
+  const [mediaIds, setMediaIds] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploaderKey, setUploaderKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -70,14 +73,14 @@ export function Composer({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const uploaderRef = useRef<MediaUploaderHandle>(null);
-  const showPhotoTray = mediaPaths.length > 0 || uploading;
+  const showPhotoTray = mediaPaths.length > 0 || mediaIds.length > 0 || uploading;
 
   const openPhotoPicker = () => {
     if (!userId) {
       showToast("Sign in to upload photos");
       return;
     }
-    if (mediaPaths.length >= 4 && !uploading) {
+    if (mediaPaths.length + mediaIds.length >= 4 && !uploading) {
       showToast("You can add up to 4 images.");
       return;
     }
@@ -157,7 +160,7 @@ export function Composer({
       showToast(`Posts are limited to ${maxLength.toLocaleString()} characters.`);
       return;
     }
-    if (!value && mediaPaths.length === 0 && !video) {
+    if (!value && mediaPaths.length === 0 && mediaIds.length === 0 && !video) {
       showToast("Write a post first");
       return;
     }
@@ -167,8 +170,15 @@ export function Composer({
     try {
       const result =
         scheduleOpen && scheduleAt && onSchedule
-          ? await onSchedule(value, tags, mediaPaths, video?.assetId ?? null, new Date(scheduleAt).toISOString())
-          : await onPost(value, tags, mediaPaths, video?.assetId ?? null);
+          ? await onSchedule(
+              value,
+              tags,
+              mediaPaths,
+              mediaIds,
+              video?.assetId ?? null,
+              new Date(scheduleAt).toISOString()
+            )
+          : await onPost(value, tags, mediaPaths, mediaIds, video?.assetId ?? null);
       if (result === false) ok = false;
     } catch {
       ok = false;
@@ -177,6 +187,7 @@ export function Composer({
     if (!ok) return;
     setText("");
     setMediaPaths([]);
+    setMediaIds([]);
     setVideo(null);
     setUploading(false);
     setScheduleAt("");
@@ -235,7 +246,8 @@ export function Composer({
           key={uploaderKey}
           ref={uploaderRef}
           userId={userId ?? ""}
-          onChange={setMediaPaths}
+          onChange={setMediaIds}
+          mode="mediaIds"
           onBusyChange={setUploading}
           variant="strip"
           max={4}

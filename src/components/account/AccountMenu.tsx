@@ -162,11 +162,11 @@ function AccountMenuContent({
           </button>
         ) : null}
         <Link
-          href="/subscription"
+          href="/plans"
           onClick={() => onDone?.()}
           className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[13px] font-semibold text-zinc-100 transition hover:bg-neutral-900"
         >
-          <Crown size={16} aria-hidden /> Subscription
+          <Crown size={16} aria-hidden /> Plans
         </Link>
         <Link
           href="/legal/terms"

@@ -79,7 +79,7 @@ export default async function BookmarksPage({
             {total} saved
           </span>
         </div>
-        <nav aria-label="Bookmark types" className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
+        <nav aria-label="Bookmark types" className="flex flex-wrap gap-2 px-4 pb-3">
           {TABS.map((tab) => (
             <Link
               key={tab.id}
