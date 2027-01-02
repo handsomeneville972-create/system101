@@ -28,7 +28,6 @@ export function MediaPreview({
   retryItem,
   busy,
 }: {
-  items: PreviewItem[];
   imageItems: PreviewItem[];
   videoItem: PreviewItem | null;
   removeItem: (id: string) => void;

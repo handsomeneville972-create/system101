@@ -636,7 +636,6 @@ export const PostComposer = forwardRef<
         {items.length > 0 ? (
           <div className="mt-4">
             <MediaPreview
-              items={items}
               imageItems={imageItems}
               videoItem={videoItem}
               removeItem={removeItem}
