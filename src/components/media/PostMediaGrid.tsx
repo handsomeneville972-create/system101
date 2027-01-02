@@ -3,22 +3,29 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
+import { ImageLoadingPlaceholder } from "@/components/ui/image-loading-placeholder";
 
 /**
  * 1-4 post/suggy images displayed one at a time as a carousel. Small edge
  * arrows, a counter and dots let members browse without opening the lightbox;
  * clicking the image still opens the shared fullscreen viewer at that slide.
+ *
+ * Each image loads independently inside a dimension-preserving placeholder so
+ * a slow or failed image never collapses the post or blocks the feed.
  */
 export function PostMediaGrid({
   media,
   alt = "Post image",
   title,
   onOpen,
+  aspectRatio = "16/9",
 }: {
   media: string[];
   alt?: string;
   title?: string;
   onOpen?: (index: number) => void;
+  /** Aspect ratio of the image placeholder to avoid layout shift while loading. */
+  aspectRatio?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -79,14 +86,11 @@ export function PostMediaGrid({
             open(safeIndex);
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            key={shown[safeIndex]}
+          <ImageLoadingPlaceholder
             src={shown[safeIndex]}
             alt={`${alt} ${safeIndex + 1}`}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
+            className="h-full w-full"
+            aspectRatio={aspectRatio}
           />
         </button>
 

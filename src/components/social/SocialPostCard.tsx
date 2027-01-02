@@ -19,6 +19,7 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
+import { VideoLoadingIndicator } from "@/components/ui/video-loading-indicator";
 import { PostMediaGrid } from "@/components/media/PostMediaGrid";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
 import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
@@ -340,14 +341,17 @@ export function SocialPostCard({
             </div>
           ) : null}
           {post.video?.url ? (
-            <div className="sp-detail-media" onClick={(event) => event.stopPropagation()} data-no-post-open>
-              <video
+            <div
+              className="sp-detail-media"
+              onClick={(event) => event.stopPropagation()}
+              data-no-post-open
+            >
+              <VideoLoadingIndicator
                 src={post.video.url}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={`Video by ${post.author.name}`}
-                className="max-h-[560px] w-full rounded-2xl border border-white/10 bg-black object-contain"
+                alt={`Video by ${post.author.name}`}
+                maxHeight="560px"
+                className="w-full"
+                controls={true}
               />
             </div>
           ) : null}
@@ -567,13 +571,12 @@ export function SocialPostCard({
       ) : null}
       {post.video?.url ? (
         <div className="mt-3.5" onClick={(event) => event.stopPropagation()} data-no-post-open>
-          <video
+          <VideoLoadingIndicator
             src={post.video.url}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={`Video by ${post.author.name}`}
-            className="max-h-[520px] w-full rounded-2xl border border-white/10 bg-black object-contain"
+            alt={`Video by ${post.author.name}`}
+            maxHeight="520px"
+            className="w-full"
+            controls={true}
           />
         </div>
       ) : null}

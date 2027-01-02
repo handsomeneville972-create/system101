@@ -198,6 +198,15 @@ body {
     animation: none;
     display: none;
   }
+
+  /* Disable spinners and fade transitions for reduced motion. */
+  .animate-spin {
+    animation: none !important;
+  }
+  .transition-opacity,
+  [style*="transition-opacity"] {
+    transition: none !important;
+  }
 }
 
 /* Home feed ---------------------------------------------------------------- */
@@ -6277,6 +6286,21 @@ select option {
 .filter-marquee:focus-within .filter-marquee-track,
 .filter-marquee:active .filter-marquee-track { animation-play-state: paused; }
 .filter-marquee-duplicate { display: flex; }
+@media (max-width: 767px) {
+  .filter-marquee {
+    -webkit-mask-image: none;
+    mask-image: none;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .filter-marquee-track {
+    width: auto;
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+  .filter-marquee-duplicate { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .search-swirl, .search-swirl::before { animation: none !important; }
   .filter-marquee-track { animation: none; }

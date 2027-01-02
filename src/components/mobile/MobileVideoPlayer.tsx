@@ -10,6 +10,7 @@ import {
   Maximize2,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Volume2,
@@ -61,6 +62,8 @@ export function MobileVideoPlayer({
   const [duration, setDuration] = useState(() => shared.durationRef.current || 0);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
 
   const isActive = shared.surface === surface;
@@ -314,6 +317,14 @@ export function MobileVideoPlayer({
             }
           }
         }}
+        onCanPlay={() => {
+          setVideoReady(true);
+          setVideoError(false);
+        }}
+        onError={() => {
+          setVideoReady(false);
+          setVideoError(true);
+        }}
         onTimeUpdate={(event) => {
           if (!isActive) return;
           const next = event.currentTarget.currentTime;
@@ -322,6 +333,45 @@ export function MobileVideoPlayer({
         }}
         className="absolute inset-0 h-full w-full object-cover"
       />
+
+      {videoError ? (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center text-white"
+          role="alert"
+        >
+          <span className="mb-2 text-sm">Video could not be loaded.</span>
+          <button
+            type="button"
+            onClick={() => {
+              setVideoReady(false);
+              setVideoError(false);
+            }}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white/90 hover:bg-white/10 hover:text-white transition"
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : !videoReady ? (
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/40">
+            <svg
+              className="h-6 w-6 text-white animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-6.243-8.327" />
+              <path d="M12 3v1m0 16v1m9-9h-1m4 0h-1" />
+            </svg>
+          </div>
+        </div>
+      ) : null}
 
       {/* Slim progress line while controls are faded out */}
       <div

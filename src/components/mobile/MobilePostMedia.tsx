@@ -3,6 +3,7 @@
 import { Maximize2 } from "lucide-react";
 import type { FeedMedia, VideoSurface } from "./mobile-data";
 import { MobileVideoPlayer, type SharedVideo } from "./MobileVideoPlayer";
+import { ImageLoadingPlaceholder } from "@/components/ui/image-loading-placeholder";
 import { OctFrame } from "./octagon";
 
 export function MobilePostMedia({
@@ -38,13 +39,11 @@ export function MobilePostMedia({
     <div
       className={`relative isolate overflow-hidden rounded-[20px] border border-[#2f3336] bg-[#0a0a0a] ${className}`}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <ImageLoadingPlaceholder
         src={media.src}
         alt={media.alt}
-        loading="lazy"
-        decoding="async"
         className="block h-auto w-full object-contain"
+        aspectRatio="4/3"
       />
       <button
         type="button"

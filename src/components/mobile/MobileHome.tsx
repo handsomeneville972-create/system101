@@ -300,7 +300,7 @@ export function MobileHome(props: MobileHomeProps) {
   );
   const actionBusyRef = useRef<Set<string>>(new Set());
   const mobileScrollRestoredRef = useRef(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState("");
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -399,7 +399,6 @@ export function MobileHome(props: MobileHomeProps) {
   );
 
   useEffect(() => {
-    loadingTimer.current = window.setTimeout(() => setLoading(false), 900);
     return () => {
       window.clearTimeout(headerTimer.current);
       window.clearTimeout(toastTimer.current);
@@ -409,7 +408,7 @@ export function MobileHome(props: MobileHomeProps) {
   }, []);
 
   useEffect(() => {
-    if (loading || mobileScrollRestoredRef.current) return;
+    if (mobileScrollRestoredRef.current) return;
     mobileScrollRestoredRef.current = true;
     const saved = readMobileHomeScroll(viewer.id);
     if (saved === null) return;
@@ -419,7 +418,7 @@ export function MobileHome(props: MobileHomeProps) {
         lastTop.current = saved;
       }
     });
-  }, [loading, viewer.id]);
+  }, [viewer.id]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
