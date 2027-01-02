@@ -989,6 +989,12 @@ button.dp-pill:hover .dp-pill-body {
   outline-offset: -2px;
 }
 
+.dp-post-video-wrap {
+  margin-top: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
 .dp-post-actions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

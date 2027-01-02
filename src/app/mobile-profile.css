@@ -608,6 +608,12 @@ button.mp-pill--network {
   object-fit: contain;
 }
 
+.mp-post-video-wrap {
+  margin-top: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
 .mp-post-actions {
   display: flex;
   align-items: center;

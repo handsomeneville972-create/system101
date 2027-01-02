@@ -16,6 +16,8 @@ import {
 import { AnchoredMenu } from "@/components/ui/anchored-menu";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import { MediaLightbox } from "@/components/media/MediaLightbox";
+import { ImageLoadingPlaceholder } from "@/components/ui/image-loading-placeholder";
+import { VideoLoadingIndicator } from "@/components/ui/video-loading-indicator";
 import { ProfilePreviewTrigger } from "@/components/social/ProfilePreviewTrigger";
 import { PremiumBadge, VerifiedBadge } from "@/components/social/UserBadges";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
@@ -276,15 +278,30 @@ export function DesktopProfilePost({
                   setLightbox(index);
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <ImageLoadingPlaceholder
                   src={url}
                   alt={`${author.name} post image ${index + 1}`}
-                  loading="lazy"
-                  draggable={false}
+                  className="block h-auto w-full object-contain"
+                  aspectRatio="16/9"
                 />
               </button>
             ))}
+          </div>
+        ) : null}
+
+        {post.video?.url ? (
+          <div
+            className="dp-post-video-wrap"
+            data-no-post-open
+            onClick={(event) => event.stopPropagation()}
+          >
+            <VideoLoadingIndicator
+              src={post.video.url}
+              alt={`Video by ${author.name}`}
+              maxHeight="520px"
+              className="w-full rounded-2xl border border-white/10 bg-black object-contain"
+              controls={true}
+            />
           </div>
         ) : null}
 
